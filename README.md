@@ -138,7 +138,7 @@ npm test
 ## Deploy Your Own Atlas in 5 Minutes
 
 1. Click **Use this template** (or fork this repository) on GitHub.
-2. Customize [`scripts/sources.json`](scripts/sources.json) or copy a starter pack from [`presets/`](presets/) (Global Public Science, Tech & Labs, Central Banks & Policy).
+2. Customize [`scripts/sources.json`](scripts/sources.json) or start from [`presets/public-demo.sources.json`](presets/public-demo.sources.json) (redistributable public catalog) — use [`presets/personal-global.sources.json`](presets/personal-global.sources.json) for personal local reading only.
 3. Enable **Settings → Pages → Build and deployment → GitHub Actions**.
 4. [`update-pages.yml`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds every **6 hours**, retains the last valid snapshot if upstream feeds fail, and publishes to your GitHub Pages URL.
 

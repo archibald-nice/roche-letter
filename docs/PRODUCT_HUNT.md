@@ -47,17 +47,16 @@
    - `0:06–0:13`: Open **Anchor region**, select **Germany** / **Japan** — show the golden great-circle border outline lighting up, click *View dispatches*.
    - `0:13–0:20`: Click **Globe ↔ Themes** toggle to show the GPU particle morph into the 4 thematic clusters while keeping a selected article locked in the Reader.
    - `0:20–0:30`: Click `+` (**Add Source**) → paste an OPML or connect a live preset → show the custom `#tag` filter lighting up the list & globe.
-2. **Gallery Image 1:** `verification/ph-hero-en.png` — English desktop hero with lit globe + anchored country outline.
-3. **Gallery Image 2:** `verification/ph-source-studio.png` — Add Source / OPML Studio modal showing open standards & live feed preview.
-4. **Gallery Image 3:** `verification/themes.png` — 4-cluster Thematic Space view.
-5. **Gallery Image 4:** `verification/ph-narrow-en.png` — Mobile responsive layout & locked reader.
+2. **Gallery Image 1:** `docs/images/hero-globe.png` — English desktop hero with lit globe + anchored country outline.
+3. **Gallery Image 2:** `docs/images/source-studio.png` — Add Source / OPML Studio modal showing open standards & live feed preview.
+4. **Gallery Image 3:** `docs/images/thematic-space.png` — 4-cluster Thematic Space view.
+5. **Gallery Image 4:** `docs/images/mobile-reader.png` — Mobile responsive layout & locked reader.
 
 ---
 
 ## 4. Pre-Launch Checklist
 
 1. Run `npm run typecheck && npm test && npm run build`.
-2. Run `npm run oss:export` to generate a clean, history-free open-source tree under `releases/oss-stage/<id>/`.
-3. Inspect `oss-manifest.json` in that folder to confirm zero private files (`editorial-overrides`, private `releases/`, verification screenshots) are included.
-4. Initialize a fresh public Git repository from that staged directory, enable GitHub **Template repository**, and enable **GitHub Pages** (`Source: GitHub Actions`).
-5. Record the 30s MP4/GIF from the live deployed Pages URL and publish on Product Hunt & Show HN.
+2. Verify `git status` is clean and no private files (`local/`, `releases/`, `verification/`) are tracked (`npm run oss:export` remains available if staging an external clean export).
+3. Confirm **Template repository** and **GitHub Pages** (`Source: GitHub Actions`, powered by `.github/workflows/update-pages.yml`) are enabled in GitHub Settings, and tag/create a GitHub Release when ready.
+4. Record the 30s MP4/GIF from the live deployed Pages URL and publish on Product Hunt & Show HN.

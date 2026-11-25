@@ -42,9 +42,9 @@ Atlas 是**打包后可直接打开的离线资讯地图**，不是后台服务�
 
 - **备份两部分：** Git 保管源码，`releases/` 保管实际版本。后者不进 Git；至少备份 `current.json`、它引用的两个完整版本目录，以及每版 `manifest.json`。恢复时把它们放回同一结构，运行 `status` 校验。系统不会自动清理历史；磁盘维护先核对引用和备份。
 - **追溯一版：** 打开其 `manifest.json`，查 `gitCommit`、`nodeVersion`、`comparedTo`、快照生成时间及各文件 SHA-256。SHA-256 校验文件一致性，不是签名。出包要求干净代码，但不承诺跨系统字节级可复现；请使用锁定依赖。
-- **公开前只用受限候选：** 当前代码与已启用版匹配时，`npm run release -- export` 生成单独的免费审阅候选。它不发布、不授权，也不是付费版。先读 [分发边界](PUBLICATION.md)，私有 Git 历史不能直接转公开。
+- **公开前只用受限候选：** 当前代码与已启用版匹配时，`npm run release -- export` 生成单独的免费审阅候选。它不发布、不授权，也不是付费版。先读 [分发边界](PUBLICATION.md)，切勿将 `local/`、`releases/` 等本地私有文件提交进公开仓库。
 
-没有 CI/CD、外部推送、定时采集、用户账号或服务器需要日常维护。开发服务可按 [README](../README.md#开发与验证) 手动启动，但运行任何上述管理命令都不需要它。
+本地离线使用依然无需用户账号或常驻后台服务器；若部署公开演示站，仓库现已提供 [`.github/workflows/update-pages.yml`](../.github/workflows/update-pages.yml) 用于自动检查、每 6 小时刷新公开演示目录并构建发布 GitHub Pages（本地受管版本发布流程仍完全独立于 CI）。开发服务可按 [README](../README.md#quick-start) 手动启动，但运行任何上述管理命令都不需要它。
 
 ## 流程图与验收证据
 

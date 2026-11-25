@@ -1,13 +1,21 @@
 # Atlas 公开发行边界
 
-**Atlas 现在仅供私人本地使用。** `npm run release -- export` 只生成一份可以核对的免费对外候选，不会上传或授权发布，也不是付费版。
+**Atlas 第一方源码已以 Apache-2.0 开源，但第三方信源内容仍受各自发布方条款约束。** `npm run release -- export` 用于生成经严格筛查、默认封闭（fail-closed）的 6 源对外审阅候选（[`scripts/public-content.mjs`](../scripts/public-content.mjs)），不会自动对外发布，也不构成第三方内容的再分发授权。
 
 ## 代码和数据不是一种许可
 
-- [项目声明](../package.json) 为 `private: true`、`UNLICENSED`。将来若权利人决定开放，推荐 **Apache-2.0 仅用于经筛查的第一方代码**：允许商业使用并提供明确的专利条款，不授权产品品牌、第三方依赖、信源内容、快照或编辑材料。
-- **不把现有 Git 仓库直接转公开。** 历史已包含本地快照、编辑覆盖和验证证据。将来另建经过审查的源码树，去掉不适合分发的文件和历史，单独处理内容包。选择代码许可证也不代表批准发布数据。
+- [项目声明](../package.json) 当前为 `private: false`、`license: "Apache-2.0"`，**仅适用于经筛查的第一方代码**：允许商业使用并提供明确的专利条款，不授权产品品牌、第三方依赖、信源内容、快照或私有编辑材料。
+- **保持公开仓库清洁：** 本公开仓库从干净的开源历史起步；个人私有信源、本地快照、审阅草稿与验证截图（`local/`、`releases/`、`verification/`、`*.local.*`）严禁提交进 Git。向 [`scripts/sources.json`](../scripts/sources.json) 或 [`presets/public-demo.sources.json`](../presets/public-demo.sources.json) 新增公开信源前须先核查分发条款；选择代码许可证不代表批准发布数据。
 
 ## 能进入免费候选的内容
+
+仓库内三层信源清单适用不同的分发边界：
+
+1. **严格导出投影（`npm run release -- export` / [`scripts/public-content.mjs`](../scripts/public-content.mjs)）**：仅接受下方经过逐条核查的 6 个信源，对美联储、欧洲央行和 NASA 采用仅链接模式。
+2. **公开演示目录（[`scripts/sources.json`](../scripts/sources.json) 9 源与 [`presets/public-demo.sources.json`](../presets/public-demo.sources.json) 11 源）**：在此基础上补充了具备开放许可的公共数据/订阅源（`NASA EONET` CC0、`GDACS` UN/EU 署名使用、`RBA` CC BY 4.0，以及 `presets/public-demo.sources.json` 中的 MIT 开源社区日报 `Agents Radar` 与 `Pulsar AI Daily`）。
+3. **仅限个人本地阅读（[`presets/personal-global.sources.json`](../presets/personal-global.sources.json)、`local/`、浏览器 BYO-Feeds）**：不得未经授权作为公开演示内容对外再分发。
+
+下方为 `npm run release -- export` 严格候选的 6 源投影规则：
 
 | 信源 | 候选保留 | 条款与限制 |
 | --- | --- | --- |
@@ -28,4 +36,4 @@
 
 [`public-content.mjs`](../scripts/public-content.mjs) 只接受经过核对的信源身份和官方文章主机／路径；未知信源、改过的来源地址或不合规的文章链接不会放进候选。它重建对外字段、重新计算条数，移除原始错误、URL 查询参数和无关字段；不会复制私有快照、编辑覆盖、源码、开发入口、日志或验证证据。
 
-**核查证据：** 已读取 Fed、ECB、arXiv、NASA 的官方条款；Gemma 的 [原始许可证](https://raw.githubusercontent.com/google-gemma/docs/main/LICENSE) 与[本地记录](../verification/model-source.json)一致。所查 Gemma `NOTICE` 路径返回 404，不代表仓库无其他归属信息。USGS 使用了官方政策的索引摘要，并直接核对了 [GeoJSON 接口](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php)；完整政策页的直接读取返回 HTTP 405，对外前须补核。
+**核查证据：** 已读取 Fed、ECB、arXiv、NASA 的官方条款；Gemma 的 [原始许可证](https://raw.githubusercontent.com/google-gemma/docs/main/LICENSE) 与[仓库许可证记录](../assets/gemma-docs-license.json)一致。所查 Gemma `NOTICE` 路径返回 404，不代表仓库无其他归属信息。USGS 使用了官方政策的索引摘要，并直接核对了 [GeoJSON 接口](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php)；完整政策页的直接读取返回 HTTP 405，对外前须补核。
