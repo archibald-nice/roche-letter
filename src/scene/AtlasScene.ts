@@ -314,6 +314,8 @@ export class AtlasScene {
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (this.disposed || this.failed || this.contextLost) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // The mouse may press again before a move reports its missed release.
+    this.endPointer(event);
     if (this.pointers.length >= 2) return;
     this.canvas.setPointerCapture(event.pointerId);
     this.pointers.push({ id: event.pointerId, x: event.clientX, y: event.clientY });
@@ -337,6 +339,10 @@ export class AtlasScene {
     if (this.disposed || this.failed || this.contextLost) return;
     const pointer = this.pointers.find(item => item.id === event.pointerId);
     if (!pointer) return;
+    if (event.type === 'pointermove' && event.pointerType === 'mouse' && (event.buttons & 1) === 0) {
+      this.endPointer(event);
+      return;
+    }
     const dx = event.clientX - pointer.x;
     const dy = event.clientY - pointer.y;
     if (dx === 0 && dy === 0) return;
@@ -597,6 +603,7 @@ export class AtlasScene {
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerup', this.endPointer);
     this.canvas.addEventListener('pointercancel', this.endPointer);
+    this.canvas.addEventListener('lostpointercapture', this.endPointer);
     this.resize();
     this.wake();
   }
@@ -732,6 +739,7 @@ export class AtlasScene {
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerup', this.endPointer);
     this.canvas.removeEventListener('pointercancel', this.endPointer);
+    this.canvas.removeEventListener('lostpointercapture', this.endPointer);
 
     this.disposePost();
     this.clearAnchor();

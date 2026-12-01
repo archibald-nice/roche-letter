@@ -133,6 +133,43 @@ async function createOfflineContext(browser, options, errors, blockedRequests) {
   };
 }
 
+async function verifyGlobeDrag(page) {
+  const markerPositions = () => page.evaluate(async () => {
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    return [...document.querySelectorAll('.atlas-marker')].map(marker => marker.style.transform);
+  });
+  const canvas = page.locator('canvas[data-ready="true"]');
+  const { mouse } = page;
+  const initial = await markerPositions();
+  await mouse.move(620, 260);
+  await mouse.down();
+  await mouse.move(720, 260);
+  const dragged = await markerPositions();
+  assert.notDeepEqual(dragged, initial, 'Dragging should rotate the globe');
+
+  // Simulate the canvas missing both notifications that normally end a drag.
+  await page.evaluate(() => {
+    for (const type of ['pointerup', 'lostpointercapture']) {
+      window.addEventListener(type, event => event.stopPropagation(), { capture: true, once: true });
+    }
+  });
+  await mouse.up();
+  await mouse.move(820, 260);
+  assert.deepEqual(await markerPositions(), dragged, 'Hover after a missed release must not rotate the globe');
+
+  await mouse.down();
+  // Release capture during this move; Chromium delivers lostpointercapture before the next move.
+  await canvas.evaluate(element => {
+    element.addEventListener('pointermove', event => element.releasePointerCapture(event.pointerId), { once: true });
+  });
+  await mouse.move(720, 260);
+  const beforeCaptureLoss = await markerPositions();
+  assert.notDeepEqual(beforeCaptureLoss, dragged, 'The next drag should rotate without a reload');
+  await mouse.move(620, 260);
+  assert.deepEqual(await markerPositions(), beforeCaptureLoss, 'Losing pointer capture must end the drag even with the button held');
+  await mouse.up();
+}
+
 async function run() {
   const startedAt = Date.now();
   const { filePath, softwareGl } = parseArgs(process.argv.slice(2));
@@ -173,6 +210,7 @@ async function run() {
     await page.waitForSelector('.event-row');
     await page.waitForSelector('canvas[data-ready="true"]');
     assert.equal(await page.locator('.gpu-notice').count(), 0, 'WebGL2 scene should initialize cleanly without .gpu-notice');
+    await verifyGlobeDrag(page);
 
     // Interactive bottom theme legend
     const themeBtns = page.locator('.theme-legend button');
