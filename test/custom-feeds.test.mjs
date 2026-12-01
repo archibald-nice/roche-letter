@@ -6,6 +6,7 @@ import {
   exportSourcesCatalog,
   parseBrowserFeed,
   parseOpml,
+  updateCustomSourceMetadata,
 } from '../src/customFeeds.ts';
 
 const baseConfig = {
@@ -94,4 +95,63 @@ test('parseOpml extracts nested folder tags and exportOpml/exportSourcesCatalog 
   const exportedJson = JSON.parse(exportSourcesCatalog([], [{ ...baseConfig, name: 'Agents Radar', url: entries[0].url, tag: 'ai-agents' }]));
   assert.equal(exportedJson.length, 1);
   assert.deepEqual(exportedJson[0].tags, ['ai-agents']);
+});
+
+test('metadata edits update only the matching feed and preserve cached event and subject geography', () => {
+  const rss = '<rss><channel><title>Old title</title><item><title>Report</title><link>https://example.org/one</link><pubDate>2026-11-24</pubDate><georss:point>12 25</georss:point></item></channel></rss>';
+  const config = { ...baseConfig, publisherLocation: { label: 'Old city', lat: 21, lon: 14 } };
+  const parsed = parseBrowserFeed(rss, config);
+  const event = parsed.events[0];
+  const eventPlace = event.locations[0];
+  const subject = { lat: 33, lon: 45, label: 'Research facility', relation: 'subject', precision: 'point', evidence: 'Named in report' };
+  event.locations.push(subject);
+
+  const otherConfig = { ...config, id: 'other-feed' };
+  const otherSource = { ...parsed.sourceStatus, id: otherConfig.id };
+  const otherEvent = { ...event, id: 'other-event', sourceId: otherSource.id };
+  const state = { configs: [config, otherConfig], sources: [parsed.sourceStatus, otherSource], events: [event, otherEvent] };
+  const updated = { ...config, name: 'New title', url: 'https://example.org/new.xml', theme: 'space', tag: 'missions', publisherLocation: { label: 'New city', lat: -9, lon: 0 } };
+  const next = updateCustomSourceMetadata(state, updated);
+  assert.equal(next.configs[0], updated);
+  assert.equal(next.sources[0].id, config.id);
+  assert.equal(next.sources[0].name, updated.name);
+  assert.equal(next.sources[0].url, updated.url);
+  assert.equal(next.sources[0].fetchedAt, state.sources[0].fetchedAt);
+  const edited = next.events[0];
+  assert.equal(edited.id, event.id);
+  assert.equal(edited.theme, 'space');
+  assert.equal(edited.kind, 'missions');
+  assert.deepEqual(edited.tags, ['missions']);
+  assert.equal(edited.sources[0].name, updated.name);
+  assert.equal(edited.sources[0].url, event.sources[0].url);
+  assert.equal(edited.publishedAt, '2026-11-24');
+  assert.equal(edited.occurredAt, null);
+  assert.deepEqual(edited.locations.slice(0, 2), [eventPlace, subject]);
+  const publisher = edited.locations[2];
+  assert.deepEqual({ ...publisher, evidence: undefined }, { ...updated.publisherLocation, relation: 'publisher', precision: 'city', evidence: undefined });
+  assert.match(publisher.evidence, /User-declared publisher location for New title/);
+  assert.equal(next.configs[1], otherConfig);
+  assert.equal(next.sources[1], otherSource);
+  assert.equal(next.events[1], otherEvent);
+  assert.equal(event.locations[1].label, 'Old city');
+
+  const removed = updateCustomSourceMetadata(next, { ...updated, name: '', tag: '', publisherLocation: undefined });
+  assert.equal(removed.events[0].tags, undefined);
+  assert.equal(removed.events[0].kind, 'missions');
+  assert.equal(removed.events[0].sources[0].name, 'New title');
+  assert.deepEqual(removed.events[0].locations, [eventPlace, subject]);
+  assert.equal(updateCustomSourceMetadata(state, { ...updated, id: 'missing' }), state);
+});
+
+test('an absent structured coordinate does not become a zero-degree event location', () => {
+  const parsed = parseBrowserFeed(JSON.stringify({
+    title: 'Fixture',
+    items: [
+      { title: 'Missing latitude', url: 'https://example.org/missing', date_published: '2026-11-24', _geo: { latitude: null, longitude: 10 } },
+      { title: 'Equator', url: 'https://example.org/equator', date_published: '2026-11-24', _geo: { latitude: 0, longitude: 10 } },
+    ],
+  }), baseConfig);
+  assert.deepEqual(parsed.events[0].locations, []);
+  assert.equal(parsed.events[1].locations[0].lat, 0);
+  assert.equal(parsed.events[1].locations[0].relation, 'event');
 });

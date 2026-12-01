@@ -78,7 +78,7 @@ export const themes: Record<ThemeId, { color: string }> = {
   space: { color: '#8cb8db' },
 };
 
-export function matchesBoard(event: NewsEvent, board: Board): boolean {
+export function matchesBoard(event: Pick<NewsEvent, 'theme'>, board: Board): boolean {
   return board === 'all' || (board === 'finance' ? event.theme === 'economy' : event.theme === 'ai' || event.theme === 'space');
 }
 

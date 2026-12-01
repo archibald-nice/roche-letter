@@ -1,6 +1,6 @@
 {
   "name": "atlas-dispatch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "license": "Apache-2.0",
   "type": "module",
@@ -17,7 +17,8 @@
     "oss:export": "node scripts/export-oss.mjs",
     "sources:list": "node scripts/refresh.mjs --list",
     "refresh": "node scripts/refresh.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "verify:ui": "node scripts/verify-ui.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "5.12.1",

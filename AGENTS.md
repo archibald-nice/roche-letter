@@ -12,11 +12,11 @@ This repository is the **single source of truth** for Atlas Dispatch (`环讯 At
 
 | Responsibility | Primary Files |
 | --- | --- |
-| Observation boards, filters, reader, responsive UI | `src/App.tsx`, `src/styles.css`, `src/AtlasSelect.tsx`, `src/RegionAnchor.tsx`, `src/TooltipLayer.tsx`, `src/i18n.ts` |
+| Observation boards, filters, reader, responsive UI | `src/App.tsx`, `src/styles.css`, `src/AtlasSelect.tsx`, `src/RegionAnchor.tsx`, `src/TooltipLayer.tsx`, `src/readingState.ts`, `src/urlState.ts`, `src/i18n.ts` |
 | BYO-Feeds Studio, OPML, local companion | `src/SourceStudio.tsx`, `src/customFeeds.ts`, `scripts/companion.mjs` |
 | 3D particle globe, camera, shaders, boundaries | `src/scene/AtlasScene.ts`, `src/scene/shaders.ts`, `src/scene/geometry.ts`, `src/scene/regionOutline.ts`, `src/geoCodec.ts` |
 | Official adapters, snapshot refresh, single-file build | `scripts/adapters.mjs`, `scripts/refresh.mjs`, `scripts/build.mjs`, `src/domain.ts`, `presets/` |
-| Tests & public showcase assets | `test/` (`node --test`), `docs/images/` (curated screenshots only) |
+| Tests, UI QA & public showcase assets | `test/` (`node --test`), `scripts/verify-ui.mjs` (`npm run verify:ui`), `docs/images/` (curated screenshots only) |
 
 ## 3. Non-Negotiable Product & Data Semantics
 
@@ -27,5 +27,6 @@ This repository is the **single source of truth** for Atlas Dispatch (`环讯 At
 ## 4. Verification & Public-Repo Commit Hygiene
 
 - Run `npm run typecheck`, `npm test`, and `npm run build` after code changes; never claim unverified runs passed.
-- For UI changes, verify `dist/index.html` offline in headless Chromium across desktop and narrow viewports.
+- For UI changes, run `npm run verify:ui` to verify `dist/index.html` offline (`file://`) in headless Chromium across desktop (`1440×900`) and narrow (`390×844`) viewports.
+- **Low-load WebGL verification rules:** Always run headless UI verification with `reducedMotion: 'reduce'` (renders the initial WebGL2 frame and halts `AtlasScene`'s continuous `rAF` loop), hardware GPU acceleration on macOS (`--use-gl=angle --use-angle=metal`, avoiding SwiftShader CPU software rasterization), strict offline network blocking, short fail-fast timeouts (`<= 5s`), and guaranteed `browser.close()` cleanup. Keep logic coverage in fast `node --test` unit tests rather than continuous 3D render loops.
 - **Commit safety (critical):** Never commit files from `/local/`, `/drafts/`, `/scratch/`, `/verification/`, `*.local.*`, `*.draft.*`, credentials/secrets, or machine-specific local paths. Always inspect `git status` and `git diff --cached` before committing.

@@ -45,3 +45,29 @@ test('discoverFeedUrl, parseJsonFeed, GeoRSS, and companion HTML-to-RSS resoluti
   }), { id: 'jf', name: 'JF', shortName: 'JF', url: 'https://example.org/feed.json', theme: 'ai', kind: 'JSON Feed', format: 'json-feed', tags: ['open-ai'] });
   assert.deepEqual(events[0].tags, ['open-ai']);
 });
+
+test('companion EONET subscriptions keep feed identity and declared publisher geography', async () => {
+  const result = await resolveAndParseFeed({
+    id: 'preset-eonet-wildfires', name: 'NASA EONET Wildfires',
+    url: 'https://example.org/wildfires', format: 'eonet', theme: 'earth', tag: 'wildfires',
+    publisherLocation: { label: 'Publisher city', lat: 0, lon: 4 },
+  }, {
+    lookup: async () => [{ address: '93.184.216.34' }],
+    fetchText: async () => JSON.stringify({
+      events: [{
+        id: 'EONET_1', title: 'Wildfire',
+        sources: [{ url: 'https://example.org/event' }], categories: [{ id: 'wildfires' }],
+        geometry: [{ type: 'Point', date: '2026-11-24', coordinates: [-2, 3] }],
+      }],
+    }),
+  });
+  assert.equal(result.events.length, 1);
+  const [event] = result.events;
+  assert.match(event.id, /^preset-eonet-wildfires-/);
+  assert.equal(event.sourceId, result.source.id);
+  assert.equal(event.sources[0].name, 'NASA EONET Wildfires');
+  assert.equal(event.publishedAt, '2026-11-24');
+  assert.deepEqual(event.locations.map(place => place.relation), ['event', 'publisher']);
+  assert.equal(event.locations[0].lat, 3);
+  assert.equal(event.locations[1].lat, 0);
+});

@@ -1,4 +1,4 @@
-import type { NewsEvent, ThemeId } from './domain';
+import type { NewsEvent, ThemeId } from './domain.ts';
 
 export type Locale = 'zh-CN' | 'en';
 export const LOCALE_STORAGE_KEY = 'atlas-locale';
@@ -253,6 +253,8 @@ const zh = {
     ],
     keyboard: {
       search: '搜索',
+      dispatch: '上一篇 / 下一篇资讯',
+      star: '收藏 / 取消收藏当前资讯',
       escape: '逐层关闭阅读或筛选',
       tab: '键盘选择光点与资讯',
     },
@@ -317,6 +319,27 @@ const zh = {
     all: '全部标签',
     prefix: '#',
   },
+  reading: {
+    aria: '阅读状态筛选',
+    filters: { all: '全部', unread: '未读', starred: '收藏' },
+    star: '收藏',
+    unstar: '取消收藏',
+    markUnread: '标为未读',
+    copyLink: '复制链接',
+    copied: '已复制链接',
+    copyFailed: '无法复制链接',
+    export: '导出 .md',
+  },
+  brief: {
+    title: 'Atlas 资讯简报',
+    snapshot: '快照时间（UTC）',
+    count: (count: number) => `共 ${count} 条资讯`,
+  },
+  themeFilter: {
+    aria: '按主题筛选',
+    apply: (theme: string) => `只看${theme}`,
+    clear: (theme: string) => `清除主题筛选「${theme}」`,
+  },
   studio: {
     title: '接入你的信源，组装私人环讯。',
     lede: '支持标准开放订阅格式；有坐标的源自动落点，无坐标的源也可手动标注发布机构位置或留在「全球／未定位」。',
@@ -357,6 +380,14 @@ const zh = {
     latLabel: '纬度',
     lonLabel: '经度',
     connect: '立即接入并预览',
+    edit: '编辑',
+    saveRefresh: '保存并刷新',
+    saveMetadata: '仅保存元数据',
+    cancelEdit: '取消编辑',
+    metadataSaved: (name: string) => `已保存「${name}」的元数据。`,
+    refreshAll: '刷新全部',
+    refreshProgress: (current: number, total: number) => `正在刷新 ${current}/${total}…`,
+    refreshSummary: (ok: number, total: number) => `已刷新 ${ok}/${total} 个信源。${ok < total ? '刷新失败的信源保留原有缓存。' : ''}`,
     connecting: '正在读取并校验…',
     corsTitle: '浏览器跨域拦截了直连请求',
     corsBody: '这是目标站点未开放浏览器 CORS 导致的正常安全限制，不代表源不可用。你可以：',
@@ -647,6 +678,8 @@ const en: Messages = {
     ],
     keyboard: {
       search: 'Search',
+      dispatch: 'Previous / next dispatch',
+      star: 'Star / unstar the open dispatch',
       escape: 'Close reading or filters step by step',
       tab: 'Select points and dispatches by keyboard',
     },
@@ -711,6 +744,27 @@ const en: Messages = {
     all: 'All tags',
     prefix: '#',
   },
+  reading: {
+    aria: 'Filter by reading status',
+    filters: { all: 'All', unread: 'Unread', starred: 'Starred' },
+    star: 'Star',
+    unstar: 'Unstar',
+    markUnread: 'Mark unread',
+    copyLink: 'Copy link',
+    copied: 'Link copied',
+    copyFailed: 'Could not copy link',
+    export: 'Export .md',
+  },
+  brief: {
+    title: 'Atlas Dispatch Brief',
+    snapshot: 'Snapshot timestamp (UTC)',
+    count: (count: number) => `Dispatches · ${count}`,
+  },
+  themeFilter: {
+    aria: 'Filter by theme',
+    apply: (theme: string) => `Show only ${theme}`,
+    clear: (theme: string) => `Clear theme filter for ${theme}`,
+  },
   studio: {
     title: 'Bring your own feeds. Build a personal Atlas.',
     lede: 'Supports open syndication standards. Geo-tagged feeds pin automatically; non-geo feeds stay global unless you declare a publisher location.',
@@ -751,6 +805,14 @@ const en: Messages = {
     latLabel: 'Latitude',
     lonLabel: 'Longitude',
     connect: 'Connect & preview',
+    edit: 'Edit',
+    saveRefresh: 'Save & Refresh',
+    saveMetadata: 'Save Metadata Only',
+    cancelEdit: 'Cancel Edit',
+    metadataSaved: (name: string) => `Saved metadata for “${name}”.`,
+    refreshAll: 'Refresh All',
+    refreshProgress: (current: number, total: number) => `Refreshing ${current}/${total}…`,
+    refreshSummary: (ok: number, total: number) => `Refreshed ${ok}/${total} feeds.${ok < total ? ' Kept the existing cache for feeds that failed.' : ''}`,
     connecting: 'Fetching & validating…',
     corsTitle: 'Blocked by browser CORS policy',
     corsBody: 'This remote site does not send CORS headers for direct browser requests. You can still use it cleanly:',
@@ -843,6 +905,11 @@ const kindEntries = [
   { key: 'researchPreprint', zh: '研究预印本', en: 'Research preprint' },
   { key: 'institutionalRelease', zh: '机构发布', en: 'Institutional release' },
   { key: 'officialModelRelease', zh: '官方模型发布', en: 'Official model release' },
+  { key: 'rssFeed', zh: 'RSS 订阅', en: 'RSS feed' },
+  { key: 'atomFeed', zh: 'Atom 订阅', en: 'Atom feed' },
+  { key: 'jsonFeed', zh: 'JSON Feed 订阅', en: 'JSON Feed' },
+  { key: 'geoJsonPoint', zh: 'GeoJSON 点位', en: 'GeoJSON point' },
+  { key: 'customFeed', zh: '自定义信源', en: 'Custom feed' },
 ] as const;
 
 type KnownKind = typeof kindEntries[number]['key'];
@@ -989,7 +1056,10 @@ const hazardTranslations: Record<string, string> = {
  * Unknown or custom evidence strings pass through verbatim.
  */
 export function placeEvidence(value: string, locale: Locale): string {
-  if (locale === 'zh-CN') return value;
+  if (locale === 'zh-CN') {
+    const publisher = /^User-declared publisher location for (.+); denotes the publisher only, not the event location\.$/.exec(value);
+    return publisher ? `用户为「${publisher[1]}」声明的发布机构所在地。` : value;
+  }
   const exact = exactPlaceEvidences[value];
   if (exact) return exact;
   const facility = facilityEvidencePattern.exec(value);

@@ -102,11 +102,16 @@ function clip(raw: string, limit: number): string {
   return `${(space > limit * 0.7 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
+function coordinateNumber(value: unknown): number {
+  return typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
+}
+
 function validDateIso(raw: string): string | null {
   const clean = stripTags(raw);
   if (!clean) return null;
   const ts = Date.parse(clean);
-  return Number.isFinite(ts) ? new Date(ts).toISOString() : null;
+  if (!Number.isFinite(ts)) return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : new Date(ts).toISOString();
 }
 
 function readTagText(block: string, ...tagNames: string[]): string {
@@ -143,8 +148,8 @@ function extractXmlGeo(block: string): { lat: number; lon: number } | null {
   const latStr = readTagText(block, 'lat');
   const lonStr = readTagText(block, 'long', 'lon');
   if (latStr && lonStr) {
-    const lat = Number(stripTags(latStr));
-    const lon = Number(stripTags(lonStr));
+    const lat = coordinateNumber(stripTags(latStr));
+    const lon = coordinateNumber(stripTags(lonStr));
     if (Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lon) && Math.abs(lon) <= 180) {
       return { lat, lon };
     }
@@ -210,6 +215,7 @@ export function parseBrowserFeed(
   if (!trimmed) throw new Error('Feed response is empty.');
   const tag = normalizeTag(config.tag);
   const tags = tag ? [tag] : undefined;
+  const pubLoc = publisherGeo(config);
   const maxEvents = Math.min(40, Math.max(1, config.maxEvents || 15));
   const looksJson = config.format === 'json-feed' || config.format === 'geojson' || config.format === 'eonet'
     || /json/i.test(contentType) || trimmed.startsWith('{');
@@ -232,8 +238,8 @@ export function parseBrowserFeed(
         const pt = [...geos].reverse().find(g => g.type === 'Point' && Array.isArray(g.coordinates) && g.coordinates.length >= 2);
         if (!pt) continue;
         const coords = pt.coordinates as number[];
-        const lon = Number(coords[0]);
-        const lat = Number(coords[1]);
+        const lon = coordinateNumber(coords[0]);
+        const lat = coordinateNumber(coords[1]);
         const publishedAt = validDateIso(String(pt.date ?? ''));
         if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180 || !publishedAt) continue;
         const srcList = Array.isArray(raw.sources) ? (raw.sources as Array<Record<string, unknown>>) : [];
@@ -252,7 +258,7 @@ export function parseBrowserFeed(
           locations: [{
             lat, lon, label: title, relation: 'event', precision: 'point',
             evidence: `Structured event coordinates (${lat.toFixed(4)}, ${lon.toFixed(4)}) from EONET feed.`,
-          }],
+          }, ...pubLoc],
           sources: [{ name: feedTitle, url, publishedAt }],
           facts: [`Source: ${feedTitle}`, `Observed: ${publishedAt}`],
           sourceId: config.id,
@@ -273,8 +279,8 @@ export function parseBrowserFeed(
         const props = (feat.properties ?? {}) as Record<string, unknown>;
         const geo = (feat.geometry ?? {}) as Record<string, unknown>;
         if (geo.type !== 'Point' || !Array.isArray(geo.coordinates) || geo.coordinates.length < 2) continue;
-        const lon = Number(geo.coordinates[0]);
-        const lat = Number(geo.coordinates[1]);
+        const lon = coordinateNumber(geo.coordinates[0]);
+        const lat = coordinateNumber(geo.coordinates[1]);
         const title = clip(String(props.title ?? props.name ?? ''), 400);
         const rawTime = props.time;
         const publishedAt = validDateIso(typeof rawTime === 'number' ? new Date(rawTime).toISOString() : String(props.publishedAt ?? props.date ?? rawTime ?? ''));
@@ -294,7 +300,7 @@ export function parseBrowserFeed(
           locations: [{
             lat, lon, label: place, relation: 'event', precision: 'point',
             evidence: `GeoJSON coordinates (${lat.toFixed(4)}, ${lon.toFixed(4)}) supplied by the source.`,
-          }],
+          }, ...pubLoc],
           sources: [{ name: feedTitle, url, publishedAt }],
           facts: [`Place: ${place}`, `Source: ${feedTitle} (${publishedAt})`],
           sourceId: config.id,
@@ -309,7 +315,6 @@ export function parseBrowserFeed(
 
     if (Array.isArray(data.items)) {
       const feedTitle = config.name.trim() || (typeof data.title === 'string' && stripTags(data.title)) || new URL(config.url).hostname;
-      const pubLoc = publisherGeo(config);
       const events: NewsEvent[] = [];
       for (const item of data.items as Array<Record<string, unknown>>) {
         const url = canonicalizeFeedUrl(String(item.url ?? item.external_url ?? ''), config.url);
@@ -318,8 +323,8 @@ export function parseBrowserFeed(
         if (!url || !title || !publishedAt || !safeExternalUrl(url)) continue;
         const summary = clip(String(item.summary ?? item.content_text ?? item.content_html ?? ''), 700);
         const rawGeo = item._geo as Record<string, unknown> | undefined;
-        const lat = Number(rawGeo?.lat ?? rawGeo?.latitude);
-        const lon = Number(rawGeo?.lon ?? rawGeo?.lng ?? rawGeo?.longitude);
+        const lat = coordinateNumber(rawGeo?.lat ?? rawGeo?.latitude);
+        const lon = coordinateNumber(rawGeo?.lon ?? rawGeo?.lng ?? rawGeo?.longitude);
         const locations: GeoReference[] = Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lon) && Math.abs(lon) <= 180
           ? [{ lat, lon, label: title, relation: 'event', precision: 'point', evidence: `JSON Feed _geo coordinates (${lat.toFixed(4)}, ${lon.toFixed(4)}).` }, ...pubLoc]
           : pubLoc;
@@ -353,7 +358,6 @@ export function parseBrowserFeed(
   const channelHeader = trimmed.slice(0, trimmed.search(isAtom ? /<entry\b/i : /<item\b/i));
   const rawFeedTitle = stripTags(readTagText(channelHeader, 'title'));
   const feedTitle = config.name.trim() || rawFeedTitle || new URL(config.url).hostname;
-  const pubLoc = publisherGeo(config);
   const events: NewsEvent[] = [];
   const seen = new Set<string>();
 
@@ -497,10 +501,15 @@ export function exportSourcesCatalog(sources: readonly SourceStatus[], customCon
   return `${JSON.stringify(catalog, null, 2)}\n`;
 }
 
-export async function tryFetchCustomFeed(config: CustomSourceConfig, companionAvailable: boolean): Promise<FetchCustomResult> {
+export async function tryFetchCustomFeed(config: CustomSourceConfig, companionAvailable: boolean, signal?: AbortSignal): Promise<FetchCustomResult> {
   const cleanUrl = canonicalizeFeedUrl(config.url);
   if (!cleanUrl) return { ok: false, corsBlocked: false, message: 'URL must use HTTPS.' };
   const normalized: CustomSourceConfig = { ...config, url: cleanUrl };
+
+  const requestSignal = (timeout: number) => {
+    const deadline = AbortSignal.timeout(timeout);
+    return signal ? AbortSignal.any([signal, deadline]) : deadline;
+  };
 
   if (companionAvailable) {
     try {
@@ -508,7 +517,7 @@ export async function tryFetchCustomFeed(config: CustomSourceConfig, companionAv
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(normalized),
-        signal: AbortSignal.timeout(25_000),
+        signal: requestSignal(25_000),
       });
       const data = await res.json() as { ok?: boolean; error?: string; source?: SourceStatus; events?: NewsEvent[]; discoveredUrl?: string };
       if (!res.ok || !data.ok || !data.source || !Array.isArray(data.events)) {
@@ -529,7 +538,7 @@ export async function tryFetchCustomFeed(config: CustomSourceConfig, companionAv
   try {
     const res = await fetch(cleanUrl, {
       redirect: 'follow',
-      signal: AbortSignal.timeout(15_000),
+      signal: requestSignal(15_000),
       headers: { accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/json, application/xml, text/xml;q=0.8' },
     });
     if (!res.ok) return { ok: false, corsBlocked: false, message: `HTTP ${res.status}` };
@@ -577,5 +586,25 @@ export function clearCustomSource(state: CustomFeedState, id: string): CustomFee
     configs: state.configs.filter(c => c.id !== id),
     sources: state.sources.filter(s => s.id !== id),
     events: state.events.filter(e => e.sourceId !== id),
+  };
+}
+
+export function updateCustomSourceMetadata(state: CustomFeedState, updated: CustomSourceConfig): CustomFeedState {
+  const { id, name, url, theme, tag } = updated;
+  if (!state.configs.some(config => config.id === id)) return state;
+  const publisher = publisherGeo(updated);
+  return {
+    configs: state.configs.map(config => config.id === id ? updated : config),
+    sources: state.sources.map(source => source.id === id ? {
+      ...source, name: name || source.name, url,
+    } : source),
+    events: state.events.map(event => event.sourceId === id ? {
+      ...event,
+      theme,
+      kind: tag || event.kind,
+      tags: tag ? [tag] : undefined,
+      sources: name ? event.sources.map(source => ({ ...source, name })) : event.sources,
+      locations: [...event.locations.filter(place => place.relation !== 'publisher'), ...publisher],
+    } : event),
   };
 }

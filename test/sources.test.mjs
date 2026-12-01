@@ -123,6 +123,7 @@ test('RSS: rejects non-HTTPS and credentialed links, and skips items without a u
   assert.equal(items[0].url, 'https://example.com/valid');
   assert.equal(items[0].publishedAt, '2026-11-16T10:00:00.000Z');
   assert.equal(parseDateValue('2026-11-16T10:00:00+02:00'), '2026-11-16T08:00:00.000Z');
+  assert.equal(parseDateValue('2026-11-16'), '2026-11-16');
   assert.equal(parseDateValue(''), null);
   assert.equal(canonicalizeUrl('javascript:alert(1)'), null);
 });

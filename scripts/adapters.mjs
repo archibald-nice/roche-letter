@@ -147,7 +147,7 @@ export function parseDateValue(value) {
   if (!text) return null;
   const timestamp = Date.parse(text);
   if (!Number.isFinite(timestamp)) return null;
-  return new Date(timestamp).toISOString();
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : new Date(timestamp).toISOString();
 }
 
 export function stableEventId(sourceId, guid, url) {
@@ -271,6 +271,10 @@ export function parseSyndication(xml, options = {}) {
 
 function roundDepth(value) {
   return Number.isFinite(value) ? Math.round(value * 10) / 10 : null;
+}
+
+function coordinateNumber(value) {
+  return typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
 }
 
 function validCoordinates(lat, lon) {
@@ -629,8 +633,8 @@ export function parseEonetEvents(payload, options = {}) {
     let latestTime = -Infinity;
     for (const geo of geometries) {
       if (geo?.type !== 'Point' || !Array.isArray(geo.coordinates) || geo.coordinates.length < 2) continue;
-      const lon = Number(geo.coordinates[0]);
-      const lat = Number(geo.coordinates[1]);
+      const lon = coordinateNumber(geo.coordinates[0]);
+      const lat = coordinateNumber(geo.coordinates[1]);
       if (!validCoordinates(lat, lon)) continue;
       const publishedAt = parseDateValue(geo.date);
       if (!publishedAt) continue;
@@ -739,8 +743,8 @@ const GDACS_ALERTS = {
 function parseGdacsCoordinates(entry) {
   const pt = entry?.Point;
   if (pt && typeof pt === 'object') {
-    const lat = Number(textValue(pt.lat));
-    const lon = Number(textValue(pt.long ?? pt.lon));
+    const lat = coordinateNumber(textValue(pt.lat));
+    const lon = coordinateNumber(textValue(pt.long ?? pt.lon));
     if (validCoordinates(lat, lon)) return { lat, lon };
   }
   const georss = cleanText(entry?.point);
@@ -915,8 +919,8 @@ export function parseJsonFeed(payload, options = {}) {
 
     let summary = clipText(entry.summary ?? entry.content_text ?? entry.content_html, 700);
     if (summary === title) summary = '';
-    const geoLat = Number(entry._geo?.lat ?? entry._geo?.latitude);
-    const geoLon = Number(entry._geo?.lon ?? entry._geo?.lng ?? entry._geo?.longitude);
+    const geoLat = coordinateNumber(entry._geo?.lat ?? entry._geo?.latitude);
+    const geoLon = coordinateNumber(entry._geo?.lon ?? entry._geo?.lng ?? entry._geo?.longitude);
     const geo = validCoordinates(geoLat, geoLon) ? { lat: geoLat, lon: geoLon } : null;
     items.push({ id, title, summary, url, publishedAt, geo });
   }
@@ -945,8 +949,8 @@ export function parseGenericGeojson(payload, definition) {
     const props = feature?.properties;
     const geo = feature?.geometry;
     if (!props || geo?.type !== 'Point' || !Array.isArray(geo.coordinates) || geo.coordinates.length < 2) continue;
-    const lon = Number(geo.coordinates[0]);
-    const lat = Number(geo.coordinates[1]);
+    const lon = coordinateNumber(geo.coordinates[0]);
+    const lat = coordinateNumber(geo.coordinates[1]);
     if (!validCoordinates(lat, lon)) continue;
     const title = clipText(props.title ?? props.name ?? props.headline, 400);
     const url = canonicalizeUrl(props.url ?? props.link, definition.url);

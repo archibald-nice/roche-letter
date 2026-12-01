@@ -131,7 +131,20 @@ export async function resolveAndParseFeed(payload, deps = {}) {
     ...(publisherLocation ? { publisherLocation } : {}),
   };
 
-  const events = parseSource(raw, definition);
+  const events = parseSource(raw, definition).map(event => {
+    const locations = publisherLocation
+      ? [...event.locations.filter(place => place.relation !== 'publisher'), { ...publisherLocation, relation: 'publisher', precision: 'city' }]
+      : event.locations;
+    if (event.sourceId === definition.id) return { ...event, locations };
+    return {
+      ...event,
+      id: `${definition.id}-${event.id}`,
+      sourceId: definition.id,
+      theme: definition.theme,
+      locations,
+      sources: event.sources.map(source => ({ ...source, name })),
+    };
+  });
   const now = new Date().toISOString();
   const source = {
     id: definition.id,
