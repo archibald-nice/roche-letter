@@ -303,6 +303,13 @@ async function run() {
     await page2.locator('.studio-form .studio-actions button').nth(1).click();
     assert.equal((await page2.locator('.studio-custom-list li strong').first().textContent())?.trim(), 'QA Feed Renamed');
     assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Desktop 1440x900 horizontal overflow');
+    await page2.keyboard.press('Escape');
+    for (const loc of ['ja', 'es', 'de']) {
+      await page2.locator('.locale-select .atlas-select-trigger').click();
+      await page2.locator(`.locale-select [role="option"][data-value="${loc}"]`).click();
+      assert.equal(await page2.evaluate(() => document.documentElement.lang), loc, `Desktop should switch lang to ${loc}`);
+      assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Desktop 1440x900 horizontal overflow in ${loc}`);
+    }
     await desktop.context.close();
 
     // 2. Narrow 390x844 offline QA
@@ -325,6 +332,12 @@ async function run() {
     await mobilePage.locator('.theme-filter-chip').click();
     assert.equal(await mobilePage.locator('.theme-filter-chip').count(), 0, 'Clicking mobile theme chip should clear theme filter');
     assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Mobile 390x844 horizontal overflow');
+    for (const loc of ['ja', 'es', 'de']) {
+      await mobilePage.locator('.locale-select .atlas-select-trigger').click();
+      await mobilePage.locator(`.locale-select [role="option"][data-value="${loc}"]`).click();
+      assert.equal(await mobilePage.evaluate(() => document.documentElement.lang), loc, `Mobile should switch lang to ${loc}`);
+      assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Mobile 390x844 horizontal overflow in ${loc}`);
+    }
     await mobile.context.close();
 
     assert.deepEqual(blockedRequests, [], `Expected zero external network requests, got: ${blockedRequests.join(', ')}`);

@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { readFile, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, copyFile, readFile, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -16,6 +17,8 @@ const landPointsAsset = path.join(root, 'assets/land-points.json');
 const snapshot = await readFile(args[1] ?? defaultSnapshot, 'utf8');
 validateSnapshot(JSON.parse(snapshot));
 const destination = path.resolve(args[3] ?? path.join(root, 'dist/index.html'));
+const rawWaitlistUrl = (process.env.ATLAS_WAITLIST_URL ?? '').trim();
+const waitlistUrl = rawWaitlistUrl.startsWith('https://') ? rawWaitlistUrl : '';
 
 function encodeDeltaVarint(ints) {
   const bytes = [];
@@ -86,7 +89,10 @@ const result = await build({
   minify: true,
   write: false,
   legalComments: 'eof',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: {
+    'process.env.NODE_ENV': '"production"',
+    'process.env.ATLAS_WAITLIST_URL': JSON.stringify(waitlistUrl),
+  },
   plugins: [
     {
       name: 'atlas-snapshot',
@@ -131,5 +137,10 @@ try {
 } catch (error) {
   await unlink(temporary).catch(() => {});
   throw error;
+}
+if (args.length === 0) {
+  const llmsSource = path.join(root, 'llms.txt');
+  const hasLlms = await access(llmsSource, constants.F_OK).then(() => true, () => false);
+  if (hasLlms) await copyFile(llmsSource, path.join(path.dirname(destination), 'llms.txt'));
 }
 console.log(`Built ${path.relative(root, destination)} (${(Buffer.byteLength(html) / 1024).toFixed(0)} KiB). Open directly; no server required.`);

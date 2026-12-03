@@ -1,0 +1,164 @@
+<div align="center">
+
+<img src="docs/images/logo.svg" alt="Atlas Dispatch" width="84" height="84" />
+
+# 环讯 Atlas · Atlas Dispatch
+
+**本地优先的 3D WebGL2 全球资讯地球仪 —— 有证据才标注、支持自带信源（BYO-Feeds）、零后端、单文件离线 HTML。**
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/atlas-dispatch/)
+[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/atlas-dispatch/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/atlas-dispatch/actions/workflows/update-pages.yml)
+[![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](LICENSE)
+[![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
+[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~1.9%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
+[![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
+
+<p>
+  <a href="README.md">English</a> &nbsp;|&nbsp;
+  <strong>简体中文</strong> &nbsp;|&nbsp;
+  <a href="docs/i18n/README-ja.md">日本語</a> &nbsp;|&nbsp;
+  <a href="docs/i18n/README-es.md">Español</a> &nbsp;|&nbsp;
+  <a href="docs/i18n/README-de.md">Deutsch</a>
+</p>
+
+<p>
+  <a href="https://archibald-nice.github.io/atlas-dispatch/">在线演示</a> &nbsp;·&nbsp;
+  <a href="#highlights">核心亮点</a> &nbsp;·&nbsp;
+  <a href="#bring-your-own-feeds">接入你的信源</a> &nbsp;·&nbsp;
+  <a href="#deploy-your-own-atlas-in-5-minutes">5 分钟部署</a> &nbsp;·&nbsp;
+  <a href="#architecture">架构示意</a> &nbsp;·&nbsp;
+  <a href="https://github.com/archibald-nice/atlas-dispatch/issues/new?title=Atlas%20Cloud%20Waitlist&body=Interested%20in%20Atlas%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">云端候补 ↗</a>
+</p>
+
+</div>
+
+<a href="https://archibald-nice.github.io/atlas-dispatch/">
+  <img src="docs/images/hero-globe.png" alt="环讯 Atlas 3D 地理视角" width="100%" />
+</a>
+
+> [!IMPORTANT]
+> **不知道，就不猜。** 没有可核查地理坐标依据的事件保留在「全球 / 未定位」，绝不随机钉到首都或城市；严格区分**事件发生地**（`event`）、**发布机构所在地**（`publisher`）与**主体关联地**（`subject`）；只提供日期的来源保留日期精度，绝不伪造具体时刻与时区。
+
+---
+
+<a id="highlights"></a>
+## 核心亮点
+
+- **地球为主，列表为辅** — 交互式 **WebGL2** 粒子地球内置 **242 个 Natural Earth 国家与地区轮廓**，采用 delta-varint 压缩编码，整包仅约 1.9 MiB。
+- **地理视角 ↔ 主题空间** — 粒子在真实经纬度地球与四大主题星座（`自然地球`、`经济政策`、`AI 模型`、`太空探索`）之间平滑形变。
+- **锁定上下文阅读（`v0.2.0`）** — 切换观察板、筛选条件或拖拽地球时，正在阅读的资讯始终锁定不被打断。支持已读 / 未读 / 收藏状态管理（`s` 收藏、`j`/`k` 切换上下篇）、可分享 URL 视图状态链接与 Markdown 简报导出；每条资讯均明示原始信源链接、坐标精度与定位依据。
+- **零安装单文件离线构建** — `npm run build` 将 React 19、Three.js、GLSL 着色器、Natural Earth 国界与已校验快照打包为单个 `dist/index.html`。双击即可从磁盘离线打开，零服务器、零埋点追踪。
+- **应用内 5 语种界面自动识别** — 应用界面支持根据浏览器语言自动识别并在**简体中文**、**English**、**日本語**、**Español**、**Deutsch** 之间一键切换（保留原语种信源文本不冒充机翻），并配备完整键盘快捷键（`/`、`Esc`、`Tab`、`j`/`k`、`s`）。
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/thematic-space.png" alt="主题空间 3D 粒子形变" width="100%" />
+      <p align="center"><strong>02 / 主题空间</strong> — GPU 实时形变为地球、经济、AI 与太空四大主题星座。</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/source-studio.png" alt="BYO-Feeds 私人信源工作台" width="100%" />
+      <p align="center"><strong>BYO-Feeds 信源工作台</strong> — 直接接入 RSS、GeoRSS、JSON Feed 1.1、Point GeoJSON 或导入 OPML。</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/mobile-reader.png" alt="移动端响应式锁定阅读器" width="68%" />
+      <p align="center"><strong>移动端锁定阅读器</strong> — 在窄屏下完整呈现定位依据、精度标签与原始来源归因。</p>
+    </td>
+    <td width="50%" valign="middle">
+      <h3>定制你的私人环讯</h3>
+      <ul>
+        <li>点击顶部 <strong>+</strong> 接入任意开放信源，并分配自定义 <code>#板块标签</code>（在右侧资讯栏实时过滤）。</li>
+        <li>通过 <strong>OPML 2.0</strong> 从 Feedly / Inoreader / NetNewsWire 批量导入订阅 — 文件夹名称自动转为板块标签。</li>
+        <li>支持在应用内编辑/批量刷新自定义信源，并导出便携式 <code>sources.json</code> 或 <strong>OPML 2.0</strong> 用于 GitHub Pages 自托管。</li>
+        <li>桌面端可选运行 <code>npm run companion</code>，提供网页 <code>&lt;link rel="alternate"&gt;</code> 自动嗅探与带 SSRF 防护的本地 CORS 代理。</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+<a id="bring-your-own-feeds"></a>
+## 接入你的信源（BYO-Feeds）
+
+> [!TIP]
+> **无 CORS 限制的桌面伴侣模式：** 静态托管下可直接订阅开放 CORS 的信源（如 NASA EONET、USGS GeoJSON、Fediverse / GitHub / Cloudflare 博客等）。若要个人阅读无 CORS 响应头的标准 RSS/Atom 站点，在本机运行 `npm run companion` —— 请求会通过 `127.0.0.1` 上带 SSRF 防护的本地伴侣代理中转。
+
+### 支持的开放标准
+
+| 格式 / 标准 | 坐标与元数据提取 | 自定义标签 |
+| --- | --- | --- |
+| **RSS 2.0 / Atom 1.0 / RDF** | 提取标题、摘要、链接、ISO/RFC 日期；支持手动标注机构坐标或归入未定位 | 自定义 `#tags` |
+| **GeoRSS**（`<georss:point>`、`<geo:Point>`） | 将源提供的精确事件坐标标注到地球 | 自定义 `#tags` |
+| **JSON Feed 1.1** | 官方条目 + 可选 `_geo` 坐标与源自带标签 | 源标签 + 自定义 `#tags` |
+| **GeoJSON**（`FeatureCollection`） | 将 `Point` 几何要素直接绘制为地理快讯 | 自定义 `#tags` |
+| **NASA EONET v3 & GDACS** | 覆盖全球的自然事件与灾害实时告警 | 内置适配器 |
+| **OPML 2.0** | 一键导入/导出嵌套订阅列表 | OPML 文件夹 → `#tag` |
+
+### 运行模式
+
+| 模式 | 启动命令 / 入口 | 数据持久化 | 网络要求 |
+| --- | --- | --- | --- |
+| **单文件离线版** | 直接打开 `dist/index.html` | 内置快照 + 浏览器 `localStorage` | 零远程请求 |
+| **静态托管 / Pages** | 通过 GitHub Actions 部署 `dist/` | 定时 CI 快照 + 浏览器本地 BYO 信源 | 实时 CORS 源需 HTTPS |
+| **本地伴侣模式** | `npm run companion` | 本地磁盘 + 浏览器 `localStorage` + 自动嗅探 | 本机 localhost 中继（带 SSRF 防护） |
+
+---
+
+<a id="architecture"></a>
+## 架构示意
+
+```mermaid
+flowchart LR
+  A["官方信源与 BYO-Feeds (RSS / GeoRSS / JSON Feed / GeoJSON / OPML)"] --> B["适配器与自定义解析器 (scripts/adapters.mjs · src/customFeeds.ts)"]
+  B --> C{"地理证据与日期精度纪律"}
+  C -->|"已核实地点"| D["单文件快照 + 压缩 Natural Earth 国界 (dist/index.html)"]
+  C -->|"无依据"| E["全球 / 未定位集合"]
+  B -->|"浏览器存储"| F["个人 #板块标签与本地伴侣代理 (scripts/companion.mjs)"]
+  D --> G["WebGL2 粒子地球与锁定阅读器 (Three.js + React 19)"]
+  E --> G
+  F --> G
+```
+
+---
+
+<a id="quick-start"></a>
+## 快速开始
+
+需要 **Node.js 22.18+** 与支持 **WebGL2** 的浏览器。
+
+```sh
+npm ci --ignore-scripts
+npm run build
+# 直接从磁盘双击打开 dist/index.html —— 无需启动任何服务器。
+
+# 或启动本地伴侣服务，用于无 CORS 限制的信源嗅探与实时订阅：
+npm run companion
+```
+
+校验命令：
+
+```sh
+npm run typecheck
+npm test
+```
+
+---
+
+<a id="deploy-your-own-atlas-in-5-minutes"></a>
+## 5 分钟部署你自己的 Atlas
+
+1. 在 GitHub 点击 **Use this template**（或 Fork 本仓库）。
+2. 自定义 [`scripts/sources.json`](scripts/sources.json)，或以 [`presets/public-demo.sources.json`](presets/public-demo.sources.json)（可公开再分发的默认目录）为起点；[`presets/personal-global.sources.json`](presets/personal-global.sources.json) 仅用于个人本地阅读，请勿公开部署。
+3. 在仓库开启 **Settings → Pages → Build and deployment → GitHub Actions**。
+4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、每 **6 小时**刷新一次快照（上游失败时自动保留上一份有效快照），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。（可选：在仓库变量设置 `ATLAS_WAITLIST_URL` 可自定义顶栏云端候补跳转链接，未设置时默认指向 GitHub Issues。）
+
+---
+
+## 开源协议与边界
+
+- **代码协议：** 第一方源代码采用 [**Apache-2.0**](LICENSE) 开源许可。
+- **地图几何：** 内置国家与海岸线边界数据源自 [**Natural Earth**](THIRD_PARTY_NOTICES.txt)（Public Domain）。
+- **内容版权：** 各资讯的标题、摘要与链接仍受原发布机构条款约束；公开再分发第三方信源前，请务必先阅读 [`docs/PUBLICATION.md`](docs/PUBLICATION.md)。

@@ -1058,23 +1058,24 @@ export class AtlasScene {
 
   private updateMarkerText(record: MarkerRecord): void {
     const locale = this.locale;
-    const chinese = locale === 'zh-CN';
     const t = messages[locale];
     const theme = themeLabel(record.theme, locale);
     const global = t.footer.global;
     const place = record.label ? placeLabel(record.label, locale) : '';
-    const name = record.isGlobal ? `${theme} · ${chinese ? '未定位' : 'Unlocated'}` : place || (chinese ? '未命名地点' : 'Unnamed place');
+    const name = record.isGlobal ? `${theme} · ${t.marker.unlocated}` : place || t.marker.unnamedPlace;
     const count = record.eventIds.length;
     const group = count > 1;
     const relation = record.relation === 'global' ? global : t.reader.relations[record.relation];
     const title = eventTitle(record.latestEvent, locale);
-    const detail = chinese
-      ? record.isGlobal ? `${global}，${theme}，${count} 条线索` : group ? `${name}，${count} 条线索，${relation}` : `${name}：${title}。${relation}`
-      : record.isGlobal ? `${global}, ${theme}, ${count} ${count === 1 ? 'event' : 'events'}` : group ? `${name}, ${count} events, ${relation}` : `${name}: ${title}. ${relation}`;
+    const detail = record.isGlobal
+      ? t.marker.detailUnlocated(global, theme, count)
+      : group
+        ? t.marker.detailGroup(name, count, relation)
+        : t.marker.detailSingle(name, title, relation);
     record.labelElement.textContent = name;
     record.labelWidth = estimateLabelWidth(name) + (count > 1 ? 28 : 0);
-    record.button.setAttribute('aria-label', `${detail}${chinese ? (group ? '。按回车查看。' : '。按回车打开。') : (group ? '. Press Enter to view.' : '. Press Enter to open.')}`);
-    record.button.dataset.tooltip = chinese ? `${group ? '查看线索' : '阅读资讯'} · ${name}` : `${group ? 'View events' : 'Read event'} · ${name}`;
+    record.button.setAttribute('aria-label', `${detail}${t.marker.openHint(group)}`);
+    record.button.dataset.tooltip = t.marker.tooltip(name, group);
   }
 
   private buildThemeLabels(): void {

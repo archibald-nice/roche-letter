@@ -16,6 +16,7 @@ import {
   isOfficialModelRelease,
   isResearchPreprint,
   kindLabel,
+  LOCALE_OPTIONS,
   messages,
   placeEvidence,
   placeLabel,
@@ -36,8 +37,13 @@ import { buildShareUrl, parseUrlHash, readLocationHash, serializeUrlHash, techTr
 import type { Period, TechTrack, UrlViewState } from './urlState';
 import gemmaLicense from '../assets/gemma-docs-license.json';
 
-// Both entry points replace this expression at build time.
-declare const process: { env: { NODE_ENV: string } };
+// Both entry points replace these expressions at build time.
+declare const process: { env: { NODE_ENV: string; ATLAS_WAITLIST_URL?: string } };
+
+const DEFAULT_WAITLIST_URL = 'https://github.com/archibald-nice/atlas-dispatch/issues/new?title=Atlas%20Cloud%20Waitlist&body=Interested%20in%20Atlas%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A';
+const waitlistUrl = process.env.ATLAS_WAITLIST_URL && process.env.ATLAS_WAITLIST_URL.startsWith('https://')
+  ? process.env.ATLAS_WAITLIST_URL
+  : DEFAULT_WAITLIST_URL;
 
 const readingFilters = ['all', 'unread', 'starred'] as const;
 
@@ -123,7 +129,7 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
   const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null);
   const t = messages[locale];
   const primaryTitle = eventTitle(event, locale);
-  const secondaryTitle = event.title !== event.titleOriginal ? (locale === 'en' ? event.title : event.titleOriginal) : null;
+  const secondaryTitle = event.title !== event.titleOriginal ? (locale !== 'zh-CN' ? event.title : event.titleOriginal) : null;
   const starLabel = isStarred ? t.reading.unstar : t.reading.star;
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; heading.current?.focus({ preventScroll: true }); }, [event.id]);
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
@@ -153,7 +159,7 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
     <div className="reader-scroll" ref={scroll}>
       <div className="reader-kind"><i />{themeLabel(event.theme, locale)}<span>/</span>{kindLabel(event.kind, locale)}</div>
       <h2 id="reader-title" ref={heading} tabIndex={-1}>{primaryTitle}</h2>
-      {secondaryTitle && <p className="original-title" lang={locale === 'en' ? 'zh-CN' : undefined}>{locale === 'en' ? t.reader.editorialTitleLabel : t.reader.originalTitleLabel} · {secondaryTitle}</p>}
+      {secondaryTitle && <p className="original-title" lang={locale !== 'zh-CN' ? 'zh-CN' : undefined}>{locale !== 'zh-CN' ? t.reader.editorialTitleLabel : t.reader.originalTitleLabel} · {secondaryTitle}</p>}
       <div className="reader-dates"><span>{/^\d{4}-\d{2}-\d{2}$/.test(event.publishedAt) ? <>{t.reader.publishedDay} <time dateTime={event.publishedAt}>{event.publishedAt}</time> · {t.reader.timeMissing}</> : <>{t.reader.published} <time dateTime={event.publishedAt}>{formatLocaleDate(event.publishedAt, locale, true)} UTC</time></>}</span>{event.occurredAt && <span>{t.reader.occurred} <time dateTime={event.occurredAt}>{/^\d{4}-\d{2}-\d{2}$/.test(event.occurredAt) ? event.occurredAt : `${formatLocaleDate(event.occurredAt, locale, true)} UTC`}</time></span>}</div>
       {(locked || filteredOut) && <p className="context-notice">{locked ? t.reader.lockedNotice : t.reader.filteredNotice}</p>}
       {retainedAt && !locked && <p className="context-notice">{t.reader.retainedNotice(formatUtcStamp(retainedAt, locale))}</p>}
@@ -161,11 +167,11 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
       <span className="section-kicker">{t.reader.summaryKicker}</span>
       <p className="reader-summary" lang={event.summaryMode === 'editorial' ? 'zh-CN' : undefined}>{event.summary || t.reader.summaryFallback}</p>
       <p className="summary-label">{t.reader.summaryLabels[event.summaryMode]}</p>
-      {event.facts.length > 0 && <section className="reader-section"><h3>{t.reader.facts}</h3><ul className="fact-list">{event.facts.map((fact, i) => <li key={i} lang={locale === 'en' && containsCjk(fact) ? 'zh-CN' : undefined}>{fact}</li>)}</ul></section>}
+      {event.facts.length > 0 && <section className="reader-section"><h3>{t.reader.facts}</h3><ul className="fact-list">{event.facts.map((fact, i) => <li key={i} lang={locale !== 'zh-CN' && containsCjk(fact) ? 'zh-CN' : undefined}>{fact}</li>)}</ul></section>}
       <section className="reader-section"><h3>{t.reader.relationHeading}</h3>{event.locations.length ? event.locations.map((geo, i) => {
         const label = placeLabel(geo.label, locale);
         const evidence = placeEvidence(geo.evidence, locale);
-        return <div className="geo-card" key={`${geo.label}-${i}`}><div><strong>{label}</strong><span className={`relation-tag ${geo.relation === 'event' ? '' : 'association'}`}>{t.reader.relations[geo.relation]}</span></div><p lang={locale === 'en' && containsCjk(evidence) ? 'zh-CN' : undefined}>{evidence}</p><span className="geo-precision">{t.reader.precisions[geo.precision]} · {formatCoordinates(geo.lat, geo.lon)}</span></div>;
+        return <div className="geo-card" key={`${geo.label}-${i}`}><div><strong>{label}</strong><span className={`relation-tag ${geo.relation === 'event' ? '' : 'association'}`}>{t.reader.relations[geo.relation]}</span></div><p lang={locale !== 'zh-CN' && containsCjk(evidence) ? 'zh-CN' : undefined}>{evidence}</p><span className="geo-precision">{t.reader.precisions[geo.precision]} · {formatCoordinates(geo.lat, geo.lon)}</span></div>;
       }) : <div className="geo-card"><strong>{t.reader.noLocationTitle}</strong><p>{t.reader.noLocationBody}</p></div>}</section>
       <section className="reader-section"><h3>{t.reader.sources} <span>{event.sources.length.toString().padStart(2, '0')}</span></h3>{event.sources.map(source => <a className="source-link" href={source.url} target="_blank" rel="noopener noreferrer" key={source.url}><span><strong>{providerLabel(source.name, locale)}</strong><small>{new URL(source.url).hostname}</small></span><Icon name="arrow" /></a>)}</section>
       <p className="reader-footnote">{t.reader.footnote}</p>
@@ -634,7 +640,6 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     const day = new Date(generatedAt).toISOString().slice(0, 10);
     downloadTextFile(`atlas-brief-${day}.md`, contents, 'text/markdown;charset=utf-8');
   };
-  const nextLocale: Locale = locale === 'zh-CN' ? 'en' : 'zh-CN';
   const importSnapshot = process.env.NODE_ENV === 'development' ? async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -661,7 +666,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         <RegionAnchor locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />
         <nav className="board-nav" aria-label={t.chrome.boardNav}>{(['all', 'finance', 'tech'] as const).map(id => <button type="button" key={id} className={board === id ? 'active' : ''} aria-pressed={board === id} data-tooltip={t.chrome.boardTips[id]} onClick={() => changeScope(id)}>{t.chrome.boards[id]}</button>)}</nav>
       </div>
-      <div className="topbar-tools"><span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span><button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><Icon name="plus" /></button><button ref={searchToggle} type="button" className="icon-button" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><Icon name="search" /></button><button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><Icon name="layers" /></button><button type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><Icon name="info" /></button><button type="button" className="icon-button locale-button" aria-label={t.locale.switchLabel} data-tooltip={t.locale.switchLabel} onClick={() => setLocale(nextLocale)}><span lang={locale === 'zh-CN' ? 'en' : 'zh-CN'}>{t.locale.switchText}</span></button></div>
+      <div className="topbar-tools"><span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span><a className="waitlist-link" href={waitlistUrl} target="_blank" rel="noopener noreferrer" data-tooltip={t.chrome.waitlistTip}>{t.chrome.waitlist}<span aria-hidden="true">↗</span></a><button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><Icon name="plus" /></button><button ref={searchToggle} type="button" className="icon-button" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><Icon name="search" /></button><button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><Icon name="layers" /></button><button type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><Icon name="info" /></button><AtlasSelect className="locale-select" value={locale} options={LOCALE_OPTIONS} ariaLabel={t.locale.switchLabel} tooltip={t.locale.switchLabel} onChange={setLocale} /></div>
     </header>
 
     <div className="edition"><span>{t.chrome.edition}</span><time dateTime={activeSnapshot.generatedAt}>{snapshotDay.toUpperCase()} <i>/</i> UTC</time></div>
@@ -781,7 +786,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         const rights = sourceRights(source.rights, locale);
         return <section key={source.id}>
           <div className="catalog-top"><h3>{providerLabel(source.name, locale)}</h3><span className={source.status === 'ok' ? 'status-ok' : 'status-error'}>{source.status === 'ok' ? t.sources.count(source.count) : source.count ? t.sources.retained(source.count) : t.sources.failed}</span></div>
-          <p lang={locale === 'en' && containsCjk(rights) ? 'zh-CN' : undefined}>{rights}</p>{source.error && <p className="source-error" lang={locale === 'en' && containsCjk(source.error) ? 'zh-CN' : undefined}>{source.error} · {t.sources.errorSuffix}</p>}
+          <p lang={locale !== 'zh-CN' && containsCjk(rights) ? 'zh-CN' : undefined}>{rights}</p>{source.error && <p className="source-error" lang={locale !== 'zh-CN' && containsCjk(source.error) ? 'zh-CN' : undefined}>{source.error} · {t.sources.errorSuffix}</p>}
           <small>{source.count ? t.sources.lastFetch(formatUtcStamp(source.fetchedAt, locale)) : t.sources.noFetch}<br />{source.attemptedAt ? t.sources.attempted(formatUtcStamp(source.attemptedAt, locale)) : t.sources.noAttempt}</small>
           <div className="catalog-links"><a href={source.url} target="_blank" rel="noopener noreferrer">{t.sources.sourceLink}</a><a href={source.policyUrl} target="_blank" rel="noopener noreferrer">{t.sources.policyLink}</a></div>
         </section>;
@@ -796,7 +801,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <p className="modal-legal">{t.sources.legal}</p>
     </Modal>}
     {studioOpen && <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState} onSaveFeed={saveCustomFeed} onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onClose={() => setStudioOpen(false)} />}
-    {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}><div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div><div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div><p className="modal-legal">{t.help.legal}</p></Modal>}
+    {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}><div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div><div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div><section className="cloud-waitlist-card"><div><h3>{t.help.cloudTitle}</h3><p>{t.help.cloudBody}</p></div><a className="subtle-button" href={waitlistUrl} target="_blank" rel="noopener noreferrer">{t.help.cloudAction} <span aria-hidden="true">↗</span></a></section><p className="modal-legal">{t.help.legal}</p></Modal>}
     {process.env.NODE_ENV === 'development' && notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-button" aria-label={t.notice.close} data-tooltip={t.notice.close} onClick={() => setNotice('')}><Icon name="close" size={15} /></button></div>}
     <TooltipLayer />
   </div>;

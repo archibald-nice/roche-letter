@@ -63,9 +63,9 @@ export function formatMarkdownBrief(events: readonly NewsEvent[], options: { tit
   if (scopeNote?.trim()) lines.push(`- ${markdownText(scopeNote)}`);
   for (const event of events) {
     lines.push('', `## ${markdownText(eventTitle(event, locale))}`, '');
-    const secondary = locale === 'en' ? event.title : event.titleOriginal;
+    const secondary = locale !== 'zh-CN' ? event.title : event.titleOriginal;
     if (event.title !== event.titleOriginal && secondary.trim()) {
-      lines.push(`- ${locale === 'en' ? t.reader.editorialTitleLabel : t.reader.originalTitleLabel} · ${markdownText(secondary)}`);
+      lines.push(`- ${locale !== 'zh-CN' ? t.reader.editorialTitleLabel : t.reader.originalTitleLabel} · ${markdownText(secondary)}`);
     }
     lines.push(`- ${t.reader.published} · ${event.publishedAt}`);
     if (event.occurredAt) lines.push(`- ${t.reader.occurred} · ${event.occurredAt}`);

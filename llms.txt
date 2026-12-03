@@ -1,0 +1,31 @@
+# Atlas Dispatch
+
+> A local-first, zero-backend, single-file offline WebGL2 3D globe for open news and syndication feeds (RSS 2.0, Atom 1.0, RDF, GeoRSS, JSON Feed 1.1, Point GeoJSON, and OPML 2.0) — built with React 19, Three.js, and esbuild under the Apache-2.0 license.
+
+## Core Principles
+
+- **When uncertain, do not guess**: Records without verifiable geographic evidence stay in *Global / unlocated* instead of being pinned to random capitals.
+- **Strict location & time separation**: Distinguishes `event` (event site), `publisher` (headquarters), and `subject` (explicit subject association), and preserves date-only precision without fabricating times or timezones.
+- **Globe first, reader second**: Smooth GPU particle morph between Geographic View and 4-cluster Thematic Space (`Earth & Climate`, `Economy & Policy`, `AI & Models`, `Space & Exploration`); filtering or rotating the globe never dismisses a locked article.
+- **Local-first & zero tracking**: `npm run build` produces a single self-contained `dist/index.html` (~1.9 MiB) with 242 delta-varint packed Natural Earth boundaries. Zero runtime backend, zero analytics beacons.
+
+## Key Links
+
+- [Live Demo (GitHub Pages)](https://archibald-nice.github.io/atlas-dispatch/): Static offline-ready WebGL2 build refreshed every 6 hours.
+- [GitHub Repository](https://github.com/archibald-nice/atlas-dispatch): Source code, issue tracker, and 5-minute template deployment.
+- [Project README (English)](https://github.com/archibald-nice/atlas-dispatch/blob/main/README.md): Overview, BYO-Feeds Studio, and quick start.
+- [Multilingual READMEs](https://github.com/archibald-nice/atlas-dispatch/blob/main/README-zh.md): Simplified Chinese (`README-zh.md`), Japanese (`docs/i18n/README-ja.md`), Spanish (`docs/i18n/README-es.md`), and German (`docs/i18n/README-de.md`).
+- [Operations Guide](https://github.com/archibald-nice/atlas-dispatch/blob/main/docs/OPERATIONS.md): Snapshot refresh, `npm run companion` local CORS relay, and release checks.
+- [Publication & Rights Policy](https://github.com/archibald-nice/atlas-dispatch/blob/main/docs/PUBLICATION.md): Redistribution rules separating public catalog feeds from personal-only feeds.
+- [Public Demo Source Catalog](https://github.com/archibald-nice/atlas-dispatch/blob/main/presets/public-demo.sources.json): Redistributable default public feed catalog.
+- [License (Apache-2.0)](https://github.com/archibald-nice/atlas-dispatch/blob/main/LICENSE): First-party source license; map shapes derive from Natural Earth (public domain).
+
+## Quick Start & Self-Hosting
+
+```sh
+npm ci --ignore-scripts
+npm run build       # Compiles standalone dist/index.html
+npm run companion   # Optional localhost CORS relay & feed discovery on 127.0.0.1
+```
+
+To deploy your own instance: use the GitHub template, customize `scripts/sources.json`, and enable GitHub Pages with **GitHub Actions** (`.github/workflows/update-pages.yml`).

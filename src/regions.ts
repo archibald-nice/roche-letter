@@ -12,8 +12,32 @@ export interface AnchorRegion {
   readonly polygons: readonly (readonly (readonly number[])[])[];
 }
 
+const regionDisplayNames: Partial<Record<Locale, Intl.DisplayNames>> = {};
+
+function getRegionDisplayNames(locale: Locale): Intl.DisplayNames | null {
+  if (locale === 'zh-CN' || locale === 'en' || typeof Intl === 'undefined' || typeof Intl.DisplayNames !== 'function') {
+    return null;
+  }
+  let cached = regionDisplayNames[locale];
+  if (!cached) {
+    try {
+      cached = new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' });
+      regionDisplayNames[locale] = cached;
+    } catch {
+      return null;
+    }
+  }
+  return cached;
+}
+
 export function regionName(region: AnchorRegion, locale: Locale): string {
-  return locale === 'zh-CN' ? region.zh : region.en;
+  if (locale === 'zh-CN') return region.zh;
+  if (locale === 'en' || !region.iso) return region.en;
+  try {
+    return getRegionDisplayNames(locale)?.of(region.iso) || region.en;
+  } catch {
+    return region.en;
+  }
 }
 
 const EDGE_EPSILON = 1e-9;

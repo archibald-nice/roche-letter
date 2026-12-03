@@ -2,6 +2,8 @@ import { context } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 
 const pageDirectory = 'scripts/dev-page';
+const rawWaitlistUrl = (process.env.ATLAS_WAITLIST_URL ?? '').trim();
+const waitlistUrl = rawWaitlistUrl.startsWith('https://') ? rawWaitlistUrl : '';
 
 export const devBuildOptions = {
   absWorkingDir: fileURLToPath(new URL('../', import.meta.url)),
@@ -13,7 +15,10 @@ export const devBuildOptions = {
   jsxDev: true,
   sourcemap: true,
   write: false,
-  define: { 'process.env.NODE_ENV': '"development"' },
+  define: {
+    'process.env.NODE_ENV': '"development"',
+    'process.env.ATLAS_WAITLIST_URL': JSON.stringify(waitlistUrl),
+  },
 };
 
 if (import.meta.main) {

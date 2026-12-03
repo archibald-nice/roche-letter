@@ -1,6 +1,15 @@
 import type { NewsEvent, ThemeId } from './domain.ts';
+import { de, es, ja } from './i18nLocales.ts';
 
-export type Locale = 'zh-CN' | 'en';
+export type Locale = 'zh-CN' | 'en' | 'ja' | 'es' | 'de';
+export const SUPPORTED_LOCALES: readonly Locale[] = ['zh-CN', 'en', 'ja', 'es', 'de'];
+export const LOCALE_OPTIONS: readonly { value: Locale; label: string; shortLabel: string }[] = [
+  { value: 'zh-CN', label: '简体中文', shortLabel: '中文' },
+  { value: 'en', label: 'English', shortLabel: 'EN' },
+  { value: 'ja', label: '日本語', shortLabel: '日本語' },
+  { value: 'es', label: 'Español', shortLabel: 'ES' },
+  { value: 'de', label: 'Deutsch', shortLabel: 'DE' },
+];
 export const LOCALE_STORAGE_KEY = 'atlas-locale';
 
 const zh = {
@@ -8,8 +17,8 @@ const zh = {
     title: '环讯 Atlas · 世界正在发生',
   },
   locale: {
-    switchLabel: '切换界面语言为英文',
-    switchText: 'EN',
+    switchLabel: '切换界面语言',
+    switchText: '中文',
   },
   brand: {
     primary: '环讯',
@@ -30,6 +39,8 @@ const zh = {
       tech: '切换到科技板',
     },
     snapshotBadge: '离线资讯',
+    waitlist: '云端候补',
+    waitlistTip: '加入 Atlas Cloud 候补名单（云同步、AI 地理落点、时光机）',
     addSource: '接入信源',
     addSourceTip: '接入 RSS、GeoRSS、JSON Feed、GeoJSON 或导入 OPML',
     search: '搜索资讯',
@@ -258,6 +269,9 @@ const zh = {
       escape: '逐层关闭阅读或筛选',
       tab: '键盘选择光点与资讯',
     },
+    cloudTitle: 'Atlas Cloud（即将推出）',
+    cloudBody: '当前开源离线版永久免费、零后端零追踪。如果你期待多端云同步、无坐标信源 AI 证据落点、多语种每日快照与时光机分析，欢迎加入候补名单。',
+    cloudAction: '加入云端候补',
     legal: '减少动态效果可关闭自动运动；轻量画质降低绘制成本。未声称在所有设备达到同一帧率。',
   },
   footer: {
@@ -339,6 +353,15 @@ const zh = {
     aria: '按主题筛选',
     apply: (theme: string) => `只看${theme}`,
     clear: (theme: string) => `清除主题筛选「${theme}」`,
+  },
+  marker: {
+    unlocated: '未定位',
+    unnamedPlace: '未命名地点',
+    detailUnlocated: (global: string, theme: string, count: number) => `${global}，${theme}，${count} 条线索`,
+    detailGroup: (name: string, count: number, relation: string) => `${name}，${count} 条线索，${relation}`,
+    detailSingle: (name: string, title: string, relation: string) => `${name}：${title}。${relation}`,
+    openHint: (group: boolean): string => group ? '。按回车查看。' : '。按回车打开。',
+    tooltip: (name: string, group: boolean) => `${group ? '查看线索' : '阅读资讯'} · ${name}`,
   },
   studio: {
     title: '接入你的信源，组装私人环讯。',
@@ -433,8 +456,8 @@ const en: Messages = {
     title: 'Atlas Dispatch · The world in motion',
   },
   locale: {
-    switchLabel: 'Switch interface language to Chinese',
-    switchText: '中文',
+    switchLabel: 'Switch interface language',
+    switchText: 'EN',
   },
   brand: {
     primary: 'ATLAS',
@@ -455,6 +478,8 @@ const en: Messages = {
       tech: 'Switch to the technology board',
     },
     snapshotBadge: 'Offline edition',
+    waitlist: 'Cloud',
+    waitlistTip: 'Join the Atlas Cloud waitlist (hosted sync, AI geo-evidence, Time Machine)',
     addSource: 'Add source',
     addSourceTip: 'Connect RSS, GeoRSS, JSON Feed, GeoJSON, or import OPML',
     search: 'Search dispatches',
@@ -683,6 +708,9 @@ const en: Messages = {
       escape: 'Close reading or filters step by step',
       tab: 'Select points and dispatches by keyboard',
     },
+    cloudTitle: 'Atlas Cloud (Coming Soon)',
+    cloudBody: 'This local-first edition is free, offline-capable, and Apache-2.0 open source. Join the waitlist for hosted sync, AI geo-evidence, multilingual daily snapshots, and Time Machine.',
+    cloudAction: 'Join Cloud Waitlist',
     legal: 'Reduced motion disables automatic movement; light quality lowers rendering cost. No claim is made that every device reaches the same frame rate.',
   },
   footer: {
@@ -764,6 +792,15 @@ const en: Messages = {
     aria: 'Filter by theme',
     apply: (theme: string) => `Show only ${theme}`,
     clear: (theme: string) => `Clear theme filter for ${theme}`,
+  },
+  marker: {
+    unlocated: 'Unlocated',
+    unnamedPlace: 'Unnamed place',
+    detailUnlocated: (global: string, theme: string, count: number) => `${global}, ${theme}, ${count} ${count === 1 ? 'event' : 'events'}`,
+    detailGroup: (name: string, count: number, relation: string) => `${name}, ${count} events, ${relation}`,
+    detailSingle: (name: string, title: string, relation: string) => `${name}: ${title}. ${relation}`,
+    openHint: (group: boolean) => group ? '. Press Enter to view.' : '. Press Enter to open.',
+    tooltip: (name: string, group: boolean) => `${group ? 'View events' : 'Read event'} · ${name}`,
   },
   studio: {
     title: 'Bring your own feeds. Build a personal Atlas.',
@@ -851,27 +888,42 @@ const en: Messages = {
   },
 };
 
-export const messages: Record<Locale, Messages> = { 'zh-CN': zh, en };
+export const messages: Record<Locale, Messages> = { 'zh-CN': zh, en, ja, es, de };
 
 const dateFormatters: Record<Locale, Intl.DateTimeFormat> = {
   'zh-CN': new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', month: '2-digit', day: '2-digit' }),
   en: new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'short', day: '2-digit' }),
+  ja: new Intl.DateTimeFormat('ja-JP', { timeZone: 'UTC', month: '2-digit', day: '2-digit' }),
+  es: new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', month: 'short', day: '2-digit' }),
+  de: new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', month: '2-digit', day: '2-digit' }),
 };
 const dateTimeFormatters: Record<Locale, Intl.DateTimeFormat> = {
   'zh-CN': new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
   en: new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
+  ja: new Intl.DateTimeFormat('ja-JP', { timeZone: 'UTC', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
+  es: new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
+  de: new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
 };
 const editionFormatters: Record<Locale, Intl.DateTimeFormat> = {
   'zh-CN': new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' }),
   en: new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', year: 'numeric', month: 'short', day: '2-digit' }),
+  ja: new Intl.DateTimeFormat('ja-JP', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }),
+  es: new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', year: 'numeric', month: 'short', day: '2-digit' }),
+  de: new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', year: 'numeric', month: 'short', day: '2-digit' }),
 };
 const stampFormatters: Record<Locale, Intl.DateTimeFormat> = {
   'zh-CN': new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
   en: new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
+  ja: new Intl.DateTimeFormat('ja-JP', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
+  es: new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
+  de: new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
 };
 const secondStampFormatters: Record<Locale, Intl.DateTimeFormat> = {
   'zh-CN': new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
   en: new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
+  ja: new Intl.DateTimeFormat('ja-JP', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
+  es: new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
+  de: new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
 };
 
 function validDate(value: string): Date | null {
@@ -897,30 +949,30 @@ export function formatUtcStamp(value: string, locale: Locale, withSeconds = fals
 }
 
 const kindEntries = [
-  { key: 'earthquake', zh: '地震', en: 'Earthquake' },
-  { key: 'naturalEvent', zh: '自然事件', en: 'Natural event' },
-  { key: 'disasterAlert', zh: '灾害警报', en: 'Disaster alert' },
-  { key: 'nasaRelease', zh: 'NASA 发布', en: 'NASA release' },
-  { key: 'esaRelease', zh: 'ESA 发布', en: 'ESA release' },
-  { key: 'researchPreprint', zh: '研究预印本', en: 'Research preprint' },
-  { key: 'institutionalRelease', zh: '机构发布', en: 'Institutional release' },
-  { key: 'officialModelRelease', zh: '官方模型发布', en: 'Official model release' },
-  { key: 'rssFeed', zh: 'RSS 订阅', en: 'RSS feed' },
-  { key: 'atomFeed', zh: 'Atom 订阅', en: 'Atom feed' },
-  { key: 'jsonFeed', zh: 'JSON Feed 订阅', en: 'JSON Feed' },
-  { key: 'geoJsonPoint', zh: 'GeoJSON 点位', en: 'GeoJSON point' },
-  { key: 'customFeed', zh: '自定义信源', en: 'Custom feed' },
+  { key: 'earthquake', 'zh-CN': '地震', en: 'Earthquake', ja: '地震', es: 'Terremoto', de: 'Erdbeben' },
+  { key: 'naturalEvent', 'zh-CN': '自然事件', en: 'Natural event', ja: '自然現象', es: 'Evento natural', de: 'Naturereignis' },
+  { key: 'disasterAlert', 'zh-CN': '灾害警报', en: 'Disaster alert', ja: '災害警報', es: 'Alerta de desastre', de: 'Katastrophenwarnung' },
+  { key: 'nasaRelease', 'zh-CN': 'NASA 发布', en: 'NASA release', ja: 'NASA 発表', es: 'Nota NASA', de: 'NASA-Meldung' },
+  { key: 'esaRelease', 'zh-CN': 'ESA 发布', en: 'ESA release', ja: 'ESA 発表', es: 'Nota ESA', de: 'ESA-Meldung' },
+  { key: 'researchPreprint', 'zh-CN': '研究预印本', en: 'Research preprint', ja: '研究プレプリント', es: 'Preprint', de: 'Preprint' },
+  { key: 'institutionalRelease', 'zh-CN': '机构发布', en: 'Institutional release', ja: '機関発表', es: 'Nota institucional', de: 'Mitteilung' },
+  { key: 'officialModelRelease', 'zh-CN': '官方模型发布', en: 'Official model release', ja: '公式モデル公開', es: 'Lanzamiento oficial', de: 'Modell-Release' },
+  { key: 'rssFeed', 'zh-CN': 'RSS 订阅', en: 'RSS feed', ja: 'RSS フィード', es: 'Feed RSS', de: 'RSS-Feed' },
+  { key: 'atomFeed', 'zh-CN': 'Atom 订阅', en: 'Atom feed', ja: 'Atom フィード', es: 'Feed Atom', de: 'Atom-Feed' },
+  { key: 'jsonFeed', 'zh-CN': 'JSON Feed 订阅', en: 'JSON Feed', ja: 'JSON Feed', es: 'JSON Feed', de: 'JSON Feed' },
+  { key: 'geoJsonPoint', 'zh-CN': 'GeoJSON 点位', en: 'GeoJSON point', ja: 'GeoJSON ポイント', es: 'Punto GeoJSON', de: 'GeoJSON-Punkt' },
+  { key: 'customFeed', 'zh-CN': '自定义信源', en: 'Custom feed', ja: 'カスタムソース', es: 'Fuente propia', de: 'Eigener Feed' },
 ] as const;
 
 type KnownKind = typeof kindEntries[number]['key'];
 
 export function kindLabel(value: string, locale: Locale): string {
-  const entry = kindEntries.find(item => item.zh === value || item.en === value);
-  return entry ? entry[locale === 'zh-CN' ? 'zh' : 'en'] : value;
+  const entry = kindEntries.find(item => item['zh-CN'] === value || item.en === value);
+  return entry ? entry[locale] : value;
 }
 
 function isKind(value: string, key: KnownKind): boolean {
-  return kindEntries.some(item => item.key === key && (item.zh === value || item.en === value));
+  return kindEntries.some(item => item.key === key && (item['zh-CN'] === value || item.en === value));
 }
 
 export function isOfficialModelRelease(value: string): boolean {
@@ -932,10 +984,10 @@ export function isResearchPreprint(value: string): boolean {
 }
 
 const themeNames: Record<ThemeId, Record<Locale, string>> = {
-  earth: { 'zh-CN': '地球动态', en: 'Earth systems' },
-  economy: { 'zh-CN': '经济与政策', en: 'Economy & policy' },
-  ai: { 'zh-CN': '人工智能', en: 'Artificial intelligence' },
-  space: { 'zh-CN': '太空与科学', en: 'Space & science' },
+  earth: { 'zh-CN': '地球动态', en: 'Earth systems', ja: '地球動態', es: 'Sistemas terrestres', de: 'Erdsysteme' },
+  economy: { 'zh-CN': '经济与政策', en: 'Economy & policy', ja: '経済・政策', es: 'Economía y política', de: 'Wirtschaft & Politik' },
+  ai: { 'zh-CN': '人工智能', en: 'Artificial intelligence', ja: '人工知能', es: 'Inteligencia artificial', de: 'Künstliche Intelligenz' },
+  space: { 'zh-CN': '太空与科学', en: 'Space & science', ja: '宇宙・科学', es: 'Espacio y ciencia', de: 'Raumfahrt & Wissenschaft' },
 };
 
 export function themeLabel(theme: ThemeId, locale: Locale): string {
@@ -1142,17 +1194,26 @@ export function containsCjk(value: string): boolean {
 }
 
 export function eventTitle(event: NewsEvent, locale: Locale): string {
-  if (locale === 'en') return event.titleOriginal.trim() || event.title;
-  return event.title.trim() || event.titleOriginal;
+  if (locale === 'zh-CN') return event.title.trim() || event.titleOriginal;
+  return event.titleOriginal.trim() || event.title;
+}
+
+export function detectBrowserLocale(language: string | undefined): Locale {
+  if (!language) return 'zh-CN';
+  if (/^zh\b/i.test(language)) return 'zh-CN';
+  if (/^ja\b/i.test(language)) return 'ja';
+  if (/^es\b/i.test(language)) return 'es';
+  if (/^de\b/i.test(language)) return 'de';
+  return 'en';
 }
 
 export function getStoredLocale(): Locale {
   try {
     if (typeof window === 'undefined') return 'zh-CN';
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (stored === 'en' || stored === 'zh-CN') return stored;
+    if (stored && (SUPPORTED_LOCALES as readonly string[]).includes(stored)) return stored as Locale;
     const browserLang = typeof navigator !== 'undefined' ? navigator.language || '' : '';
-    return browserLang && !/^zh\b/i.test(browserLang) ? 'en' : 'zh-CN';
+    return detectBrowserLocale(browserLang);
   } catch {
     return 'zh-CN';
   }

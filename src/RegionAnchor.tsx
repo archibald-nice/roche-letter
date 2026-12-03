@@ -12,14 +12,20 @@ export const ANCHOR_REGIONS = decodeRegions(countryBoundaries);
 const collators: Record<Locale, Intl.Collator> = {
   'zh-CN': new Intl.Collator('zh-CN', { sensitivity: 'base' }),
   en: new Intl.Collator('en', { sensitivity: 'base' }),
+  ja: new Intl.Collator('ja', { sensitivity: 'base' }),
+  es: new Intl.Collator('es', { sensitivity: 'base' }),
+  de: new Intl.Collator('de', { sensitivity: 'base' }),
 };
 
 const sortedRegions: Record<Locale, readonly AnchorRegion[]> = {
   'zh-CN': [...ANCHOR_REGIONS].sort((a, b) => collators['zh-CN'].compare(a.zh, b.zh)),
   en: [...ANCHOR_REGIONS].sort((a, b) => collators.en.compare(a.en, b.en)),
+  ja: [...ANCHOR_REGIONS].sort((a, b) => collators.ja.compare(regionName(a, 'ja'), regionName(b, 'ja'))),
+  es: [...ANCHOR_REGIONS].sort((a, b) => collators.es.compare(regionName(a, 'es'), regionName(b, 'es'))),
+  de: [...ANCHOR_REGIONS].sort((a, b) => collators.de.compare(regionName(a, 'de'), regionName(b, 'de'))),
 };
 
-// These are offline display aliases for ISO codes (e.g. 中国 / China from CN).
+// These are offline display aliases for ISO codes (e.g. 中国 / China / 日本 from CN/JP).
 // They are not an IP lookup, browser geolocation, timezone inference, or network request.
 const displayNames: Record<Locale, readonly Intl.DisplayNames[]> = {
   'zh-CN': [
@@ -30,6 +36,18 @@ const displayNames: Record<Locale, readonly Intl.DisplayNames[]> = {
     new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' }),
     new Intl.DisplayNames(['en'], { type: 'region', style: 'short', fallback: 'none' }),
   ],
+  ja: [
+    new Intl.DisplayNames(['ja'], { type: 'region', fallback: 'none' }),
+    new Intl.DisplayNames(['ja'], { type: 'region', style: 'short', fallback: 'none' }),
+  ],
+  es: [
+    new Intl.DisplayNames(['es'], { type: 'region', fallback: 'none' }),
+    new Intl.DisplayNames(['es'], { type: 'region', style: 'short', fallback: 'none' }),
+  ],
+  de: [
+    new Intl.DisplayNames(['de'], { type: 'region', fallback: 'none' }),
+    new Intl.DisplayNames(['de'], { type: 'region', style: 'short', fallback: 'none' }),
+  ],
 };
 
 function normalizeSearch(value: string): string {
@@ -39,7 +57,7 @@ function normalizeSearch(value: string): string {
 function searchText(region: AnchorRegion): string {
   const parts = [region.id, region.en, region.zh, region.iso ?? '', ...region.aliases];
   if (region.iso) {
-    for (const locale of ['zh-CN', 'en'] as const) {
+    for (const locale of ['zh-CN', 'en', 'ja', 'es', 'de'] as const) {
       for (const names of displayNames[locale]) {
         try {
           const name = names.of(region.iso);

@@ -15,6 +15,8 @@ const COPY_FILES = [
   '.gitignore',
   'LICENSE',
   'THIRD_PARTY_NOTICES.txt',
+  'README-zh.md',
+  'llms.txt',
   'package-lock.json',
   'tsconfig.json',
 ];
@@ -265,7 +267,14 @@ export async function exportOpenSourceTree(options = {}) {
   const destination = path.join(outRoot, id);
 
   try {
-    const skip = new Set(['src/data/editorial-overrides.json', 'src/data/snapshot.json', 'scripts/sources.json']);
+    const skip = new Set([
+      'src/data/editorial-overrides.json',
+      'src/data/snapshot.json',
+      'scripts/sources.json',
+      'docs/Q&A',
+      'docs/新时代独立开发者从0-1的满血指南.md',
+      'docs/新时代独立开发者从0-1的满血指南.html',
+    ]);
     for (const dir of COPY_DIRS) {
       await copyTree(path.join(root, dir), path.join(staging, dir), skip, dir);
     }

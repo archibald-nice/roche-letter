@@ -14,12 +14,20 @@
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
 
 <p>
+  <strong>English</strong> &nbsp;|&nbsp;
+  <a href="README-zh.md">简体中文</a> &nbsp;|&nbsp;
+  <a href="docs/i18n/README-ja.md">日本語</a> &nbsp;|&nbsp;
+  <a href="docs/i18n/README-es.md">Español</a> &nbsp;|&nbsp;
+  <a href="docs/i18n/README-de.md">Deutsch</a>
+</p>
+
+<p>
   <a href="https://archibald-nice.github.io/atlas-dispatch/">Live Demo</a> &nbsp;·&nbsp;
   <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">BYO Feeds</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5-Min Deploy</a> &nbsp;·&nbsp;
   <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
-  <a href="#chinese-overview">中文简介</a>
+  <a href="https://github.com/archibald-nice/atlas-dispatch/issues/new?title=Atlas%20Cloud%20Waitlist&body=Interested%20in%20Atlas%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
 </p>
 
 </div>
@@ -37,9 +45,9 @@
 
 - **Globe First, Reader Second** — Interactive **WebGL2** particle Earth backed by **242 Natural Earth country & territory outlines**, delta-varint packed for minimal payload (~1.9 MiB total single-file bundle).
 - **Geographic View ↔ Thematic Space** — Smooth 3D particle morph between Earth coordinates and editorial topic clusters (`Earth & Climate`, `Economy & Policy`, `AI & Models`, `Space & Exploration`).
-- **Locked Context Reading** — Filtering, switching boards, or dragging the globe never dismisses an open dispatch. Every card cites its primary source URL, coordinate precision, and location evidence.
+- **Locked Context Reading (`v0.2.0`)** — Filtering, switching boards, or dragging the globe never dismisses an open dispatch. Track read / unread / starred dispatches (`s` to star, `j`/`k` to step), copy shareable URL hash links, or export filtered items as a Markdown brief. Every card cites its primary source URL, coordinate precision, and location evidence.
 - **Zero-Install Offline Build** — `npm run build` compiles React 19, Three.js, GLSL shaders, Natural Earth outlines, and your verified snapshot into a single self-contained `dist/index.html`. Double-click from disk; zero server or tracking.
-- **Bilingual Auto-Detection** — Automatically opens in **English** or **Chinese (简体中文)** based on browser locale, with instant top-bar switching and keyboard shortcuts (`/`, `Esc`, `Tab`).
+- **5-Language App UI** — Automatically detects browser locale across **English**, **Simplified Chinese (`zh-CN`)**, **Japanese (`日本語`)**, **Spanish (`Español`)**, and **German (`Deutsch`)** with instant top-bar switching and keyboard shortcuts (`/`, `Esc`, `Tab`, `j`/`k`, `s`) while preserving original source text.
 
 <table>
   <tr>
@@ -140,7 +148,7 @@ npm test
 1. Click **Use this template** (or fork this repository) on GitHub.
 2. Customize [`scripts/sources.json`](scripts/sources.json) or start from [`presets/public-demo.sources.json`](presets/public-demo.sources.json) (redistributable public catalog) — use [`presets/personal-global.sources.json`](presets/personal-global.sources.json) for personal local reading only.
 3. Enable **Settings → Pages → Build and deployment → GitHub Actions**.
-4. [`update-pages.yml`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds every **6 hours**, retains the last valid snapshot if upstream feeds fail, and publishes to your GitHub Pages URL.
+4. [`update-pages.yml`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds every **6 hours**, retains the last valid snapshot if upstream feeds fail, and publishes `dist/index.html` and [`llms.txt`](llms.txt) to your GitHub Pages URL. (Optional: set repository variable `ATLAS_WAITLIST_URL` if you want the top-bar Cloud Waitlist link to point to a custom form; leave unset to use GitHub Issues.)
 
 ---
 
@@ -149,25 +157,3 @@ npm test
 - **Code:** First-party source code is licensed under [**Apache-2.0**](LICENSE).
 - **Map Geometry:** Bundled country & coastline shapes derive from [**Natural Earth**](THIRD_PARTY_NOTICES.txt) (public domain).
 - **Content Rights:** Feed titles, summaries, and links remain subject to their respective publishers' terms; see [`docs/PUBLICATION.md`](docs/PUBLICATION.md) before redistributing third-party feeds publicly.
-
----
-
-<details id="chinese-overview">
-<summary><strong>中文简介 · 环讯 Atlas（点击展开）</strong></summary>
-
-### 环讯 Atlas (Atlas Dispatch)
-
-**本地优先、零后端、单文件离线的 3D 全球资讯地球仪。**
-
-- **地球为主，列表为辅**：WebGL2 粒子地球内置 242 个 Natural Earth 国家与地区轮廓，支持在**地理视图**与**主题空间**（自然地球 / 经济政策 / AI 模型 / 太空探索）之间平滑形变。
-- **有证据才标注**：严格区分**事件发生地**（`event`）、**主体关联地**（`subject`）与**发布机构所在地**（`publisher`）；没有位置证据的信息保留在「全球 / 未定位」，只给日期的来源不伪造时刻与时区。
-- **接入你的信源（私人环讯）**：点击顶部 **+** 即可直连 RSS / Atom / GeoRSS / JSON Feed 1.1 / Point GeoJSON，或直接导入 **OPML 2.0**（目录自动转为自定义 `#板块标签`）。桌面端运行 `npm run companion` 还可启用带 SSRF 防护的本地伴侣代理与网页 Feed 自动嗅探。
-- **单文件离线打包**：`npm run build` 将全部界面、着色器、地理边界与快照编译为一个约 1.9 MiB 的 `dist/index.html`，双击即可离线打开。
-
-```sh
-npm ci --ignore-scripts
-npm run build       # 构建单文件 dist/index.html
-npm run companion   # 启动本地伴侣模式（支持无 CORS 限制嗅探与直连）
-```
-
-</details>

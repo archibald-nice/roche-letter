@@ -4,6 +4,7 @@ import type { KeyboardEvent, RefObject } from 'react';
 export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
+  shortLabel?: string;
 }
 
 export function AtlasSelect<T extends string>({
@@ -27,7 +28,8 @@ export function AtlasSelect<T extends string>({
   const root = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const selectedLabel = options.find(opt => opt.value === value)?.label ?? value;
+  const selectedOption = options.find(opt => opt.value === value);
+  const selectedLabel = selectedOption?.shortLabel ?? selectedOption?.label ?? value;
 
   const setButtonRef = (node: HTMLButtonElement | null) => {
     buttonRef.current = node;
