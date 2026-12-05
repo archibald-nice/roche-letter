@@ -80,6 +80,7 @@ const DRAG_RADIANS_PER_PIXEL = 0.0042;
 const FLING_FRESH_MS = 20;
 const FLING_STALE_MS = 80;
 const INERTIA_DECAY = 2.8;
+const VELOCITY_STOP_EPSILON = 0.002;
 const MORPH_RATE = 2.25;
 const MOBILE_GLOBAL_ANGLES: Record<ThemeId, number> = { earth: 3.1, economy: 0.05, ai: 2.65, space: 0.5 };
 const MOBILE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.32, focusX: 0.5, focusY: 0.37 };
@@ -1346,14 +1347,9 @@ export class AtlasScene {
 
   private updateGroup(dt: number, now: number): void {
     if (this.layoutTarget === 'globe' && this.progress < 0.05) {
-      const idle = !this.focusRecord && !this.selectedId && !this.anchorOutline && this.pointers.length === 0;
-      if (!this.reducedMotion && idle && performance.now() - this.lastInteraction > INITIAL_AUTO_ROTATE_DELAY) {
-        this.dragEuler.set(0, dt * 0.012, 0, 'YXZ');
-        this.dragQuat.setFromEuler(this.dragEuler);
-        this.globeTargetQuat.premultiply(this.dragQuat);
-      }
-      if (!this.focusRecord && !this.selectedId && this.pointers.length === 0 && !this.reducedMotion
-        && (Math.abs(this.velocityX) > 0.0001 || Math.abs(this.velocityY) > 0.0001)) {
+      const canMove = !this.focusRecord && !this.selectedId && this.pointers.length === 0 && !this.reducedMotion;
+      const speed = Math.hypot(this.velocityX, this.velocityY);
+      if (canMove && speed >= VELOCITY_STOP_EPSILON) {
         // The first frame only integrates time after the release, not time spent dragging.
         const coastDt = Math.min(dt, Math.max(0, (now - this.inertiaSince) / 1000));
         const decay = Math.exp(-INERTIA_DECAY * coastDt);
@@ -1364,6 +1360,16 @@ export class AtlasScene {
         this.globeTargetQuat.copy(this.globeGroup.quaternion);
         this.velocityX *= decay;
         this.velocityY *= decay;
+      } else {
+        if (speed > 0 && speed < VELOCITY_STOP_EPSILON) {
+          this.velocityX = 0;
+          this.velocityY = 0;
+        }
+        if (canMove && !this.anchorOutline && performance.now() - this.lastInteraction > INITIAL_AUTO_ROTATE_DELAY) {
+          this.dragEuler.set(0, dt * 0.012, 0, 'YXZ');
+          this.dragQuat.setFromEuler(this.dragEuler);
+          this.globeTargetQuat.premultiply(this.dragQuat);
+        }
       }
     }
 
@@ -1565,12 +1571,6 @@ export class AtlasScene {
       this.wake();
       return;
     }
-    const dt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
-    this.lastFrame = now;
-    if (dt <= 0) {
-      this.wake();
-      return;
-    }
 
     const anchorTarget = this.anchorOutline ? (1 - smoothstep(0.16, 0.52, this.progress)) * this.intro : 0;
     const anchorSettled = !this.anchorOutline || Math.abs(anchorTarget - this.anchorOpacity) < 0.004;
@@ -1580,15 +1580,20 @@ export class AtlasScene {
       && Math.abs(this.cameraDistance - this.desiredCameraDistance()) < 0.01
       && Math.abs(this.cameraLookX - this.desiredLookX) < 0.006
       && Math.abs(this.cameraLookY - this.desiredLookY) < 0.006
-      && Math.abs(this.velocityX) < 0.002
-      && Math.abs(this.velocityY) < 0.002
+      && Math.hypot(this.velocityX, this.velocityY) < VELOCITY_STOP_EPSILON
       && anchorSettled
       && this.globeGroup.quaternion.angleTo(this.globeTargetQuat) < 0.002;
     const autoRotateActive = this.layoutTarget === 'globe' && this.progress < 0.05
       && !this.reducedMotion && !this.focusRecord && !this.selectedId && !this.anchorOutline
       && this.pointers.length === 0 && performance.now() - this.lastInteraction > INITIAL_AUTO_ROTATE_DELAY;
     const idleInterval = autoRotateActive ? 30 : 50;
-    if (idle && now - this.lastDraw < idleInterval) {
+    if (idle && this.lastDraw > 0 && now - this.lastDraw < idleInterval) {
+      this.wake();
+      return;
+    }
+    const dt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
+    this.lastFrame = now;
+    if (dt <= 0) {
       this.wake();
       return;
     }
