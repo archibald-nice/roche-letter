@@ -1,29 +1,17 @@
 <!doctype html>
-<html lang="zh-CN" style="background:#0b1518;color:#eeeae1">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1518">
   <meta name="color-scheme" content="dark">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Atlas Dispatch">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%230b1518' stroke='%23203840' stroke-width='1.5'/%3E%3Ccircle cx='32' cy='32' r='21' stroke='%23c8dfe4' stroke-width='2.1'/%3E%3Cellipse cx='32' cy='32' rx='10.5' ry='21' stroke='%237ea8b3' stroke-width='1.8' transform='rotate(35 32 32)'/%3E%3Cpath d='M11 35c13.5-12 27-12 42-6' stroke='%23c8dfe4' stroke-width='1.9' stroke-linecap='round'/%3E%3Ccircle cx='45.5' cy='16.5' r='7.5' fill='%23e6bc8a' opacity='.26'/%3E%3Ccircle cx='45.5' cy='16.5' r='4.5' fill='%23e6bc8a' stroke='%230b1518' stroke-width='2.2'/%3E%3C/svg%3E">
   <title>环讯 Atlas · 开发版</title>
-  <style>.atlas-boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 54% 44%,#142a2b 0,transparent 58%),#0b1518;color:#eeeae1;font-family:Inter,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;text-align:center;user-select:none}.atlas-boot-ring{width:54px;height:54px;display:grid;place-items:center;animation:atlas-pulse 2.2s ease-in-out infinite}.atlas-boot-title{font-size:15px;letter-spacing:.2em;font-weight:500}.atlas-boot-sub{font:10px/1.4 "SFMono-Regular",Consolas,monospace;letter-spacing:.22em;color:#92a39e;text-transform:uppercase}@keyframes atlas-pulse{0%,100%{opacity:.78;transform:scale(1)}50%{opacity:1;transform:scale(1.04)}}@media(prefers-reduced-motion:reduce){.atlas-boot-ring{animation:none}}</style>
   <link rel="stylesheet" href="./atlas.css">
   <script defer src="./atlas.js"></script>
 </head>
-<body style="margin:0;background:#0b1518;color:#eeeae1">
-  <div id="root">
-    <div class="atlas-boot" role="status" aria-label="Loading Atlas Dispatch">
-      <div class="atlas-boot-ring" aria-hidden="true">
-        <svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 64 64" fill="none"><rect x="2" y="2" width="60" height="60" rx="14" fill="#0b1518" stroke="#203840" stroke-width="1.5"/><circle cx="32" cy="32" r="21" stroke="#c8dfe4" stroke-width="2.1"/><ellipse cx="32" cy="32" rx="10.5" ry="21" stroke="#7ea8b3" stroke-width="1.8" transform="rotate(35 32 32)"/><path d="M11 35c13.5-12 27-12 42-6" stroke="#c8dfe4" stroke-width="1.9" stroke-linecap="round"/><circle cx="45.5" cy="16.5" r="7.5" fill="#e6bc8a" opacity=".26"/><circle cx="45.5" cy="16.5" r="4.5" fill="#e6bc8a" stroke="#0b1518" stroke-width="2.2"/></svg>
-      </div>
-      <div class="atlas-boot-title">环讯 Atlas</div>
-      <div class="atlas-boot-sub">ATLAS DISPATCH · INITIALIZING GLOBE</div>
-    </div>
-  </div>
+<body>
+  <div id="root"></div>
   <div id="agentation-root"></div>
 </body>
 </html>
