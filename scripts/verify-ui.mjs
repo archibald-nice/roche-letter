@@ -340,6 +340,28 @@ async function run() {
     }
     await mobile.context.close();
 
+    // 3. Small iPhone 375x667 offline QA (unobstructed globe + drawer toggle)
+    const smallIphone = await createOfflineContext(
+      browser,
+      { viewport: { width: 375, height: 667 }, locale: 'zh-CN' },
+      errors,
+      blockedRequests,
+    );
+    const smallPage = await smallIphone.openPage('small-iphone');
+    await smallPage.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+    await smallPage.waitForSelector('.rail-toggle');
+    await smallPage.waitForSelector('canvas[data-ready="true"]');
+    assert.equal(await smallPage.locator('.gpu-notice').count(), 0, 'Small iPhone WebGL2 scene should initialize cleanly');
+    assert.equal(await smallPage.locator('.rail-dock').getAttribute('data-open'), 'false', 'Small iPhone drawer should start collapsed');
+    assert.equal(await smallPage.locator('.edition').isVisible(), false, 'Small iPhone should hide redundant .edition overlay');
+    assert.equal(await smallPage.locator('.hero-copy h1').isVisible(), false, 'Small iPhone should hide large .hero-copy headline');
+    assert.equal(await smallPage.locator('.scope-stats').isVisible(), true, 'Small iPhone should keep compact .scope-stats visible');
+    assert.equal(await smallPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Small iPhone 375x667 horizontal overflow');
+    assert.equal(await smallPage.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), false, 'Small iPhone 375x667 vertical overflow');
+    await smallPage.locator('.rail-toggle').click();
+    assert.equal(await smallPage.locator('.rail-dock').getAttribute('data-open'), 'true', 'Clicking .rail-toggle on small iPhone should open drawer');
+    await smallIphone.context.close();
+
     assert.deepEqual(blockedRequests, [], `Expected zero external network requests, got: ${blockedRequests.join(', ')}`);
     assert.deepEqual(errors, [], `Expected zero browser errors, got: ${errors.join('; ')}`);
 

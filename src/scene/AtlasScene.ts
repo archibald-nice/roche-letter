@@ -83,7 +83,7 @@ const INERTIA_DECAY = 2.8;
 const VELOCITY_STOP_EPSILON = 0.002;
 const MORPH_RATE = 2.25;
 const MOBILE_GLOBAL_ANGLES: Record<ThemeId, number> = { earth: 3.1, economy: 0.05, ai: 2.65, space: 0.5 };
-const MOBILE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.32, focusX: 0.5, focusY: 0.37 };
+const MOBILE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.44, focusX: 0.5, focusY: 0.44 };
 const NARROW_COMPOSITION: CameraComposition = { cx: 0.605, cy: 0.5, focusX: 0.59, focusY: 0.47 };
 const DESKTOP_COMPOSITION: CameraComposition = { cx: 0.575, cy: 0.5, focusX: 0.555, focusY: 0.47 };
 
@@ -1230,7 +1230,7 @@ export class AtlasScene {
     this.orbitScale = this.mobile ? 0.9 : 1;
 
     const radiusPixels = this.mobile
-      ? clamp(Math.min(this.width * 0.43, this.height * 0.24), 110, 230)
+      ? clamp(Math.min(this.width * 0.41, this.height * 0.235), 108, 220)
       : clamp(Math.min(this.height * 0.415, this.width * 0.29), 180, 520);
     const focalPixels = this.height / (2 * TAN_HALF);
     this.baseDistance = focalPixels / radiusPixels;
@@ -1401,7 +1401,7 @@ export class AtlasScene {
       record.screenX = x;
       record.screenY = y;
       const inBounds = tmpVector.z > -1 && tmpVector.z < 1 && x > 6 && x < w - 6
-        && y > (this.mobile ? 160 : 115) && y < h - (this.mobile ? 160 : 135);
+        && y > (this.mobile ? 108 : 115) && y < h - (this.mobile ? 124 : 135);
       const rightObscured = this.selectedId !== null
         ? x > w - 460 && y > 110
         : this.railOpen
