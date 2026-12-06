@@ -176,10 +176,12 @@ const zh = {
     retainedNotice: (stamp: string) => `此信源最近一次采集失败；当前记录保留自 ${stamp} UTC 的采集。`,
     summaryKicker: '事件简述',
     summaryFallback: '来源未提供摘要。请从下方链接阅读原始材料。',
+    metadataFallback: '此条目仅索引官方公开题录与元数据，不转载原文正文。请通过下方链接查看原始发布页。',
     summaryLabels: {
       editorial: '中文编辑摘要 · 依据原始材料整理',
       source: '来源描述 · 保留原文，不冒充机器翻译',
       metadata: '结构化事实 · 不包含未经验证的解读',
+      ai: '模型辅助提炼 · 依据官方元信息整理，请以原始链接为准',
     },
     originalTitleLabel: '原文标题',
     editorialTitleLabel: '保留的中文编辑标题',
@@ -615,10 +617,12 @@ const en: Messages = {
     retainedNotice: (stamp: string) => `This source failed to update; the current record is retained from the collection at ${stamp} UTC.`,
     summaryKicker: 'EVENT SUMMARY',
     summaryFallback: 'The source provided no summary. Read the original material through the links below.',
+    metadataFallback: 'This entry indexes official metadata and link only without republishing source prose. Open the primary link below for full details.',
     summaryLabels: {
       editorial: 'Chinese editorial summary · based on original source material',
       source: 'Source description · original text retained, not presented as machine translation',
       metadata: 'Structured facts · no unverified interpretation',
+      ai: 'AI-assisted brief · distilled from official metadata; verify via primary link',
     },
     originalTitleLabel: 'Original title',
     editorialTitleLabel: 'Retained Chinese editorial title',
@@ -1101,6 +1105,54 @@ const placeLabels = [
   { zh: '梅溪站', en: 'Plum Brook Station' },
   { zh: '位置未标明', en: 'Location unspecified' },
   { zh: 'USGS 震中', en: 'USGS epicenter' },
+  { zh: '帕罗奥图', en: 'Palo Alto, CA' },
+  { zh: '圣何塞', en: 'San Jose, CA' },
+  { zh: '伦敦', en: 'London' },
+  { zh: '巴黎', en: 'Paris' },
+  { zh: '多伦多', en: 'Toronto' },
+  { zh: '海德堡', en: 'Heidelberg' },
+  { zh: '弗赖堡', en: 'Freiburg' },
+  { zh: '东京', en: 'Tokyo' },
+  { zh: '特拉维夫', en: 'Tel Aviv' },
+  { zh: '阿布扎比', en: 'Abu Dhabi' },
+  { zh: '山景城', en: 'Mountain View, CA' },
+  { zh: '门洛帕克', en: 'Menlo Park, CA' },
+  { zh: '库比蒂诺', en: 'Cupertino, CA' },
+  { zh: '雷德蒙德', en: 'Redmond, WA' },
+  { zh: '奥斯汀', en: 'Austin, TX' },
+  { zh: '阿蒙克', en: 'Armonk, NY' },
+  { zh: '丹佛', en: 'Denver, CO' },
+  { zh: '博兹曼', en: 'Bozeman, MT' },
+  { zh: '沃尔瑟姆', en: 'Waltham, MA' },
+  { zh: '渥太华', en: 'Ottawa' },
+  { zh: '瓦尔多夫', en: 'Walldorf' },
+  { zh: '圣克拉拉', en: 'Santa Clara, CA' },
+  { zh: '圣迭戈', en: 'San Diego, CA' },
+  { zh: '博伊西', en: 'Boise, ID' },
+  { zh: '桑尼维尔', en: 'Sunnyvale, CA' },
+  { zh: '英国剑桥', en: 'Cambridge, UK' },
+  { zh: '埃因霍温', en: 'Eindhoven / Veldhoven' },
+  { zh: '新竹', en: 'Hsinchu' },
+  { zh: '首尔', en: 'Seoul' },
+  { zh: '慕尼黑', en: 'Munich' },
+  { zh: '北京', en: 'Beijing' },
+  { zh: '上海', en: 'Shanghai' },
+  { zh: '宁德', en: 'Ningde' },
+  { zh: '斯坦福', en: 'Stanford, CA' },
+  { zh: '伯克利', en: 'Berkeley, CA' },
+  { zh: '波士顿剑桥', en: 'Cambridge, MA' },
+  { zh: '匹兹堡', en: 'Pittsburgh, PA' },
+  { zh: '苏黎世', en: 'Zurich' },
+  { zh: '牛津', en: 'Oxford' },
+  { zh: '蒙特利尔', en: 'Montreal' },
+  { zh: '日内瓦', en: 'Geneva' },
+  { zh: '新加坡', en: 'Singapore' },
+  { zh: '班加罗尔', en: 'Bengaluru' },
+  { zh: '华盛顿特区', en: 'Washington, D.C.' },
+  { zh: '法兰克福', en: 'Frankfurt' },
+  { zh: '巴塞尔', en: 'Basel' },
+  { zh: '维也纳', en: 'Vienna' },
+  { zh: '布鲁塞尔', en: 'Brussels' },
 ] as const;
 
 /**
@@ -1147,6 +1199,7 @@ const usgsLocalEvidencePattern = /^USGS 事件坐标（纬度 ([\d.-]+)，经度
 const usgsPublicEvidencePattern = /^USGS 发布的结构化事件坐标（纬度 ([\d.-]+)，经度 ([\d.-]+)）；仅表示震中位置，不表示灾害严重程度或影响范围。$/;
 const eonetEvidencePattern = /^NASA EONET 结构化事件坐标（纬度 ([\d.-]+)，经度 ([\d.-]+)）；类别：(.+?)。坐标表示最新观测点，不用于判断灾害严重程度。$/;
 const gdacsEvidencePattern = /^GDACS 全球灾害警报坐标（纬度 ([\d.-]+)，经度 ([\d.-]+)）；事件类型：(.+?)，警报级别：(.+?)。警报由自动模型生成，仅供参考，不替代当地官方通知。$/;
+const entityEvidencePattern = /^标题或摘要明确提及「(.+?)」；坐标为其公开总部所在城市（(.+?)），仅表示关联主体所在地，并非事件发生地。$/;
 
 const hazardTranslations: Record<string, string> = {
   野火: 'Wildfire',
@@ -1201,6 +1254,10 @@ export function placeEvidence(value: string, locale: Locale): string {
     const type = hazardTranslations[gdacs[3]] ?? gdacs[3];
     const alert = hazardTranslations[gdacs[4]] ?? gdacs[4];
     return `GDACS global alert coordinates (lat ${gdacs[1]}, lon ${gdacs[2]}); type: ${type}, level: ${alert}. Automated model alert for reference only; does not replace local official advisories.`;
+  }
+  const entity = entityEvidencePattern.exec(value);
+  if (entity) {
+    return `Title or summary explicitly mentions ${entity[1]}; coordinates mark its published headquarters city (${placeLabel(entity[2], 'en')}), indicating a subject association rather than the event site.`;
   }
   return value;
 }

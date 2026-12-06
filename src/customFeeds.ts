@@ -1,5 +1,6 @@
 import { normalizeTag, safeExternalUrl } from './domain.ts';
 import type { GeoReference, NewsEvent, SourceStatus, ThemeId } from './domain.ts';
+import { resolveEntityLocations } from './entityResolver.ts';
 
 export type CustomFeedFormat = 'auto' | 'feed' | 'json-feed' | 'geojson' | 'eonet';
 
@@ -325,14 +326,18 @@ export function parseBrowserFeed(
         const rawGeo = item._geo as Record<string, unknown> | undefined;
         const lat = coordinateNumber(rawGeo?.lat ?? rawGeo?.latitude);
         const lon = coordinateNumber(rawGeo?.lon ?? rawGeo?.lng ?? rawGeo?.longitude);
-        const locations: GeoReference[] = Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lon) && Math.abs(lon) <= 180
+        const baseLocations: GeoReference[] = Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lon) && Math.abs(lon) <= 180
           ? [{ lat, lon, label: title, relation: 'event', precision: 'point', evidence: `JSON Feed _geo coordinates (${lat.toFixed(4)}, ${lon.toFixed(4)}).` }, ...pubLoc]
           : pubLoc;
+        const cleanSummary = summary === title ? '' : summary;
+        const locations = baseLocations.length === 0
+          ? resolveEntityLocations(title, cleanSummary)
+          : baseLocations;
         events.push({
           id: hashId(config.id, `${item.id ?? url}`),
           title,
           titleOriginal: title,
-          summary: summary === title ? '' : summary,
+          summary: cleanSummary,
           theme: config.theme,
           kind: 'JSON Feed',
           publishedAt,
@@ -377,9 +382,12 @@ export function parseBrowserFeed(
     let summary = clip(readTagText(block, 'summary', 'description', 'content', 'encoded'), 700);
     if (summary === title) summary = '';
     const geo = extractXmlGeo(block);
-    const locations: GeoReference[] = geo
+    const baseLocations: GeoReference[] = geo
       ? [{ lat: geo.lat, lon: geo.lon, label: title, relation: 'event', precision: 'point', evidence: `GeoRSS coordinates (${geo.lat.toFixed(4)}, ${geo.lon.toFixed(4)}) from feed item.` }, ...pubLoc]
       : pubLoc;
+    const locations = baseLocations.length === 0
+      ? resolveEntityLocations(title, summary)
+      : baseLocations;
     events.push({
       id,
       title,

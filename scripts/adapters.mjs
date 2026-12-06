@@ -5,6 +5,7 @@ import { parseMiniMaxReleases, parseQwenReleases } from './china-tech.mjs';
 import { parseBcbCopom, parseJapanStatBulletin, parseStatcanDaily } from './global-feeds.mjs';
 import { parseCityStatistics } from './city-statistics.mjs';
 import { deepinReleaseRecords, parseEngineeringChangelog } from './regional-tech.mjs';
+import { resolveEntityLocations } from '../src/entityResolver.ts';
 
 const USER_AGENT = 'GlobalNewsMap/0.1 (personal offline reader)';
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -490,11 +491,14 @@ export function feedItemsToEvents(items, definition) {
           },
         ]
       : [];
-    const locations = definition.id === 'nasa'
+    const baseLocations = definition.id === 'nasa'
       ? extractFacilityLocations({ ...item, summary }, NASA_FACILITIES, 'NASA')
       : definition.id === 'esa'
         ? [...publisherLocation(definition), ...extractFacilityLocations({ ...item, summary }, ESA_FACILITIES, 'ESA')]
         : [...geoLocations, ...publisherLocation(definition)];
+    const locations = baseLocations.length === 0 && definition.id !== 'nasa'
+      ? resolveEntityLocations(item.title, summary)
+      : baseLocations;
     const event = {
       id: item.id,
       title: item.title,

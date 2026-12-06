@@ -4,10 +4,15 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  CylinderGeometry,
   DoubleSide,
   Euler,
   FrontSide,
   Group,
+  HalfFloatType,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   PerspectiveCamera,
   PlaneGeometry,
@@ -20,6 +25,7 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
 } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -37,8 +43,6 @@ import {
   buildOrbit,
   buildStars,
   clusterScaleForAspect,
-  DEFAULT_TILT_X,
-  DEFAULT_YAW_Y,
   disposeNode,
   eventSeed,
   GLOBAL_ORBIT_ANGLE,
@@ -63,7 +67,22 @@ import {
   finishVertexShader,
   sphereFragmentShader,
   sphereVertexShader,
+  spireFragmentShader,
+  spireVertexShader,
 } from './shaders';
+import {
+  AUTO_ROTATE_RAD_PER_SEC,
+  AUTO_ROTATE_RAMP_MS,
+  DEFAULT_GLOBE_PITCH,
+  DEFAULT_GLOBE_YAW,
+  INITIAL_AUTO_ROTATE_DELAY,
+  applyDragToOrientation,
+  autoRotateSpeedFactor,
+  clampGlobePitch,
+  extractOrientationFromQuaternion,
+  orientationForUnitVector,
+  wrapAngle,
+} from './globeOrientation';
 import { buildRegionOutline, disposeRegionOutline } from './regionOutline';
 import type { RegionOutline } from './regionOutline';
 import type { AnchorRegion } from '../regions';
@@ -76,7 +95,6 @@ const TAN_HALF = Math.tan((FOV * Math.PI) / 360);
 const GLOBE_RADIUS = 1;
 const EVENT_RADIUS = 1.006;
 const FOCUS_DISTANCE_SCALE = 0.86;
-const INITIAL_AUTO_ROTATE_DELAY = 3200;
 const DRAG_RADIANS_PER_PIXEL = 0.0042;
 const FLING_FRESH_MS = 20;
 const FLING_STALE_MS = 80;
@@ -158,6 +176,10 @@ const tmpVector = new Vector3();
 const tmpVectorB = new Vector3();
 const tmpVectorC = new Vector3();
 const tmpColor = new Color();
+const tmpQuat = new Quaternion();
+const tmpMatrix = new Matrix4();
+const UP_AXIS = new Vector3(0, 1, 0);
+const X_AXIS = new Vector3(1, 0, 0);
 
 function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value;
@@ -199,12 +221,14 @@ export class AtlasScene {
   private readonly atmosphereMaterial!: ShaderMaterial;
   private readonly orbitMaterial!: OrbitBuild['material'];
   private readonly eventMaterial!: ShaderMaterial;
+  private readonly spireMaterial!: ShaderMaterial;
   private readonly backgroundMaterial!: ShaderMaterial;
   private readonly eventUniforms!: LandMaterialUniforms;
   private themeLabels: ThemeLabelRecord[] = [];
   private markers: MarkerRecord[] = [];
   private markerForEvent = new Map<string, MarkerRecord>();
   private eventPoints: Points | null = null;
+  private eventSpires: InstancedMesh | null = null;
 
   private anchorOutline: RegionOutline | null = null;
   private anchorId: string | null = null;
@@ -262,10 +286,11 @@ export class AtlasScene {
   private readonly defaultQuat = new Quaternion();
   private readonly globeTargetQuat = new Quaternion();
   private readonly savedGlobeQuat = new Quaternion();
-  private readonly dragQuat = new Quaternion();
-  private readonly dragEuler = new Euler(0, 0, 0, 'YXZ');
-  private readonly focusQuat = new Quaternion();
-  private readonly focusEuler = new Euler(0, 0, 0, 'YXZ');
+  private readonly dragEuler = new Euler(0, 0, 0, 'XYZ');
+  private globePitch = DEFAULT_GLOBE_PITCH;
+  private globeYaw = DEFAULT_GLOBE_YAW;
+  private savedGlobePitch = DEFAULT_GLOBE_PITCH;
+  private savedGlobeYaw = DEFAULT_GLOBE_YAW;
   private readonly focusScratch = new Vector3();
   private focusRecord: MarkerRecord | null = null;
   private detachedDistanceScale: number | null = null;
@@ -327,6 +352,11 @@ export class AtlasScene {
       this.dragDistance = 0;
       this.velocityX = 0;
       this.velocityY = 0;
+      if (this.layoutTarget === 'globe') {
+        const current = extractOrientationFromQuaternion(this.globeGroup.quaternion);
+        this.globePitch = current.pitch;
+        this.globeYaw = current.yaw;
+      }
     } else {
       const first = this.pointers[0];
       const second = this.pointers[1];
@@ -386,15 +416,17 @@ export class AtlasScene {
       this.velocityX = 0;
       this.velocityY = 0;
     } else {
-      const pitch = dy * DRAG_RADIANS_PER_PIXEL;
-      const yaw = dx * DRAG_RADIANS_PER_PIXEL;
-      this.dragEuler.set(pitch, yaw, 0, 'YXZ');
-      this.dragQuat.setFromEuler(this.dragEuler);
-      this.globeGroup.quaternion.premultiply(this.dragQuat);
-      this.globeTargetQuat.copy(this.globeGroup.quaternion);
+      const pitchDelta = dy * DRAG_RADIANS_PER_PIXEL;
+      const yawDelta = dx * DRAG_RADIANS_PER_PIXEL;
+      const stepped = applyDragToOrientation({ pitch: this.globePitch, yaw: this.globeYaw }, pitchDelta, yawDelta);
+      this.globePitch = stepped.orientation.pitch;
+      this.globeYaw = stepped.orientation.yaw;
+      this.syncGlobeTargetFromAngles(true);
       const weight = Math.pow(0.55, deltaSeconds * 60);
-      this.velocityY = this.velocityY * weight + clamp(yaw / deltaSeconds, -3.4, 3.4) * (1 - weight);
-      this.velocityX = this.velocityX * weight + clamp(pitch / deltaSeconds, -3.4, 3.4) * (1 - weight);
+      this.velocityY = this.velocityY * weight + clamp(yawDelta / deltaSeconds, -3.4, 3.4) * (1 - weight);
+      this.velocityX = stepped.clampedPitch
+        ? 0
+        : this.velocityX * weight + clamp(pitchDelta / deltaSeconds, -3.4, 3.4) * (1 - weight);
     }
     this.wake();
   };
@@ -489,7 +521,7 @@ export class AtlasScene {
       return;
     }
 
-    this.defaultQuat.setFromEuler(new Euler(DEFAULT_TILT_X, DEFAULT_YAW_Y, 0, 'YXZ'));
+    this.defaultQuat.setFromEuler(new Euler(DEFAULT_GLOBE_PITCH, DEFAULT_GLOBE_YAW, 0, 'XYZ'));
     this.globeGroup.quaternion.copy(this.defaultQuat);
     this.globeTargetQuat.copy(this.defaultQuat);
     this.savedGlobeQuat.copy(this.defaultQuat);
@@ -546,7 +578,7 @@ export class AtlasScene {
       depthWrite: false,
       side: FrontSide, // Do not blend unordered rear triangles over the globe fill.
     });
-    const sphere = new Mesh(new SphereGeometry(GLOBE_RADIUS, 64, 48), this.sphereMaterial);
+    const sphere = new Mesh(new SphereGeometry(GLOBE_RADIUS, 96, 64), this.sphereMaterial);
     sphere.renderOrder = 0;
     this.earthCore.add(sphere);
 
@@ -589,6 +621,21 @@ export class AtlasScene {
       depthTest: true,
       blending: AdditiveBlending,
     });
+    this.spireMaterial = new ShaderMaterial({
+      uniforms: {
+        uProgress: { value: 0 },
+        uIntro: { value: 0 },
+        uTime: { value: 0 },
+        uOpacity: { value: 1 },
+      },
+      vertexShader: spireVertexShader,
+      fragmentShader: spireFragmentShader,
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      blending: AdditiveBlending,
+      side: DoubleSide,
+    });
 
     this.buildThemeLabels();
     this.camera.position.set(0, 0, this.baseDistance);
@@ -629,12 +676,19 @@ export class AtlasScene {
       this.layoutTarget = state.layout;
       this.canvas.dataset.layout = state.layout;
       if (state.layout === 'themes') {
-        if (previousLayout === 'globe') this.savedGlobeQuat.copy(this.globeGroup.quaternion);
+        if (previousLayout === 'globe') {
+          const saved = extractOrientationFromQuaternion(this.globeGroup.quaternion);
+          this.savedGlobePitch = saved.pitch;
+          this.savedGlobeYaw = saved.yaw;
+          this.savedGlobeQuat.copy(this.globeGroup.quaternion);
+        }
         this.themeTiltX = 0;
         this.themeTiltY = 0;
         this.globeTargetQuat.identity();
       } else if (!state.selectedId || !this.resolveFocus(state.selectedId)) {
-        this.globeTargetQuat.copy(this.savedGlobeQuat);
+        this.globePitch = this.savedGlobePitch;
+        this.globeYaw = this.savedGlobeYaw;
+        this.syncGlobeTargetFromAngles(false);
       }
     }
     this.targetProgress = state.layout === 'themes' ? 1 : 0;
@@ -692,8 +746,12 @@ export class AtlasScene {
     this.velocityY = 0;
     this.themeTiltX = 0;
     this.themeTiltY = 0;
+    this.globePitch = DEFAULT_GLOBE_PITCH;
+    this.globeYaw = DEFAULT_GLOBE_YAW;
+    this.savedGlobePitch = DEFAULT_GLOBE_PITCH;
+    this.savedGlobeYaw = DEFAULT_GLOBE_YAW;
     this.savedGlobeQuat.copy(this.defaultQuat);
-    this.globeTargetQuat.copy(this.defaultQuat);
+    this.syncGlobeTargetFromAngles(false);
     this.lastInteraction = performance.now();
     this.wake();
   }
@@ -751,11 +809,13 @@ export class AtlasScene {
       disposeNode(child);
     }
     if (this.eventMaterial) this.eventMaterial.dispose();
+    if (this.spireMaterial) this.spireMaterial.dispose();
     if (this.renderer) {
       this.renderer.dispose();
       this.renderer.debug.onShaderError = null;
     }
     this.eventPoints = null;
+    this.eventSpires = null;
     this.markers = [];
     this.markerForEvent.clear();
     this.markerRoot.remove();
@@ -766,6 +826,14 @@ export class AtlasScene {
     this.canvas.dataset.markers = '0';
   }
 
+  private syncGlobeTargetFromAngles(immediate: boolean): void {
+    this.globePitch = clampGlobePitch(this.globePitch);
+    this.globeYaw = wrapAngle(this.globeYaw);
+    this.dragEuler.set(this.globePitch, this.globeYaw, 0, 'XYZ');
+    this.globeTargetQuat.setFromEuler(this.dragEuler);
+    if (immediate) this.globeGroup.quaternion.copy(this.globeTargetQuat);
+  }
+
   private revealAnchor(region: AnchorRegion): void {
     if (this.layoutTarget !== 'globe' || this.selectedId !== null) return;
     const focus = region.focus;
@@ -774,12 +842,13 @@ export class AtlasScene {
     const lat = focus[1];
     if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
     const vector = latLonToVector(clamp(lat, -90, 90), lon);
-    const focusLat = Math.asin(clamp(vector[1], -1, 1));
-    const focusLon = Math.atan2(vector[2], vector[0]);
-    this.focusEuler.set(focusLat, focusLon - Math.PI / 2, 0, 'XYZ');
-    this.focusQuat.setFromEuler(this.focusEuler);
-    this.globeTargetQuat.copy(this.focusQuat);
-    this.savedGlobeQuat.copy(this.focusQuat);
+    const target = orientationForUnitVector(vector[0], vector[1], vector[2]);
+    this.globePitch = target.pitch;
+    this.globeYaw = target.yaw;
+    this.savedGlobePitch = target.pitch;
+    this.savedGlobeYaw = target.yaw;
+    this.syncGlobeTargetFromAngles(false);
+    this.savedGlobeQuat.copy(this.globeTargetQuat);
     this.velocityX = 0;
     this.velocityY = 0;
     this.lastInteraction = performance.now();
@@ -815,11 +884,10 @@ export class AtlasScene {
     this.velocityY = 0;
     this.pendingFocusId = null;
     if (!record.isGlobal && this.layoutTarget === 'globe') {
-      const lat = Math.asin(clamp(record.baseY / EVENT_RADIUS, -1, 1));
-      const lon = Math.atan2(record.baseZ, record.baseX);
-      this.focusEuler.set(lat, lon - Math.PI / 2, 0, 'XYZ');
-      this.focusQuat.setFromEuler(this.focusEuler);
-      this.globeTargetQuat.copy(this.focusQuat);
+      const target = orientationForUnitVector(record.baseX / EVENT_RADIUS, record.baseY / EVENT_RADIUS, record.baseZ / EVENT_RADIUS);
+      this.globePitch = target.pitch;
+      this.globeYaw = target.yaw;
+      this.syncGlobeTargetFromAngles(false);
     }
     this.applySelection();
     return true;
@@ -830,6 +898,11 @@ export class AtlasScene {
       this.globeGroup.remove(this.eventPoints);
       this.eventPoints.geometry.dispose();
       this.eventPoints = null;
+    }
+    if (this.eventSpires) {
+      this.globeGroup.remove(this.eventSpires);
+      this.eventSpires.geometry.dispose();
+      this.eventSpires = null;
     }
     this.markers = [];
     this.markerForEvent = new Map();
@@ -983,6 +1056,44 @@ export class AtlasScene {
       this.eventPoints.frustumCulled = false;
       this.eventPoints.renderOrder = 4;
       this.globeGroup.add(this.eventPoints);
+    }
+
+    const locatedGroups = groups.filter(group => !group.global);
+    if (locatedGroups.length > 0) {
+      const spireGeo = new CylinderGeometry(0.001, 0.0042, 1, 6, 1, true);
+      spireGeo.translate(0, 0.5, 0);
+      const spireColors = new Float32Array(locatedGroups.length * 3);
+      const spireSeeds = new Float32Array(locatedGroups.length);
+      const spires = new InstancedMesh(spireGeo, this.spireMaterial, locatedGroups.length);
+
+      for (let i = 0; i < locatedGroups.length; i++) {
+        const group = locatedGroups[i];
+        const normal = latLonToVector(group.lat, group.lon);
+        tmpVector.set(normal[0], normal[1], normal[2]).normalize();
+        const height = Math.min(0.135, 0.036 + 0.024 * Math.log2(1 + group.eventIds.length));
+        if (tmpVector.y < -0.9999) {
+          tmpQuat.setFromAxisAngle(X_AXIS, Math.PI);
+        } else {
+          tmpQuat.setFromUnitVectors(UP_AXIS, tmpVector);
+        }
+        tmpVectorB.copy(tmpVector).multiplyScalar(EVENT_RADIUS);
+        tmpVectorC.set(1, height, 1);
+        tmpMatrix.compose(tmpVectorB, tmpQuat, tmpVectorC);
+        spires.setMatrixAt(i, tmpMatrix);
+        tmpColor.set(themes[group.theme].color);
+        spireColors[i * 3] = tmpColor.r;
+        spireColors[i * 3 + 1] = tmpColor.g;
+        spireColors[i * 3 + 2] = tmpColor.b;
+        spireSeeds[i] = eventSeed(group.key);
+      }
+
+      spireGeo.setAttribute('aColor', new InstancedBufferAttribute(spireColors, 3));
+      spireGeo.setAttribute('aSeed', new InstancedBufferAttribute(spireSeeds, 1));
+      spires.instanceMatrix.needsUpdate = true;
+      spires.frustumCulled = false;
+      spires.renderOrder = 3;
+      this.eventSpires = spires;
+      this.globeGroup.add(spires);
     }
 
     this.canvas.dataset.markers = String(this.markers.length);
@@ -1166,7 +1277,21 @@ export class AtlasScene {
     if (this.composer || this.postFailed || this.failed || this.quality !== 'full') return;
     try {
       const size = this.renderer.getSize(new Vector2());
-      const composer = new EffectComposer(this.renderer);
+      let msaaTarget: WebGLRenderTarget | undefined;
+      if (this.renderer.capabilities.isWebGL2 && (this.renderer.capabilities.maxSamples || 0) > 0) {
+        try {
+          const targetWidth = Math.max(1, Math.round(this.width * this.pixelRatio));
+          const targetHeight = Math.max(1, Math.round(this.height * this.pixelRatio));
+          msaaTarget = new WebGLRenderTarget(targetWidth, targetHeight, {
+            type: HalfFloatType,
+            samples: Math.min(4, this.renderer.capabilities.maxSamples),
+          });
+        } catch {
+          msaaTarget?.dispose();
+          msaaTarget = undefined;
+        }
+      }
+      const composer = msaaTarget ? new EffectComposer(this.renderer, msaaTarget) : new EffectComposer(this.renderer);
       const renderPass = new RenderPass(this.scene, this.camera);
       const bloom = new UnrealBloomPass(new Vector2(size.x, size.y), 0.34, 0.58, 0.34);
       const output = new OutputPass();
@@ -1355,21 +1480,27 @@ export class AtlasScene {
         const coastDt = Math.min(dt, Math.max(0, (now - this.inertiaSince) / 1000));
         const decay = Math.exp(-INERTIA_DECAY * coastDt);
         const advance = (1 - decay) / INERTIA_DECAY;
-        this.dragEuler.set(this.velocityX * advance, this.velocityY * advance, 0, 'YXZ');
-        this.dragQuat.setFromEuler(this.dragEuler);
-        this.globeGroup.quaternion.premultiply(this.dragQuat);
-        this.globeTargetQuat.copy(this.globeGroup.quaternion);
-        this.velocityX *= decay;
+        const stepped = applyDragToOrientation(
+          { pitch: this.globePitch, yaw: this.globeYaw },
+          this.velocityX * advance,
+          this.velocityY * advance,
+        );
+        this.globePitch = stepped.orientation.pitch;
+        this.globeYaw = stepped.orientation.yaw;
+        this.syncGlobeTargetFromAngles(true);
+        this.velocityX = stepped.clampedPitch ? 0 : this.velocityX * decay;
         this.velocityY *= decay;
       } else {
         if (speed > 0 && speed < VELOCITY_STOP_EPSILON) {
           this.velocityX = 0;
           this.velocityY = 0;
         }
-        if (canMove && !this.anchorOutline && performance.now() - this.lastInteraction > INITIAL_AUTO_ROTATE_DELAY) {
-          this.dragEuler.set(0, dt * 0.012, 0, 'YXZ');
-          this.dragQuat.setFromEuler(this.dragEuler);
-          this.globeTargetQuat.premultiply(this.dragQuat);
+        const factor = canMove && !this.anchorOutline
+          ? autoRotateSpeedFactor(performance.now() - this.lastInteraction, INITIAL_AUTO_ROTATE_DELAY, AUTO_ROTATE_RAMP_MS)
+          : 0;
+        if (factor > 0) {
+          this.globeYaw = wrapAngle(this.globeYaw + dt * AUTO_ROTATE_RAD_PER_SEC * factor);
+          this.syncGlobeTargetFromAngles(false);
         }
       }
     }
@@ -1543,6 +1674,13 @@ export class AtlasScene {
     this.backgroundMaterial.uniforms.uIntro.value = this.intro;
     this.stars.material.uniforms.uIntro.value = this.intro;
     this.stars.material.uniforms.uTime.value = this.reducedMotion ? 0 : this.elapsed;
+    this.spireMaterial.uniforms.uProgress.value = this.progress;
+    this.spireMaterial.uniforms.uIntro.value = this.intro;
+    this.spireMaterial.uniforms.uTime.value = this.reducedMotion ? 0 : this.elapsed;
+    this.spireMaterial.uniforms.uOpacity.value = this.quality === 'full' ? 1 : 0;
+    if (this.eventSpires) {
+      this.eventSpires.visible = this.quality === 'full' && this.progress < 0.45 && this.intro > 0.01;
+    }
     if (this.finishPass) this.finishPass.uniforms.uTime.value = this.reducedMotion ? 0 : this.elapsed;
     this.updateThemeLabels();
     this.updateOrbit();

@@ -270,10 +270,8 @@ uniform float uIntro;
 
 varying vec2 vUv;
 
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
+float ign(vec2 p) {
+  return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
 void main() {
@@ -288,7 +286,7 @@ void main() {
   float corner = smoothstep(0.48, 1.0, max(edge.x, edge.y));
   color *= 1.0 - corner * 0.20;
 
-  float grain = (hash21(gl_FragCoord.xy) - 0.5) * 0.005;
+  float grain = (ign(gl_FragCoord.xy) - 0.5) * (2.0 / 255.0);
   color += grain;
   color *= uIntro;
   gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
@@ -324,11 +322,12 @@ void main() {
   vec3 normal = normalize(vNormal);
   vec3 view = normalize(vView);
   float facing = clamp(dot(normal, view), 0.0, 1.0);
+  float edgeAA = smoothstep(0.0, max(0.055, fwidth(facing) * 1.8), facing);
   float limb = pow(1.0 - facing, 2.8);
   float lift = smoothstep(-0.45, 0.95, normal.y);
   vec3 color = mix(uDeep, uMid, smoothstep(0.05, 0.92, facing) * (0.72 + lift * 0.28));
   color += uRim * limb * 0.34;
-  gl_FragColor = vec4(color, uOpacity);
+  gl_FragColor = vec4(color, uOpacity * edgeAA);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -407,5 +406,57 @@ void main() {
   color += grain * 0.012;
 
   gl_FragColor = vec4(color, 1.0);
+}
+`;
+
+export const spireVertexShader = /* glsl */ `
+attribute vec3 aColor;
+attribute float aSeed;
+
+uniform float uProgress;
+uniform float uIntro;
+
+varying vec3 vColor;
+varying float vHeightUv;
+varying float vFacing;
+varying float vSeed;
+
+void main() {
+  float morph = uIntro * (1.0 - smoothstep(0.0, 0.42, uProgress));
+  vec3 scaled = vec3(position.x, position.y * morph, position.z);
+  vec4 instLocal = instanceMatrix * vec4(scaled, 1.0);
+  vec4 worldBase = modelMatrix * (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0));
+  vec3 worldAxis = normalize((modelMatrix * (instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0))).xyz);
+  vFacing = dot(worldAxis, normalize(cameraPosition - worldBase.xyz));
+  vHeightUv = uv.y;
+  vColor = aColor;
+  vSeed = aSeed;
+  gl_Position = projectionMatrix * modelViewMatrix * instLocal;
+}
+`;
+
+export const spireFragmentShader = /* glsl */ `
+precision highp float;
+
+uniform float uTime;
+uniform float uOpacity;
+
+varying vec3 vColor;
+varying float vHeightUv;
+varying float vFacing;
+varying float vSeed;
+
+void main() {
+  float h = clamp(vHeightUv, 0.0, 1.0);
+  float fade = pow(1.0 - h, 2.1);
+  float baseSoft = 0.35 + 0.65 * smoothstep(0.0, 0.10, h);
+  float horizonFade = smoothstep(0.02, 0.24, vFacing);
+  float pulse = 0.88 + 0.12 * sin(uTime * 1.4 + vSeed * 6.28318);
+  float alpha = fade * baseSoft * horizonFade * pulse * uOpacity * 0.68;
+  if (alpha < 0.004) discard;
+  vec3 col = mix(vColor, vec3(0.95, 0.98, 0.99), pow(1.0 - h, 3.2) * 0.45);
+  gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }
 `;

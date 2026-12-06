@@ -35,7 +35,7 @@ async function runIsolatedRefresh(t, options = {}) {
   for (const file of [
     'scripts/refresh.mjs', 'scripts/adapters.mjs', 'scripts/official-records.mjs', 'scripts/china-tech.mjs', 'scripts/global-feeds.mjs',
     'scripts/city-statistics.mjs', 'scripts/regional-tech.mjs',
-    'scripts/sources.json', 'src/domain.ts', 'src/data/snapshot.json', 'src/data/editorial-overrides.json',
+    'scripts/sources.json', 'src/domain.ts', 'src/entityGeo.ts', 'src/entityResolver.ts', 'src/data/snapshot.json', 'src/data/editorial-overrides.json',
   ]) {
     await cp(path.join(project, file), path.join(root, file));
   }
