@@ -188,13 +188,37 @@ async function verifySourceAnchor(trigger, dropdown) {
 async function verifyDesktopSourceFilter(page) {
   const scope = page.locator('.source-scope--desktop');
   const quick = scope.locator('.source-scope-quick');
-  const quickPills = quick.locator('button');
+  const quickPills = quick.locator('button[data-quick-source]');
   const quickCount = await quickPills.count();
   assert.ok(quickCount >= 5 && quickCount <= 10, `Expected 5–10 quick source pills, got ${quickCount}`);
   const quickBox = await quick.boundingBox();
   const heroBox = await page.locator('.hero-copy').boundingBox();
   assert.ok(quickBox && heroBox && quickBox.y + quickBox.height <= heroBox.y, 'Quick source pills should fit above the desktop hero');
   assert.equal(await quick.evaluate(group => group.scrollHeight <= group.clientHeight), true, 'Desktop quick pills should fit without clipping at 1440×900');
+
+  const moreBtn = quick.locator('button[data-source-more="true"]');
+  if (await moreBtn.count()) {
+    for (let step = 0; step < 6; step++) {
+      if (await page.locator('.modal--roche-limit').count()) break;
+      await moreBtn.click();
+      const box = await quick.boundingBox();
+      const hBox = await page.locator('.hero-copy').boundingBox();
+      assert.ok(box && hBox && box.y + box.height <= hBox.y - 10, 'Expanded quick pills must never collide with hero-copy');
+    }
+    const rocheModal = page.locator('.modal--roche-limit');
+    await rocheModal.waitFor();
+    assert.match(await rocheModal.locator('.roche-limit-callout').textContent(), /洛希注意力极限|Roche Attention Limit/);
+    await rocheModal.locator('.primary-button').click();
+    assert.equal(await rocheModal.count(), 0, 'Confirming search action should close the Roche Limit modal');
+    assert.equal(await scope.locator('.source-scope-body').getAttribute('data-open'), 'true', 'Roche Limit action should open the searchable dropdown');
+    await page.keyboard.press('Escape');
+    assert.equal(await scope.locator('.source-scope-body').getAttribute('data-open'), 'false');
+    // Collapse back to initial Top 10 via second Load More click or reset check if expanded > 10.
+    const currentQuick = await quickPills.count();
+    assert.ok(currentQuick >= 10 && currentQuick <= 30, `Quick pills must respect <=30 cap, got ${currentQuick}`);
+    await page.locator('.board-nav button').nth(1).click();
+    await page.locator('.board-nav button').first().click();
+  }
 
   const trigger = scope.locator('.source-scope-trigger');
   const allLabel = await trigger.textContent();
@@ -213,6 +237,7 @@ async function verifyDesktopSourceFilter(page) {
   await trigger.click();
   await verifySourceAnchor(trigger, dropdown);
   await page.waitForFunction(() => document.activeElement?.matches('.source-scope--desktop input[type="search"]'));
+  assert.equal(await search.evaluate(el => getComputedStyle(el).outlineStyle), 'none', 'Search input must not draw an inner rectangular outline when focused');
   const fullCount = await options.count();
   await page.keyboard.type('USGS');
   const filteredCount = await options.count();

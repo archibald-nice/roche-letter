@@ -8,6 +8,23 @@ export interface SourceOption {
   latestAt: number;
 }
 
+export const QUICK_SOURCE_INITIAL = 10;
+export const QUICK_SOURCE_STEP = 5;
+export const QUICK_SOURCE_MAX = 30;
+
+export function nextQuickSourceLimit(
+  currentLimit: number,
+  totalAvailable: number,
+): { nextLimit: number; hitCap: boolean } {
+  const safeTotal = Math.max(0, totalAvailable);
+  const safeCurrent = Math.max(QUICK_SOURCE_INITIAL, Math.floor(currentLimit));
+  if (safeCurrent >= QUICK_SOURCE_MAX) {
+    return { nextLimit: QUICK_SOURCE_MAX, hitCap: true };
+  }
+  const nextLimit = Math.min(QUICK_SOURCE_MAX, safeTotal, safeCurrent + QUICK_SOURCE_STEP);
+  return { nextLimit, hitCap: nextLimit <= safeCurrent };
+}
+
 function compareRecency(a: SourceOption, b: SourceOption): number {
   return b.latestAt - a.latestAt || b.count - a.count;
 }

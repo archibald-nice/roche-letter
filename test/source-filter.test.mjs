@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { filterSourceOptions, selectQuickSources } from '../src/sourceFilter.ts';
+import {
+  QUICK_SOURCE_INITIAL,
+  QUICK_SOURCE_MAX,
+  filterSourceOptions,
+  nextQuickSourceLimit,
+  selectQuickSources,
+} from '../src/sourceFilter.ts';
 
 function option(id, count, latestAt, name = id) {
   const source = Object.freeze({
@@ -84,4 +90,16 @@ test('source search matches IDs, raw names, and Chinese and English labels acros
   assert.deepEqual(unfiltered, options);
   unfiltered.reverse();
   assert.deepEqual(ids(options), ['quakes-week', 'ca-accounts', 'nsf-computing', 'arxiv-ai', 'custom-paper']);
+});
+
+test('progressive quick source limits step by +5 up to 30 and flag the Roche cap', () => {
+  assert.equal(QUICK_SOURCE_INITIAL, 10);
+  assert.equal(QUICK_SOURCE_MAX, 30);
+  assert.deepEqual(nextQuickSourceLimit(10, 40), { nextLimit: 15, hitCap: false });
+  assert.deepEqual(nextQuickSourceLimit(15, 40), { nextLimit: 20, hitCap: false });
+  assert.deepEqual(nextQuickSourceLimit(20, 40), { nextLimit: 25, hitCap: false });
+  assert.deepEqual(nextQuickSourceLimit(25, 40), { nextLimit: 30, hitCap: false });
+  assert.deepEqual(nextQuickSourceLimit(30, 40), { nextLimit: 30, hitCap: true });
+  assert.deepEqual(nextQuickSourceLimit(10, 12), { nextLimit: 12, hitCap: false });
+  assert.deepEqual(nextQuickSourceLimit(12, 12), { nextLimit: 12, hitCap: true });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { AtlasScene } from './scene/AtlasScene';
 import { matchesBoard, themes, validateSnapshot } from './domain';
@@ -37,7 +37,13 @@ import type { AnchorRegion } from './regions';
 import type { Locale } from './i18n';
 import { AtlasSelect } from './AtlasSelect';
 import { TooltipLayer } from './TooltipLayer';
-import { filterSourceOptions, selectQuickSources } from './sourceFilter.ts';
+import {
+  QUICK_SOURCE_INITIAL,
+  QUICK_SOURCE_STEP,
+  filterSourceOptions,
+  nextQuickSourceLimit,
+  selectQuickSources,
+} from './sourceFilter.ts';
 import type { SourceOption } from './sourceFilter.ts';
 import { formatCoordinates, formatMarkdownBrief, loadReadingState, markRead, markUnread, saveReadingState, toggleStarred } from './readingState';
 import type { ReadingFilter, ReadingState } from './readingState';
@@ -100,7 +106,7 @@ function AtlasMark() {
   return <svg className="brand-mark" width="34" height="34" viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="14" stroke="currentColor" strokeWidth="1" /><ellipse cx="20" cy="20" rx="7" ry="14" stroke="currentColor" strokeWidth="1" transform="rotate(35 20 20)" /><path d="M6 22c9-8 18-8 28-4" stroke="currentColor" /><circle cx="29" cy="9" r="3" fill="var(--amber)" stroke="var(--background)" strokeWidth="2" /></svg>;
 }
 
-function Modal({ title, locale, onClose, children }: { title: string; locale: Locale; onClose: () => void; children: ReactNode }) {
+function Modal({ title, locale, className, onClose, children }: { title: string; locale: Locale; className?: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const t = messages[locale];
   useEffect(() => {
@@ -108,7 +114,7 @@ function Modal({ title, locale, onClose, children }: { title: string; locale: Lo
     node?.showModal();
     return () => { if (node?.open) node.close(); };
   }, []);
-  return <dialog ref={dialog} className="modal" aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dialog.current) onClose(); }}>
+  return <dialog ref={dialog} className={`modal${className ? ` ${className}` : ''}`} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dialog.current) onClose(); }}>
     <div className="modal-inner"><header className="modal-heading"><div><span className="eyebrow">{t.modal.eyebrow}</span><h2>{title}</h2></div><button type="button" className="icon-button" aria-label={t.modal.close} data-tooltip={t.modal.close} onClick={onClose}><Icon name="close" /></button></header>{children}</div>
   </dialog>;
 }
@@ -212,14 +218,83 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
   const root = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  const quickRef = useRef<HTMLDivElement>(null);
+  const prevLimitRef = useRef(QUICK_SOURCE_INITIAL);
+  const pendingExpandCheck = useRef(false);
   const [open, setOpen] = useState(false);
   const [filterQuery, setFilterQuery] = useState('');
+  const [quickLimit, setQuickLimit] = useState(QUICK_SOURCE_INITIAL);
+  const [quickMaxHeight, setQuickMaxHeight] = useState<number | null>(null);
+  const [rocheAlertOpen, setRocheAlertOpen] = useState(false);
   const allSelected = selected.size === 0;
   const searching = filterQuery.trim() !== '';
   const visibleOptions = useMemo(() => filterSourceOptions(options, filterQuery, locale), [options, filterQuery, locale]);
-  const quickSources = useMemo(() => variant === 'desktop' ? selectQuickSources(options, selected, 10) : [], [variant, options, selected]);
+  const quickSources = useMemo(
+    () => variant === 'desktop' ? selectQuickSources(options, selected, quickLimit) : [],
+    [variant, options, selected, quickLimit],
+  );
+  const remainingQuickCount = Math.max(0, options.length - quickSources.length);
 
-  useEffect(() => { setFilterQuery(''); }, [scopeKey]);
+  useEffect(() => {
+    setFilterQuery('');
+    setQuickLimit(QUICK_SOURCE_INITIAL);
+    setRocheAlertOpen(false);
+    pendingExpandCheck.current = false;
+  }, [scopeKey]);
+
+  const measureQuickHeadroom = useCallback(() => {
+    if (variant !== 'desktop' || typeof window === 'undefined') return;
+    const quickNode = quickRef.current;
+    const heroNode = document.querySelector('.hero-copy');
+    if (!quickNode || !heroNode) return;
+    const quickRect = quickNode.getBoundingClientRect();
+    const heroRect = heroNode.getBoundingClientRect();
+    if (heroRect.height <= 0) return;
+    const headroom = Math.max(70, Math.floor(heroRect.top - quickRect.top - 18));
+    setQuickMaxHeight(headroom);
+  }, [variant]);
+
+  useLayoutEffect(() => {
+    if (variant !== 'desktop') return;
+    measureQuickHeadroom();
+    const onResize = () => measureQuickHeadroom();
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, [variant, locale, scopeKey, measureQuickHeadroom]);
+
+  useLayoutEffect(() => {
+    if (variant !== 'desktop' || !pendingExpandCheck.current) return;
+    pendingExpandCheck.current = false;
+    const quickNode = quickRef.current;
+    const heroNode = document.querySelector('.hero-copy');
+    if (!quickNode) return;
+    const overflowsContainer = quickNode.scrollHeight > quickNode.clientHeight + 1;
+    const touchesHero = Boolean(
+      heroNode
+      && heroNode.getBoundingClientRect().height > 0
+      && quickNode.getBoundingClientRect().bottom > heroNode.getBoundingClientRect().top - 14,
+    );
+    if (overflowsContainer || touchesHero) {
+      setQuickLimit(prevLimitRef.current);
+      setRocheAlertOpen(true);
+    }
+  }, [variant, quickSources]);
+
+  const handleLoadMoreQuick = useCallback(() => {
+    const quickNode = quickRef.current;
+    if (quickNode && quickNode.scrollHeight > quickNode.clientHeight + 1) {
+      setRocheAlertOpen(true);
+      return;
+    }
+    const { nextLimit, hitCap } = nextQuickSourceLimit(quickLimit, options.length);
+    if (hitCap || nextLimit <= quickLimit) {
+      setRocheAlertOpen(true);
+      return;
+    }
+    prevLimitRef.current = quickLimit;
+    pendingExpandCheck.current = true;
+    setQuickLimit(nextLimit);
+  }, [quickLimit, options.length]);
 
   const closeDropdown = useCallback((restoreFocus: boolean) => {
     setOpen(false);
@@ -301,13 +376,41 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
         </div>
       </div>
     </div>
-    {quickSources.length > 0 && <div className="source-scope-quick" role="group" aria-label={t.quickAria}>
+    {quickSources.length > 0 && <div
+      ref={quickRef}
+      className="source-scope-quick"
+      role="group"
+      aria-label={t.quickAria}
+      style={quickMaxHeight !== null ? { '--quick-max-height': `${quickMaxHeight}px` } as CSSProperties : undefined}
+    >
       {quickSources.map(({ source, count }) => {
         const label = providerLabel(source.name, locale);
         const active = selected.has(source.id);
         return <button type="button" key={source.id} aria-pressed={active} data-quick-source={source.id} data-tooltip={t.sourceTip(label, active)} onClick={() => onToggle(source.id)}><span>{label}</span><b>{count}</b></button>;
       })}
+      {remainingQuickCount > 0 && <button
+        type="button"
+        className="source-scope-more"
+        data-source-more="true"
+        data-tooltip={t.loadMoreTip}
+        onClick={handleLoadMoreQuick}
+      ><span>{t.loadMore(Math.min(QUICK_SOURCE_STEP, remainingQuickCount), remainingQuickCount)}</span></button>}
     </div>}
+    {rocheAlertOpen && <Modal title={t.rocheLimitTitle} locale={locale} className="modal--roche-limit" onClose={() => setRocheAlertOpen(false)}>
+      <p className="roche-limit-callout" role="alert">{t.rocheLimitWarning}</p>
+      <p className="roche-limit-hint">{t.rocheLimitHint}</p>
+      <div className="roche-limit-actions">
+        <button type="button" className="primary-button" onClick={() => {
+          setRocheAlertOpen(false);
+          setOpen(true);
+          requestAnimationFrame(() => searchInput.current?.focus({ preventScroll: true }));
+        }}>{t.rocheLimitSearchAction}</button>
+        <button type="button" className="subtle-button" onClick={() => {
+          setQuickLimit(QUICK_SOURCE_INITIAL);
+          setRocheAlertOpen(false);
+        }}>{t.rocheLimitCollapseAction}</button>
+      </div>
+    </Modal>}
   </section>;
 }
 
