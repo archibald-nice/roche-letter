@@ -67,6 +67,7 @@ import {
 import { buildRegionOutline, disposeRegionOutline } from './regionOutline';
 import type { RegionOutline } from './regionOutline';
 import type { AnchorRegion } from '../regions';
+import { effectivePixelRatio } from './renderBudget';
 import landPointData from '../../assets/land-points.json';
 
 const LAND_POINTS = decodeLandPoints(landPointData);
@@ -1198,8 +1199,8 @@ export class AtlasScene {
 
   private syncRendererSize(): void {
     if (this.failed || this.disposed || !this.renderer) return;
-    const dprCap = this.quality === 'light' ? 1.25 : 1.75;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, dprCap);
+    this.pixelRatio = effectivePixelRatio(this.width, this.height, window.devicePixelRatio || 1, this.quality);
+    this.canvas.dataset.pixelRatio = this.pixelRatio.toFixed(2);
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(this.width, this.height, false);
     this.canvas.style.width = '100%';
