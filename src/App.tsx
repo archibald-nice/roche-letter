@@ -36,6 +36,8 @@ import { indexRegionLocations, regionName } from './regions';
 import type { AnchorRegion } from './regions';
 import type { Locale } from './i18n';
 import { AtlasSelect } from './AtlasSelect';
+import { AnimatedIcon, useIconBurst } from './AnimatedIcon';
+import { NumberTicker } from './NumberTicker';
 import { TooltipLayer } from './TooltipLayer';
 import {
   QUICK_SOURCE_INITIAL,
@@ -76,30 +78,8 @@ function matchesScope(event: NewsEvent, board: Board, track: TechTrack): boolean
   return kind === track;
 }
 
-type IconName = 'search' | 'close' | 'arrow' | 'fold' | 'globe' | 'clusters' | 'back' | 'layers' | 'motion' | 'info' | 'import' | 'reset' | 'check' | 'chevron' | 'plus' | 'star' | 'unread' | 'link';
-const iconPaths: Record<IconName, ReactNode> = {
-  search: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></>,
-  close: <path d="m6 6 12 12M18 6 6 18" />,
-  arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
-  fold: <path d="M5 18h6a5 5 0 0 0 5-5V6m-4 4 4-4 4 4" />,
-  globe: <><circle cx="12" cy="12" r="9" /><ellipse cx="12" cy="12" rx="4" ry="9" /><path d="M3 12h18" /></>,
-  clusters: <><circle cx="7" cy="7" r="3" /><circle cx="17" cy="9" r="2.5" /><circle cx="11" cy="18" r="3" /><path d="m9 9 6-1m-7 2 2 5m5-4-3 4" /></>,
-  back: <path d="M19 12H5m6-6-6 6 6 6" />,
-  layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
-  motion: <><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h5" /></>,
-  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6m0-10v1" /></>,
-  import: <><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5" /></>,
-  reset: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></>,
-  check: <path d="m5 12 5 5 9-10" />,
-  chevron: <path d="m7 9 5 5 5-5" />,
-  plus: <path d="M12 5v14M5 12h14" />,
-  star: <path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9Z" />,
-  unread: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>,
-  link: <><path d="m10 13 4-4m-6 7-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 8a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1" /></>,
-
-};
-function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{iconPaths[name]}</svg>;
+function countPlaceLinks(events: NewsEvent[]): number {
+  return new Set(events.flatMap(event => event.locations.map(place => `${place.label}:${place.relation}`))).size;
 }
 
 function AtlasMark() {
@@ -115,7 +95,7 @@ function Modal({ title, locale, className, onClose, children }: { title: string;
     return () => { if (node?.open) node.close(); };
   }, []);
   return <dialog ref={dialog} className={`modal${className ? ` ${className}` : ''}`} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dialog.current) onClose(); }}>
-    <div className="modal-inner"><header className="modal-heading"><div><span className="eyebrow">{t.modal.eyebrow}</span><h2>{title}</h2></div><button type="button" className="icon-button" aria-label={t.modal.close} data-tooltip={t.modal.close} onClick={onClose}><Icon name="close" /></button></header>{children}</div>
+    <div className="modal-inner"><header className="modal-heading"><div><span className="eyebrow">{t.modal.eyebrow}</span><h2>{title}</h2></div><button type="button" className="icon-button" aria-label={t.modal.close} data-tooltip={t.modal.close} onClick={onClose}><AnimatedIcon name="close" /></button></header>{children}</div>
   </dialog>;
 }
 
@@ -128,10 +108,10 @@ function EventRow({ event, active, retained, isRead, isStarred, locale, contentL
   const target = resolveTargetContentLocale(locale, contentLang);
   const titleLang = target && event.i18n?.[target]?.title?.trim() ? target : undefined;
   return <button type="button" className={`event-row${active ? ' is-active' : ''}${isRead ? ' is-read' : ''}`} onClick={onClick} aria-pressed={active} data-tooltip={t.event.readTip(title)} style={{ '--event-color': themes[event.theme].color } as CSSProperties}>
-    <span className="event-line"><span className="event-category"><i />{kindLabel(event.kind, locale)}</span>{isStarred && <span className="event-star" role="img" aria-label={t.reading.filters.starred}><Icon name="star" size={12} /></span>}<time dateTime={event.publishedAt}>{isOfficialModelRelease(event.kind) ? formatEditionDay(event.publishedAt, locale) : formatLocaleDate(event.publishedAt, locale)}</time></span>
+    <span className="event-line"><span className="event-category"><i />{kindLabel(event.kind, locale)}</span>{isStarred && <span className="event-star" role="img" aria-label={t.reading.filters.starred}><AnimatedIcon name="star" size={12} /></span>}<time dateTime={event.publishedAt}>{isOfficialModelRelease(event.kind) ? formatEditionDay(event.publishedAt, locale) : formatLocaleDate(event.publishedAt, locale)}</time></span>
     <span className="event-title" lang={titleLang}>{title}</span>
     {places && <span className="event-region-places">{places.map((place, index) => <span key={index}>{t.reader.relations[place.relation]} · {placeLabel(place.label, locale)}</span>)}</span>}
-    <span className="event-bottom"><span>{providerLabel(event.sources[0].name, locale)}{retained && <em className="retained-tag">{t.event.retained}</em>}</span><Icon name="arrow" size={15} /></span>
+    <span className="event-bottom"><span>{providerLabel(event.sources[0].name, locale)}{retained && <em className="retained-tag">{t.event.retained}</em>}</span><AnimatedIcon name="arrow" size={15} /></span>
   </button>;
 }
 
@@ -143,6 +123,7 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
   const scroll = useRef<HTMLDivElement>(null);
   const copyTimer = useRef<number | undefined>(undefined);
   const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null);
+  const copyBurst = useIconBurst();
   const t = messages[locale];
   const primaryTitle = eventTitle(event, locale, contentLang);
   const target = resolveTargetContentLocale(locale, contentLang);
@@ -162,6 +143,7 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
       if (!navigator.clipboard) throw new Error('Clipboard unavailable');
       await navigator.clipboard.writeText(shareUrl);
       setCopyStatus('copied');
+      copyBurst.replay();
     } catch {
       setCopyStatus('failed');
     }
@@ -173,11 +155,11 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
     <header className="reader-toolbar">
       <span className="eyebrow"><span className="reader-lock">◇</span> {t.reader.locked}</span>
       <div className="reader-actions">
-        <button type="button" className="icon-button reader-star" aria-label={starLabel} aria-pressed={isStarred} aria-keyshortcuts="S" data-tooltip={starLabel} onClick={onStar}><Icon name="star" size={17} /></button>
-        <button type="button" className="icon-button" aria-label={t.reading.markUnread} data-tooltip={t.reading.markUnread} disabled={!isRead} onClick={onMarkUnread}><Icon name="unread" size={17} /></button>
-        <button type="button" className="icon-button" aria-label={t.reading.copyLink} data-tooltip={copyLabel} onClick={copyLink}><Icon name={copyStatus === 'copied' ? 'check' : 'link'} size={17} /></button>
+        <button type="button" className="icon-button reader-star" aria-label={starLabel} aria-pressed={isStarred} aria-keyshortcuts="S" data-tooltip={starLabel} onClick={onStar}><AnimatedIcon name="star" size={17} /></button>
+        <button type="button" className="icon-button" aria-label={t.reading.markUnread} data-tooltip={t.reading.markUnread} disabled={!isRead} onClick={onMarkUnread}><AnimatedIcon name="unread" size={17} /></button>
+        <button type="button" className="icon-button" aria-label={t.reading.copyLink} data-tooltip={copyLabel} onClick={copyLink}><AnimatedIcon name={copyStatus === 'copied' ? 'check' : 'link'} size={17} burst={copyStatus === 'copied' ? copyBurst.burst : undefined} /></button>
         <span className="reading-copy-status" role="status">{copyStatus && copyLabel}</span>
-        <button type="button" className="icon-button" aria-label={t.reader.close} data-tooltip={t.reader.closeTip} onClick={onClose}><Icon name="close" /></button>
+        <button type="button" className="icon-button" aria-label={t.reader.close} data-tooltip={t.reader.closeTip} onClick={onClose}><AnimatedIcon name="close" /></button>
       </div>
     </header>
     <div className="reader-scroll" ref={scroll}>
@@ -197,7 +179,7 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
         const evidence = placeEvidence(geo.evidence, locale);
         return <div className="geo-card" key={`${geo.label}-${i}`}><div><strong>{label}</strong><span className={`relation-tag ${geo.relation === 'event' ? '' : 'association'}`}>{t.reader.relations[geo.relation]}</span></div><p lang={locale !== 'zh-CN' && containsCjk(evidence) ? 'zh-CN' : undefined}>{evidence}</p><span className="geo-precision">{t.reader.precisions[geo.precision]} · {formatCoordinates(geo.lat, geo.lon)}</span></div>;
       }) : <div className="geo-card"><strong>{t.reader.noLocationTitle}</strong><p>{t.reader.noLocationBody}</p></div>}</section>
-      <section className="reader-section"><h3>{t.reader.sources} <span>{event.sources.length.toString().padStart(2, '0')}</span></h3>{event.sources.map(source => <a className="source-link" href={source.url} target="_blank" rel="noopener noreferrer" key={source.url}><span><strong>{providerLabel(source.name, locale)}</strong><small>{new URL(source.url).hostname}</small></span><Icon name="arrow" /></a>)}</section>
+      <section className="reader-section"><h3>{t.reader.sources} <span>{event.sources.length.toString().padStart(2, '0')}</span></h3>{event.sources.map(source => <a className="source-link" href={source.url} target="_blank" rel="noopener noreferrer" key={source.url}><span><strong>{providerLabel(source.name, locale)}</strong><small>{new URL(source.url).hostname}</small></span><AnimatedIcon name="arrow" /></a>)}</section>
       <p className="reader-footnote">{t.reader.footnote}</p>
     </div>
   </aside>;
@@ -227,6 +209,7 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
   const [quickMaxHeight, setQuickMaxHeight] = useState<number | null>(null);
   const [rocheAlertOpen, setRocheAlertOpen] = useState(false);
   const allSelected = selected.size === 0;
+  const resetBurst = useIconBurst();
   const searching = filterQuery.trim() !== '';
   const visibleOptions = useMemo(() => filterSourceOptions(options, filterQuery, locale), [options, filterQuery, locale]);
   const quickSources = useMemo(
@@ -350,16 +333,16 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
       <header className="source-scope-heading">
         <h2>{t.title}</h2>
         <button ref={trigger} type="button" className="source-scope-trigger" aria-expanded={open} aria-controls={bodyId} data-tooltip={open ? t.collapseTip : t.expandTip} onClick={() => { if (open) closeDropdown(false); else setOpen(true); }}>
-          <span>{allSelected ? t.all : t.selected(selected.size)}</span><Icon name="chevron" size={14} />
+          <span>{allSelected ? t.all : t.selected(selected.size)}</span><AnimatedIcon name="chevron" size={14} />
         </button>
-        <button type="button" className="source-scope-reset" aria-disabled={allSelected} aria-label={t.resetAria} data-tooltip={t.resetTip} onClick={onReset}><Icon name="reset" size={14} /><span>{t.reset}</span></button>
+        <button type="button" className="source-scope-reset" aria-disabled={allSelected} aria-label={t.resetAria} data-tooltip={t.resetTip} onClick={() => { if (!allSelected) resetBurst.replay(); onReset(); }}><AnimatedIcon name="reset" size={14} burst={resetBurst.burst} /><span>{t.reset}</span></button>
       </header>
       <div className="source-scope-body" id={bodyId} data-open={open ? 'true' : 'false'}>
         <div className="source-scope-controls">
           <div className="source-scope-search">
-            <Icon name="search" size={13} />
+            <AnimatedIcon name="search" size={13} />
             <input ref={searchInput} type="search" value={filterQuery} onChange={event => setFilterQuery(event.currentTarget.value)} onKeyDown={handleEscape} placeholder={t.searchPlaceholder} aria-label={t.searchAria} />
-            {filterQuery !== '' && <button type="button" aria-label={t.clearSearch} onClick={clearSearch}><Icon name="close" size={13} /></button>}
+            {filterQuery !== '' && <button type="button" aria-label={t.clearSearch} onClick={clearSearch}><AnimatedIcon name="close" size={13} /></button>}
           </div>
           {searching ? <div className="source-scope-status">
             <span role="status">{t.searchStatus(visibleOptions.length, options.length, selected.size)}</span>
@@ -370,7 +353,7 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
           {visibleOptions.map(({ source, count }) => {
             const label = providerLabel(source.name, locale);
             const active = selected.has(source.id);
-            return <button type="button" key={source.id} aria-pressed={active} aria-label={t.sourceAria(label, count)} data-tooltip={t.sourceTip(label, active)} data-source-id={source.id} onClick={() => onToggle(source.id)}><Icon name="check" size={13} /><span>{label}</span><b>{count}</b></button>;
+            return <button type="button" key={source.id} aria-pressed={active} aria-label={t.sourceAria(label, count)} data-tooltip={t.sourceTip(label, active)} data-source-id={source.id} onClick={() => onToggle(source.id)}><AnimatedIcon name="check" size={13} /><span>{label}</span><b>{count}</b></button>;
           })}
           {visibleOptions.length === 0 && <p className="source-scope-empty">{t.emptySearch}</p>}
         </div>
@@ -614,7 +597,9 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const sourceOk = activeSnapshot.sources.filter(source => source.status === 'ok').length;
   const areaName = areaScope ? regionName(areaScope, locale) : null;
   const railTitle = areaName ? t.regionBrowse.title(areaName) : eventGroup?.kind === 'unlocated' ? t.footer.global : eventGroup ? t.rail.regionTitle : board === 'tech' ? t.rail.techTitle : t.rail.worldTitle;
-  const placeCount = new Set(sceneEvents.flatMap(event => event.locations.map(g => `${g.label}:${g.relation}`))).size;
+  const placeCount = useMemo(() => countPlaceLinks(sceneEvents), [sceneEvents]);
+  const placeDigits = useMemo(() => countPlaceLinks(activeSnapshot.events).toString().length, [activeSnapshot.events]);
+  const eventDigits = activeSnapshot.events.length.toString().length;
   const snapshotDay = formatEditionDay(activeSnapshot.generatedAt, locale);
   const hero = t.chrome.hero[board];
   const viewState: UrlViewState = {
@@ -870,7 +855,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     }
   } : undefined;
 
-  return <div className={`app${selectedEvent ? ' has-reader' : ''}`} data-layout={layout} data-board={board}>
+  return <div className={`app${selectedEvent ? ' has-reader' : ''}`} data-layout={layout} data-board={board} data-reduced-motion={reducedMotion}>
     <div className="scene-layer" aria-hidden="true"><canvas ref={canvas} /></div>
     <div ref={overlay} className="atlas-overlay" aria-label={t.chrome.mapLabel} />
     <div className="scene-vignette" aria-hidden="true" />
@@ -883,10 +868,10 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <div className="topbar-tools">
         <span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span>
         <a className="waitlist-link" href={waitlistUrl} target="_blank" rel="noopener noreferrer" data-tooltip={t.chrome.waitlistTip}>{t.chrome.waitlist}<span aria-hidden="true">↗</span></a>
-        <button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><Icon name="plus" /></button>
-        <button ref={searchToggle} type="button" className="icon-button" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><Icon name="search" /></button>
-        <button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><Icon name="layers" /></button>
-        <button type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><Icon name="info" /></button>
+        <button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><AnimatedIcon name="plus" /></button>
+        <button ref={searchToggle} type="button" className="icon-button" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><AnimatedIcon name="search" /></button>
+        <button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><AnimatedIcon name="layers" /></button>
+        <button type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><AnimatedIcon name="info" /></button>
         <AtlasSelect className="locale-select" value={locale} options={LOCALE_OPTIONS} ariaLabel={t.locale.switchLabel} tooltip={t.locale.switchLabel} onChange={setLocale} footer={
           <div className="content-lang-group">
             <span className="content-lang-label">{t.locale.contentLangLabel}</span>
@@ -909,19 +894,26 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <div className="hero-eyebrow"><span className="tiny-cross">+</span>{hero.eyebrow}</div>
       <h1>{hero.lines[0]}<br />{hero.lines[1]}<span>{hero.tail}</span></h1>
       <p>{hero.body[0]}<br />{hero.body[1]}</p>
-      <div className="scope-stats"><span><strong>{filtered.length.toString().padStart(2, '0')}</strong> {t.chrome.clues}</span><i /><span><strong>{placeCount.toString().padStart(2, '0')}</strong> {t.chrome.places}</span></div>
+      <div className="scope-stats">
+        <span><strong><NumberTicker value={filtered.length} widthDigits={eventDigits} reducedMotion={reducedMotion} /></strong> {t.chrome.clues}</span>
+        <i />
+        <span><strong><NumberTicker value={placeCount} widthDigits={placeDigits} reducedMotion={reducedMotion} /></strong> {t.chrome.places}</span>
+      </div>
     </section>
 
     <SourceFilter variant="desktop" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} />
 
     <div className={`rail-dock${selectedEvent ? ' behind-reader' : ''}`} data-open={railOpen} data-reduced-motion={reducedMotion} inert={!!selectedEvent}>
       <button type="button" className="rail-toggle" aria-label={railOpen ? t.rail.collapse : t.rail.expand} aria-expanded={railOpen} aria-controls="dispatch-rail" data-tooltip={railOpen ? t.rail.collapseTip : t.rail.expandTip} onClick={() => setRailOpen(value => !value)}>
-        <Icon name="fold" size={20} />
-        <Icon name="globe" size={21} />
+        <AnimatedIcon name="fold" size={20} />
+        <AnimatedIcon name="globe" size={21} />
         <span className="rail-toggle-count" aria-hidden="true">{railEvents.length}</span>
       </button>
       <aside id="dispatch-rail" className={`dispatch-rail${railOpen ? ' is-open' : ''}`} aria-label={t.rail.aria} inert={!railOpen}>
-        <header className="rail-heading"><span className="eyebrow">{t.rail.eyebrow}</span><h2>{railTitle}<span>{railEvents.length.toString().padStart(2, '0')}</span></h2></header>
+        <header className="rail-heading">
+          <span className="eyebrow">{t.rail.eyebrow}</span>
+          <h2>{railTitle}<NumberTicker value={railEvents.length} widthDigits={eventDigits} reducedMotion={reducedMotion || !railOpen || !!selectedEvent} /></h2>
+        </header>
         <div className="rail-body">
           {board === 'tech' && <div className="tech-tracks" role="group" aria-label={t.rail.techTracksAria}>
             {techTracks.map(track => <button key={track} type="button" aria-pressed={techTrack === track} onClick={() => changeScope('tech', track)}>{t.rail.techTracks[track]}</button>)}
@@ -944,10 +936,10 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
             <button type="button" className="reading-export" disabled={railEvents.length === 0} onClick={exportBrief}>{t.reading.export}</button>
           </div>
           {themeFilter && <button type="button" className="theme-filter-chip" aria-label={t.themeFilter.clear(themeLabel(themeFilter, locale))} onClick={() => toggleThemeFilter(themeFilter)}>
-            {themeLabel(themeFilter, locale)}<Icon name="close" size={13} />
+            {themeLabel(themeFilter, locale)}<AnimatedIcon name="close" size={13} />
           </button>}
-          {areaScope && <button type="button" className="return-link area-exit" onClick={() => { exitArea(); rangeSelect.current?.focus({ preventScroll: true }); }}><Icon name="close" size={14} />{t.regionBrowse.exit}</button>}
-          {eventGroup && <button type="button" className="return-link" data-tooltip={eventGroup.kind === 'place' && !areaScope ? t.rail.backTip : undefined} onClick={() => { setEventGroup(null); if (eventGroup.kind === 'place' && !areaScope) scene.current?.resetView(); }}><Icon name="back" size={14} />{areaScope ? t.regionBrowse.back : t.rail.back}</button>}
+          {areaScope && <button type="button" className="return-link area-exit" onClick={() => { exitArea(); rangeSelect.current?.focus({ preventScroll: true }); }}><AnimatedIcon name="close" size={14} />{t.regionBrowse.exit}</button>}
+          {eventGroup && <button type="button" className="return-link" data-tooltip={eventGroup.kind === 'place' && !areaScope ? t.rail.backTip : undefined} onClick={() => { setEventGroup(null); if (eventGroup.kind === 'place' && !areaScope) scene.current?.resetView(); }}><AnimatedIcon name="back" size={14} />{areaScope ? t.regionBrowse.back : t.rail.back}</button>}
           <div className="dispatch-list" key={`${board === 'tech' ? techTrack : 'general'}:${areaScope?.id ?? ''}`}>
             {areaGroups ? <>
               {areaGroups.local.length > 0 && <section className="region-result-group"><h3>{t.regionBrowse.events}</h3>{areaGroups.local.map(renderRow)}</section>}
@@ -956,15 +948,15 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
             {hasSourceHistory ? <div className="empty-state release-empty">
               <h3>{t.rail.sourceEmptyPeriod}</h3>
               <p>{t.rail.sourceHistoryHint}</p>
-              <button type="button" onClick={() => { changePeriod('all'); rangeSelect.current?.focus({ preventScroll: true }); }}>{t.rail.sourceHistoryAction}<Icon name="arrow" size={14} /></button>
+              <button type="button" onClick={() => { changePeriod('all'); rangeSelect.current?.focus({ preventScroll: true }); }}>{t.rail.sourceHistoryAction}<AnimatedIcon name="arrow" size={14} /></button>
             </div> : areaName && railEvents.length === 0 ? <div className="empty-state"><h3>{t.regionBrowse.empty(areaName)}</h3><p>{t.regionBrowse.emptyHint}</p></div>
             : !areaScope && releaseEmpty ? <div className="empty-state release-empty">
               <h3>{hasReleaseHistory && activePeriod !== 'all' ? t.rail.releaseEmptyPeriod : t.rail.releaseEmptyEdition}</h3>
               <p>{t.rail.releaseEmptyHint}</p>
-              {hasReleaseHistory && activePeriod !== 'all' && <button type="button" onClick={() => { changePeriod('all'); rangeSelect.current?.focus({ preventScroll: true }); }}>{t.rail.releaseHistoryAction}<Icon name="arrow" size={14} /></button>}
-            </div> : railEvents.length === 0 && <div className="empty-state"><Icon name="search" size={26} /><h3>{t.rail.emptyTitle}</h3><p>{t.rail.emptyBody[0]}<br />{t.rail.emptyBody[1]}</p><button type="button" data-tooltip={t.rail.emptyTip} onClick={() => { setQuery(''); setSourceFilter(new Set<string>()); setThemeFilter(null); setReadingFilter('all'); changePeriod('all'); }}>{board === 'tech' ? t.rail.emptyTrackAction : t.rail.emptyAction}</button></div>}
+              {hasReleaseHistory && activePeriod !== 'all' && <button type="button" onClick={() => { changePeriod('all'); rangeSelect.current?.focus({ preventScroll: true }); }}>{t.rail.releaseHistoryAction}<AnimatedIcon name="arrow" size={14} /></button>}
+            </div> : railEvents.length === 0 && <div className="empty-state"><AnimatedIcon name="search" size={26} /><h3>{t.rail.emptyTitle}</h3><p>{t.rail.emptyBody[0]}<br />{t.rail.emptyBody[1]}</p><button type="button" data-tooltip={t.rail.emptyTip} onClick={() => { setQuery(''); setSourceFilter(new Set<string>()); setThemeFilter(null); setReadingFilter('all'); changePeriod('all'); }}>{board === 'tech' ? t.rail.emptyTrackAction : t.rail.emptyAction}</button></div>}
           </div>
-          <button type="button" className="rail-foot" data-tooltip={t.rail.footTip} onClick={() => setSourcesOpen(true)}><span>{t.rail.foot(sourceOk, activeSnapshot.sources.length)}</span><Icon name="arrow" size={15} /></button>
+          <button type="button" className="rail-foot" data-tooltip={t.rail.footTip} onClick={() => setSourcesOpen(true)}><span>{t.rail.foot(sourceOk, activeSnapshot.sources.length)}</span><AnimatedIcon name="arrow" size={15} /></button>
         </div>
       </aside>
     </div>
@@ -986,8 +978,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           data-tooltip={active ? t.themeFilter.clear(label) : t.themeFilter.apply(label)}
           style={{ '--legend-color': themes[id].color } as CSSProperties} onClick={() => toggleThemeFilter(id)}><i />{label}<b>{themeCounts[id]}</b></button>;
       })}</div>
-      <nav className="layout-toggle" aria-label={t.layout.aria}><button type="button" onClick={() => setLayout('globe')} className={layout === 'globe' ? 'active' : ''} aria-pressed={layout === 'globe'} data-tooltip={t.layout.globeTip}><Icon name="globe" size={16} />{t.layout.globe}</button><button type="button" onClick={() => setLayout('themes')} className={layout === 'themes' ? 'active' : ''} aria-pressed={layout === 'themes'} data-tooltip={t.layout.themesTip}><Icon name="clusters" size={16} />{t.layout.themes}</button></nav>
-      <div className="scene-tools"><button type="button" className="subtle-button" onClick={() => setQuality(value => value === 'full' ? 'light' : 'full')} aria-pressed={quality === 'light'} data-tooltip={quality === 'full' ? t.scene.qualityTipFull : t.scene.qualityTipLight}>{quality === 'full' ? t.scene.qualityFull : t.scene.qualityLight}</button><button type="button" className="icon-button" aria-label={reducedMotion ? t.scene.enableMotion : t.scene.reduceMotion} aria-pressed={reducedMotion} data-tooltip={reducedMotion ? t.scene.enableMotionTip : t.scene.reduceMotionTip} onClick={() => setReducedMotion(value => !value)}><Icon name="motion" size={17} /></button><button type="button" className="icon-button" aria-label={t.scene.reset} data-tooltip={t.scene.resetTip} onClick={reset}><Icon name="back" size={17} /></button></div>
+      <nav className="layout-toggle" aria-label={t.layout.aria}><button type="button" onClick={() => setLayout('globe')} className={layout === 'globe' ? 'active' : ''} aria-pressed={layout === 'globe'} data-tooltip={t.layout.globeTip}><AnimatedIcon name="globe" size={16} />{t.layout.globe}</button><button type="button" onClick={() => setLayout('themes')} className={layout === 'themes' ? 'active' : ''} aria-pressed={layout === 'themes'} data-tooltip={t.layout.themesTip}><AnimatedIcon name="clusters" size={16} />{t.layout.themes}</button></nav>
+      <div className="scene-tools"><button type="button" className="subtle-button" onClick={() => setQuality(value => value === 'full' ? 'light' : 'full')} aria-pressed={quality === 'light'} data-tooltip={quality === 'full' ? t.scene.qualityTipFull : t.scene.qualityTipLight}>{quality === 'full' ? t.scene.qualityFull : t.scene.qualityLight}</button><button type="button" className="icon-button" aria-label={reducedMotion ? t.scene.enableMotion : t.scene.reduceMotion} aria-pressed={reducedMotion} data-tooltip={reducedMotion ? t.scene.enableMotionTip : t.scene.reduceMotionTip} onClick={() => setReducedMotion(value => !value)}><AnimatedIcon name="motion" size={17} /></button><button type="button" className="icon-button" aria-label={t.scene.reset} data-tooltip={t.scene.resetTip} onClick={reset}><AnimatedIcon name="back" size={17} /></button></div>
     </div>
     <footer className="footnote">
       <span><span className="footnote-legend">● {t.footer.eventPlace} <i>◇ {t.footer.subjectLink}</i></span>{layout === 'globe' && unlocatedEvents.length > 0
@@ -1002,14 +994,14 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         <span className="globe-unlocated-text">{t.scene.unlocatedOnly(filtered.length)}</span>
         <button type="button" className="globe-unlocated-action" onClick={() => setLayout('themes')}>
           <span>{t.scene.unlocatedSwitchThemes}</span>
-          <Icon name="arrow" size={13} />
+          <AnimatedIcon name="arrow" size={13} />
         </button>
       </div>
     )}
     {!sceneReady && !sceneError && <div className="scene-loading" role="status"><span className="loading-orbit" />{t.scene.loading}</div>}
     {sceneError && <div className="gpu-notice" role="alert"><strong>{t.scene.errorTitle}</strong><span>{sceneError} {t.scene.errorSuffix}</span></div>}
 
-    {searchOpen && <section className="search-panel" role="search" aria-label={t.search.aria}><Icon name="search" /><input ref={searchInput} aria-label={t.search.inputAria} placeholder={t.search.placeholder} value={query} onChange={e => { setQuery(e.target.value); setEventGroup(null); openRail(); }} /><kbd>/</kbd><button type="button" className="icon-button" aria-label={t.search.close} data-tooltip={t.search.closeTip} onClick={closeSearch}><Icon name="close" /></button>{(query || eventGroup) && <button type="button" className="clear-filter" data-tooltip={t.search.clearTip} onClick={() => { setQuery(''); setEventGroup(null); }}>{t.search.clear}</button>}</section>}
+    {searchOpen && <section className="search-panel" role="search" aria-label={t.search.aria}><AnimatedIcon name="search" /><input ref={searchInput} aria-label={t.search.inputAria} placeholder={t.search.placeholder} value={query} onChange={e => { setQuery(e.target.value); setEventGroup(null); openRail(); }} /><kbd>/</kbd><button type="button" className="icon-button" aria-label={t.search.close} data-tooltip={t.search.closeTip} onClick={closeSearch}><AnimatedIcon name="close" /></button>{(query || eventGroup) && <button type="button" className="clear-filter" data-tooltip={t.search.clearTip} onClick={() => { setQuery(''); setEventGroup(null); }}>{t.search.clear}</button>}</section>}
 
     {sourcesOpen && <Modal title={t.sources.title} locale={locale} onClose={() => setSourcesOpen(false)}>
       <p className="modal-lede">{t.sources.lede}</p>
@@ -1028,14 +1020,14 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       {process.env.NODE_ENV === 'development' && <details className="snapshot-debug">
         <summary>{t.snapshotDebug.title}</summary>
         <p>{t.snapshotDebug.description}</p>
-        <button type="button" className="primary-button" onClick={() => fileInput.current?.click()}><Icon name="import" size={16} />{t.snapshotDebug.action}</button>
+        <button type="button" className="primary-button" onClick={() => fileInput.current?.click()}><AnimatedIcon name="import" size={16} />{t.snapshotDebug.action}</button>
         <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importSnapshot} aria-label={t.snapshotDebug.fileInput} />
       </details>}
       <p className="modal-legal">{t.sources.legal}</p>
     </Modal>}
     {studioOpen && <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState} onSaveFeed={saveCustomFeed} onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onClose={() => setStudioOpen(false)} />}
     {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}><div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div><div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div><section className="cloud-waitlist-card"><div><h3>{t.help.cloudTitle}</h3><p>{t.help.cloudBody}</p></div><a className="subtle-button" href={waitlistUrl} target="_blank" rel="noopener noreferrer">{t.help.cloudAction} <span aria-hidden="true">↗</span></a></section><p className="modal-legal">{t.help.legal}</p></Modal>}
-    {process.env.NODE_ENV === 'development' && notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-button" aria-label={t.notice.close} data-tooltip={t.notice.close} onClick={() => setNotice('')}><Icon name="close" size={15} /></button></div>}
+    {process.env.NODE_ENV === 'development' && notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-button" aria-label={t.notice.close} data-tooltip={t.notice.close} onClick={() => setNotice('')}><AnimatedIcon name="close" size={15} /></button></div>}
     <TooltipLayer />
   </div>;
 }

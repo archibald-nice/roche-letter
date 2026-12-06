@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { AtlasSelect } from './AtlasSelect';
+import { AnimatedIcon } from './AnimatedIcon';
 import { normalizeTag, themes } from './domain';
 import type { SourceStatus, ThemeId } from './domain';
 import {
@@ -348,7 +349,7 @@ export function SourceStudio({
             <h2>{s.title}</h2>
           </div>
           <button type="button" className="icon-button" aria-label={t.modal.close} data-tooltip={t.modal.close} onClick={onClose}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            <AnimatedIcon name="close" />
           </button>
         </header>
 
