@@ -1,10 +1,10 @@
-# Atlas Dispatch · Agent Collaboration Guide
+# Roche Letter · Agent Collaboration Guide
 
-This repository is the **single source of truth** for Atlas Dispatch (`环讯 Atlas`).
+This repository is the **single source of truth** for **Roche Letter (`洛希来信`)** (`roche-letter`, formerly `atlas-dispatch`).
 
 ## 1. Architecture & Working Boundaries
 
-- Keep the existing **React 19 + Three.js + esbuild** stack and single-file offline `dist/index.html` output (`~1.9 MiB`, zero backend, zero tracking).
+- Keep the existing **React 19 + Three.js + esbuild** stack and single-file offline `dist/index.html` output (`~2.2 MiB`, zero backend, zero tracking).
 - Do not introduce a server backend, extra runtime dependencies, or scene rewrites for localized UI issues.
 - The user runs `npm run dev` on demand. Unless explicitly authorized, do not start/restart background servers, bind listening ports, schedule cron jobs, publish packages, or run `git push`.
 
@@ -12,15 +12,15 @@ This repository is the **single source of truth** for Atlas Dispatch (`环讯 At
 
 | Responsibility | Primary Files |
 | --- | --- |
-| Observation boards, filters, reader, responsive UI | `src/App.tsx`, `src/styles.css`, `src/AtlasSelect.tsx`, `src/RegionAnchor.tsx`, `src/TooltipLayer.tsx`, `src/readingState.ts`, `src/urlState.ts`, `src/i18n.ts` |
+| Observation boards, filters, reader, responsive UI | `src/App.tsx`, `src/styles.css`, `src/AtlasSelect.tsx`, `src/RegionAnchor.tsx`, `src/TooltipLayer.tsx`, `src/sourceFilter.ts`, `src/AnimatedIcon.tsx`, `src/NumberTicker.tsx`, `src/readingState.ts`, `src/urlState.ts`, `src/i18n.ts` |
 | BYO-Feeds Studio, OPML, local companion | `src/SourceStudio.tsx`, `src/customFeeds.ts`, `scripts/companion.mjs` |
-| 3D particle globe, camera, shaders, boundaries | `src/scene/AtlasScene.ts`, `src/scene/shaders.ts`, `src/scene/geometry.ts`, `src/scene/regionOutline.ts`, `src/geoCodec.ts` |
-| Official adapters, snapshot refresh, single-file build | `scripts/adapters.mjs`, `scripts/refresh.mjs`, `scripts/build.mjs`, `src/domain.ts`, `presets/` |
+| 3D particle globe, camera, shaders, boundaries | `src/scene/AtlasScene.ts`, `src/scene/shaders.ts`, `src/scene/geometry.ts`, `src/scene/regionOutline.ts`, `src/scene/globeOrientation.ts`, `src/scene/renderBudget.ts`, `src/geoCodec.ts` |
+| Official adapters, entity fallback, LLM enrichment, build | `scripts/adapters.mjs`, `scripts/refresh.mjs`, `scripts/enrich-llm.mjs`, `scripts/build.mjs`, `src/entityGeo.ts`, `src/entityResolver.ts`, `src/domain.ts`, `presets/` |
 | Tests, UI QA & public showcase assets | `test/` (`node --test`), `scripts/verify-ui.mjs` (`npm run verify:ui`), `docs/images/` (curated screenshots only) |
 
 ## 3. Non-Negotiable Product & Data Semantics
 
-- **Globe first, reader second.** Preserve All / Finance / Tech boards, Geographic ↔ Thematic morph, click-to-read / place grouping / locked reading. Filtering, switching views, or dragging the globe must never dismiss an open article. Maintain full keyboard navigation and keep both English and Simplified Chinese (`zh-CN`) copy updated in `src/i18n.ts`.
+- **Globe first, reader second.** Preserve All / Finance / Tech boards, Geographic ↔ Thematic morph, click-to-read / place grouping / locked reading. Filtering, switching views, or dragging the globe must never dismiss an open article. Maintain full keyboard navigation and keep all 5 supported UI locales (`zh-CN`, `en`, `ja`, `es`, `de`) updated in `src/i18n.ts`.
 - **When uncertain, do not guess.** Strictly separate `event`, `publisher`, and `subject` locations; records without geographic evidence stay in *Global / unlocated* (never invent coordinates). Distinguish official releases from research preprints and publication timestamps from fetch timestamps. Preserve date-only precision without fabricating times or timezones.
 - **Verify rights before adding public feeds.** Public HTTP accessibility or RSS availability does not equal redistribution permission. Keep `scripts/sources.json` and `presets/public-demo.sources.json` strictly redistributable; personal-reading-only feeds belong in gitignored `local/` or in-browser BYO-Feeds. Never fabricate records on fetch failure; partial failures retain previous valid content and timestamps.
 
