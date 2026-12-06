@@ -1,6 +1,16 @@
 export type Board = 'all' | 'finance' | 'tech';
 export type Layout = 'globe' | 'themes';
 export type ThemeId = 'earth' | 'economy' | 'ai' | 'space';
+export type SupportedLocale = 'zh-CN' | 'en' | 'ja' | 'es' | 'de';
+export type ContentLanguageMode = 'original' | 'native' | 'en';
+
+export const SUPPORTED_LOCALES: readonly SupportedLocale[] = ['zh-CN', 'en', 'ja', 'es', 'de'];
+
+export interface LocalizedEventContent {
+  title?: string;
+  summary?: string;
+  facts?: string[];
+}
 
 export interface GeoReference {
   lat: number;
@@ -31,6 +41,7 @@ export interface NewsEvent {
   facts: string[];
   sourceId: string;
   summaryMode: 'editorial' | 'source' | 'metadata' | 'ai';
+  i18n?: Partial<Record<SupportedLocale, LocalizedEventContent>>;
   tags?: string[];
 }
 
@@ -95,6 +106,27 @@ export function safeExternalUrl(value: string): boolean {
 
 const MAX_SNAPSHOT_SOURCES = 48;
 const MAX_SNAPSHOT_EVENTS = 1500;
+const supportedLocales = new Set<string>(SUPPORTED_LOCALES);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function validateLocalizedContent(value: unknown): void {
+  if (!isPlainObject(value)) throw new Error('事件多语言内容必须为对象。');
+  for (const [locale, content] of Object.entries(value)) {
+    if (!supportedLocales.has(locale)) throw new Error('事件多语言内容包含不支持的语言。');
+    if (!isPlainObject(content)) throw new Error('事件多语言内容的语言条目必须为对象。');
+    for (const [field, text] of Object.entries(content)) {
+      if (field === 'title' && typeof text === 'string' && text.length <= 400) continue;
+      if (field === 'summary' && typeof text === 'string' && text.length <= 500) continue;
+      if (field === 'facts' && Array.isArray(text) && text.length <= 6 && Array.from(text).every(fact => typeof fact === 'string' && fact.length <= 240)) continue;
+      throw new Error('事件多语言内容的字段格式无效。');
+    }
+  }
+}
 
 export function validateSnapshot(input: unknown): Snapshot {
   if (!input || typeof input !== 'object') throw new Error('不是有效的数据快照。');
@@ -107,6 +139,7 @@ export function validateSnapshot(input: unknown): Snapshot {
   for (const e of s.events) {
     if (!e || typeof e.id !== 'string' || !e.id || ids.has(e.id) || typeof e.title !== 'string' || typeof e.titleOriginal !== 'string' || typeof e.summary !== 'string' || typeof e.theme !== 'string' || !Object.hasOwn(themes, e.theme) || typeof e.kind !== 'string' || typeof e.sourceId !== 'string' || typeof e.publishedAt !== 'string' || !Number.isFinite(Date.parse(e.publishedAt)) || !(e.occurredAt === null || (typeof e.occurredAt === 'string' && Number.isFinite(Date.parse(e.occurredAt)))) || !['editorial','source','metadata','ai'].includes(e.summaryMode) || !Array.isArray(e.locations) || !Array.isArray(e.sources) || e.sources.length === 0 || !Array.isArray(e.facts) || !e.facts.every((f: unknown) => typeof f === 'string')) throw new Error('事件字段不完整、时间无效或 ID 重复。');
     if (e.tags !== undefined && (!Array.isArray(e.tags) || e.tags.length > 12 || !e.tags.every((tag: unknown) => typeof tag === 'string' && tag.trim().length > 0 && tag.length <= 40))) throw new Error('事件标签格式无效。');
+    if (e.i18n !== undefined) validateLocalizedContent(e.i18n);
     ids.add(e.id);
     for (const g of e.locations) {
       if (!g || !Number.isFinite(g.lat) || Math.abs(g.lat) > 90 || !Number.isFinite(g.lon) || Math.abs(g.lon) > 180 || typeof g.label !== 'string' || typeof g.evidence !== 'string' || !['event','publisher','subject'].includes(g.relation) || !['point','city','country'].includes(g.precision)) throw new Error('事件地理关系不完整或坐标越界。');

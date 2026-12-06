@@ -32,7 +32,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import type { GeoReference, Layout, NewsEvent, SceneOptions, SceneState, ThemeId } from '../domain';
+import type { ContentLanguageMode, GeoReference, Layout, NewsEvent, SceneOptions, SceneState, ThemeId } from '../domain';
 import { themes } from '../domain';
 import { eventTitle, messages, placeLabel, themeLabel } from '../i18n';
 import type { Locale } from '../i18n';
@@ -271,6 +271,7 @@ export class AtlasScene {
   private elapsed = 0;
   private reducedMotion = false;
   private locale: Locale = 'zh-CN';
+  private contentLang: ContentLanguageMode = 'original';
   private quality: SceneState['quality'] = 'full';
   private railOpen = true;
   private selectedId: string | null = null;
@@ -721,9 +722,10 @@ export class AtlasScene {
     this.wake();
   }
 
-  setLocale(locale: Locale): void {
-    if (this.locale === locale || this.disposed || this.failed) return;
+  setLocale(locale: Locale, contentLang: ContentLanguageMode = this.contentLang): void {
+    if (this.disposed || this.failed || (this.locale === locale && this.contentLang === contentLang)) return;
     this.locale = locale;
+    this.contentLang = contentLang;
     for (const marker of this.markers) this.updateMarkerText(marker);
     for (const label of this.themeLabels) label.element.textContent = themeLabel(label.theme, locale);
     this.lastDeclutter = -Infinity;
@@ -1179,7 +1181,7 @@ export class AtlasScene {
     const count = record.eventIds.length;
     const group = count > 1;
     const relation = record.relation === 'global' ? global : t.reader.relations[record.relation];
-    const title = eventTitle(record.latestEvent, locale);
+    const title = eventTitle(record.latestEvent, locale, this.contentLang);
     const detail = record.isGlobal
       ? t.marker.detailUnlocated(global, theme, count)
       : group

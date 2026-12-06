@@ -1,8 +1,9 @@
-import type { NewsEvent, ThemeId } from './domain.ts';
+import type { ContentLanguageMode, NewsEvent, SupportedLocale, ThemeId } from './domain.ts';
+import { SUPPORTED_LOCALES } from './domain.ts';
 import { de, es, ja } from './i18nLocales.ts';
 
-export type Locale = 'zh-CN' | 'en' | 'ja' | 'es' | 'de';
-export const SUPPORTED_LOCALES: readonly Locale[] = ['zh-CN', 'en', 'ja', 'es', 'de'];
+export type Locale = SupportedLocale;
+export { SUPPORTED_LOCALES };
 export const LOCALE_OPTIONS: readonly { value: Locale; label: string; shortLabel: string }[] = [
   { value: 'zh-CN', label: '简体中文', shortLabel: '中文' },
   { value: 'en', label: 'English', shortLabel: 'EN' },
@@ -11,6 +12,8 @@ export const LOCALE_OPTIONS: readonly { value: Locale; label: string; shortLabel
   { value: 'de', label: 'Deutsch', shortLabel: 'DE' },
 ];
 export const LOCALE_STORAGE_KEY = 'atlas-locale';
+export const CONTENT_LANG_STORAGE_KEY = 'atlas-content-lang-v1';
+export const CONTENT_LANGUAGE_MODES = ['original', 'native', 'en'] as const;
 
 const zh = {
   meta: {
@@ -19,6 +22,8 @@ const zh = {
   locale: {
     switchLabel: '切换界面语言',
     switchText: '中文',
+    contentLangLabel: '资讯语言',
+    contentLangModes: { original: '原语', native: '同步界面', en: '英语' },
   },
   brand: {
     primary: '洛希来信',
@@ -460,6 +465,8 @@ const en: Messages = {
   locale: {
     switchLabel: 'Switch interface language',
     switchText: 'EN',
+    contentLangLabel: 'Dispatch language',
+    contentLangModes: { original: 'Original', native: 'Match UI', en: 'English' },
   },
   brand: {
     primary: 'ROCHE',
@@ -1336,9 +1343,40 @@ export function containsCjk(value: string): boolean {
   return /[\u3400-\u9fff]/.test(value);
 }
 
-export function eventTitle(event: NewsEvent, locale: Locale): string {
-  if (locale === 'zh-CN') return event.title.trim() || event.titleOriginal;
+export function resolveTargetContentLocale(uiLocale: Locale, contentLang: ContentLanguageMode): Locale | null {
+  if (contentLang === 'original') return null;
+  return contentLang === 'native' ? uiLocale : 'en';
+}
+
+export function eventTitle(event: NewsEvent, locale: Locale, contentLang: ContentLanguageMode = 'original'): string {
+  const target = resolveTargetContentLocale(locale, contentLang);
+  const title = target ? event.i18n?.[target]?.title?.trim() : undefined;
+  if (title) return title;
+  if ((target ?? locale) === 'zh-CN') return event.title.trim() || event.titleOriginal;
   return event.titleOriginal.trim() || event.title;
+}
+
+export function eventSummary(event: NewsEvent, locale: Locale, contentLang: ContentLanguageMode = 'original'): { text: string; mode: NewsEvent['summaryMode']; lang?: string; localized: boolean } {
+  const target = resolveTargetContentLocale(locale, contentLang);
+  if (target) {
+    const text = event.i18n?.[target]?.summary?.trim();
+    if (text) return { text, mode: 'ai', lang: target, localized: true };
+  }
+  return {
+    text: event.summary,
+    mode: event.summaryMode,
+    lang: event.summaryMode === 'editorial' || event.summaryMode === 'ai' ? 'zh-CN' : undefined,
+    localized: false,
+  };
+}
+
+export function eventFacts(event: NewsEvent, locale: Locale, contentLang: ContentLanguageMode = 'original'): { items: readonly string[]; lang?: string } {
+  const target = resolveTargetContentLocale(locale, contentLang);
+  if (target) {
+    const items = event.i18n?.[target]?.facts;
+    if (items?.length) return { items, lang: target };
+  }
+  return { items: event.facts };
 }
 
 export function detectBrowserLocale(language: string | undefined): Locale {
@@ -1365,6 +1403,26 @@ export function getStoredLocale(): Locale {
 export function storeLocale(locale: Locale): void {
   try {
     if (typeof window !== 'undefined') window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // Language choice remains usable for this session when storage is unavailable.
+  }
+}
+
+export function getStoredContentLang(): ContentLanguageMode {
+  try {
+    if (typeof window !== 'undefined') {
+      const stored = window.localStorage.getItem(CONTENT_LANG_STORAGE_KEY);
+      return CONTENT_LANGUAGE_MODES.find(mode => mode === stored) ?? 'original';
+    }
+  } catch {
+    // Storage may be restricted for local files or private browsing.
+  }
+  return 'original';
+}
+
+export function storeContentLang(mode: ContentLanguageMode): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(CONTENT_LANG_STORAGE_KEY, mode);
   } catch {
     // Language choice remains usable for this session when storage is unavailable.
   }

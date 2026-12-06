@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateSnapshot } from '../src/domain.ts';
+import { SUPPORTED_LOCALES, validateSnapshot } from '../src/domain.ts';
 import {
   cacheKeyForEvent,
   enrichSnapshot,
@@ -72,16 +72,16 @@ function sampleSnapshot() {
       },
       {
         id: 'ai-english',
-        title: 'New inference kernel release',
-        titleOriginal: 'New inference kernel release',
-        summary: 'A technical note describing throughput benchmarks.',
+        title: 'NVIDIA 新版推理内核',
+        titleOriginal: 'NVIDIA releases a new inference kernel',
+        summary: '  A technical note describing throughput benchmarks.\nThe note accompanies the release.  ',
         theme: 'ai',
         kind: '社区日报',
         publishedAt: '2026-12-02',
         occurredAt: null,
         locations: [],
         sources: [{ name: 'AI Digest', url: 'https://example.org/ai/1', publishedAt: '2026-12-02' }],
-        facts: [],
+        facts: ['Throughput benchmarks accompany the release.'],
         sourceId: 'ai-digest',
         summaryMode: 'source',
       },
@@ -104,7 +104,7 @@ function sampleSnapshot() {
         id: 'nasa-1',
         title: 'Orbital station briefing',
         titleOriginal: 'Orbital station briefing',
-        summary: 'Agency press release text.',
+        summary: 'Agency press release about SpaceX.',
         theme: 'space',
         kind: 'NASA 发布',
         publishedAt: '2026-12-04',
@@ -119,25 +119,53 @@ function sampleSnapshot() {
   });
 }
 
-test('parseModelJson extracts fenced JSON and rejects invalid payloads', () => {
+test('parseModelJson maps fenced v1 payloads and rejects invalid shapes', () => {
   const parsed = parseModelJson('```json\n{"summary":"中文简报。","facts":["事实一","事实一","事实二"],"entities":["Anthropic","OpenAI"]}\n```');
   assert.deepEqual(parsed, {
-    summary: '中文简报。',
-    facts: ['事实一', '事实二'],
+    locales: { 'zh-CN': { summary: '中文简报。', facts: ['事实一', '事实二'] } },
     entities: ['Anthropic', 'OpenAI'],
   });
   assert.equal(parseModelJson('not json at all'), null);
   assert.equal(parseModelJson('{"summary":""}'), null);
   assert.equal(parseModelJson('["array"]'), null);
+  assert.equal(parseModelJson('[{"summary":"old"}]'), null);
+  assert.equal(parseModelJson('{"locales":[],"summary":"old"}'), null);
+  assert.equal(parseModelJson('{"locales":{"es":{"facts":["fact"]}}}'), null);
 });
 
-test('isEnrichableEvent targets metadata, empty, or non-CJK summaries while preserving editorial and ai items', () => {
+test('parseModelJson cleans locales, caps content and ignores unknown keys', () => {
+  const parsed = parseModelJson(JSON.stringify({
+    locales: {
+      'zh-CN': { title: ' 中文标题 ', summary: ' ', facts: [] },
+      en: { title: 't'.repeat(300), summary: 's'.repeat(300), facts: ['f'.repeat(180), 'second', 'second', 'third', 'fourth'] },
+      ja: { title: false, facts: ['', 123] },
+      es: null,
+      de: { summary: ' Kurze Meldung ' },
+      fr: { title: 'Titre' },
+      ['__proto__']: { title: 'Ignored' },
+    },
+    entities: ['e'.repeat(90), 'NVIDIA', 'NVIDIA', 'SpaceX', 'Tencent'],
+  }));
+  assert.deepEqual(parsed.locales['zh-CN'], { title: '中文标题' });
+  assert.deepEqual(Object.keys(parsed.locales), ['zh-CN', 'en', 'de']);
+  assert.equal(parsed.locales.en.title.length, 240);
+  assert.equal(parsed.locales.en.summary.length, 260);
+  assert.deepEqual(parsed.locales.en.facts.map(fact => fact.length), [160, 6, 5]);
+  assert.deepEqual(parsed.locales.de, { summary: 'Kurze Meldung' });
+  assert.deepEqual(parsed.entities, [`${'e'.repeat(79)}…`, 'NVIDIA', 'SpaceX']);
+});
+
+test('isEnrichableEvent skips editorial records and records with all five translations', () => {
   const events = sampleSnapshot().events;
   assert.equal(isEnrichableEvent(events[0]), true);
   assert.equal(isEnrichableEvent(events[1]), true);
   assert.equal(isEnrichableEvent(events[2]), false);
-  assert.equal(isEnrichableEvent({ ...events[0], summary: '已提炼', summaryMode: 'ai' }), false);
-  assert.equal(isEnrichableEvent({ ...events[1], summary: '已有中文原文摘要，无需重复总结。', summaryMode: 'source' }), false);
+  assert.equal(isEnrichableEvent({ ...events[0], summary: '已提炼', summaryMode: 'ai' }), true);
+  assert.equal(isEnrichableEvent({ ...events[1], summary: '已有中文原文摘要。' }), true);
+  const i18n = Object.fromEntries(SUPPORTED_LOCALES.map(locale => [locale, { title: locale }]));
+  assert.equal(isEnrichableEvent({ ...events[1], i18n }), false);
+  assert.equal(isEnrichableEvent({ ...events[1], i18n: { ...i18n, de: { facts: ['Fakt'] } } }), true);
+  assert.notEqual(cacheKeyForEvent(events[1]), cacheKeyForEvent({ ...events[1], titleOriginal: 'Changed' }));
 });
 
 test('CLI exits 0 and leaves snapshot untouched when LLM_API_KEY is unset', async t => {
@@ -163,51 +191,35 @@ test('CLI exits 0 and leaves snapshot untouched when LLM_API_KEY is unset', asyn
   assert.equal(await readFile(snapshotPath, 'utf8'), raw);
 });
 
-test('enrichSnapshot summarizes eligible events, merges facts, gates entity geo through allowlist, and caches results', async () => {
+function modelResponse(payload) {
+  return Response.json({ choices: [{ message: { content: JSON.stringify(payload) } }] });
+}
+
+test('enrichSnapshot requests all five locales once per event, preserves source copy and caches the result', async () => {
   const snapshot = sampleSnapshot();
-  let calls = 0;
-  const mockFetch = async (_url, init) => {
-    calls++;
-    const body = JSON.parse(init.body);
-    const input = JSON.parse(body.messages[1].content);
-    if (input.id === 'tdesign-1') {
-      return new Response(JSON.stringify({
-        choices: [{
-          message: {
-            content: JSON.stringify({
-              summary: 'TDesign Vue 于 2026-12-01 发布 1.17.1 版本更新，详情请见官方发布说明。',
-              facts: ['已发布版本 1.17.1。', '发布日期为 2026-12-01。'],
-              entities: ['Tencent'],
-            }),
-          },
-        }],
-      }), { status: 200 });
-    }
-    if (input.id === 'ai-english') {
-      return new Response(JSON.stringify({
-        choices: [{
-          message: {
-            content: JSON.stringify({
-              summary: '团队公开新版推理内核与吞吐量评测笔记。',
-              facts: ['公开了推理内核吞吐评测。'],
-              entities: ['NVIDIA', 'Imaginary Hallucinated Corp'],
-            }),
-          },
-        }],
-      }), { status: 200 });
-    }
-    return new Response(JSON.stringify({
-      choices: [{
-        message: {
-          content: JSON.stringify({
-            summary: 'NASA 发布空间站例行简报。',
-            facts: [],
-            entities: ['SpaceX'],
-          }),
-        },
-      }],
-    }), { status: 200 });
+  const releaseLocales = {
+    'zh-CN': { title: 'TDesign Vue 1.17.1', summary: 'TDesign Vue 发布了 1.17.1 版，详情见官方说明。', facts: [] },
+    en: { title: 'TDesign Vue 1.17.1', summary: 'TDesign Vue released version 1.17.1. See the official release notes.', facts: [] },
+    ja: { title: 'TDesign Vue 1.17.1', summary: 'TDesign Vue 1.17.1 が公開されました。詳細は公式リリースをご覧ください。', facts: [] },
+    es: { title: 'TDesign Vue 1.17.1', summary: 'TDesign Vue publicó la versión 1.17.1. Consulta el anuncio oficial.', facts: [] },
+    de: { title: 'TDesign Vue 1.17.1', summary: 'TDesign Vue 1.17.1 ist erschienen. Details stehen in den offiziellen Versionshinweisen.', facts: [] },
   };
+  const payloads = {
+    'tdesign-1': { locales: releaseLocales, entities: [] },
+    'ai-english': {
+      locales: {
+        'zh-CN': { title: 'NVIDIA 发布新版推理内核', summary: '技术说明介绍了吞吐量基准测试。', facts: ['附有吞吐量基准测试。'] },
+        en: { title: 'NVIDIA inference kernel release' },
+        ja: { title: 'NVIDIA が推論カーネルを公開' },
+        es: { title: 'NVIDIA publica un núcleo de inferencia' },
+        de: { title: 'NVIDIA veröffentlicht einen Inferenzkernel' },
+      },
+      entities: ['Tencent', 'NVIDIA', 'Imaginary Hallucinated Corp'],
+    },
+    'nasa-1': { locales: { en: { title: 'Orbital station briefing' } }, entities: ['SpaceX'] },
+  };
+  snapshot.events[1].i18n = { en: { summary: 'Existing English summary.' }, de: { summary: '   ', facts: [''] } };
+  const requests = [];
 
   const firstRun = await enrichSnapshot({
     snapshot,
@@ -215,24 +227,39 @@ test('enrichSnapshot summarizes eligible events, merges facts, gates entity geo 
     baseUrl: 'https://example.invalid/v1',
     model: 'mock-model',
     maxItems: 10,
-    fetchImpl: mockFetch,
+    fetchImpl: async (url, init) => {
+      const body = JSON.parse(init.body);
+      const input = JSON.parse(body.messages[1].content);
+      requests.push({ url, body, id: input.id });
+      return modelResponse(payloads[input.id]);
+    },
   });
 
-  assert.equal(calls, 3);
+  assert.deepEqual(requests.map(request => request.id).sort(), ['ai-english', 'nasa-1', 'tdesign-1']);
+  for (const { url, body } of requests) {
+    assert.equal(url, 'https://example.invalid/v1/chat/completions');
+    assert.equal(body.response_format.type, 'json_object');
+    for (const locale of SUPPORTED_LOCALES) assert.ok(body.messages[0].content.includes(`"${locale}"`));
+  }
   assert.equal(firstRun.stats.enriched, 3);
   assert.equal(firstRun.stats.cacheHits, 0);
-  assert.equal(firstRun.snapshot.events[0].summaryMode, 'ai');
-  assert.deepEqual(firstRun.snapshot.events[0].facts, ['已发布版本 1.17.1。', '发布日期为 2026-12-01。']);
-  assert.equal(firstRun.snapshot.events[0].locations[0].label, '深圳市');
-  assert.equal(firstRun.snapshot.events[0].locations[0].relation, 'subject');
-  // Fictional entity is ignored; NVIDIA resolves deterministically to Santa Clara.
-  assert.equal(firstRun.snapshot.events[1].locations.length, 1);
-  assert.equal(firstRun.snapshot.events[1].locations[0].label, '圣克拉拉');
-  // Editorial untouched.
-  assert.equal(firstRun.snapshot.events[2].summaryMode, 'editorial');
-  assert.equal(firstRun.snapshot.events[2].summary, 'Already edited by human.');
-  // NASA retains empty locations without entity fallback injection.
-  assert.deepEqual(firstRun.snapshot.events[3].locations, []);
+  const [release, source, editorial, nasa] = firstRun.snapshot.events;
+  assert.equal(release.summaryMode, 'ai');
+  assert.equal(release.summary, releaseLocales['zh-CN'].summary);
+  assert.deepEqual(release.facts, snapshot.events[0].facts);
+  assert.deepEqual(Object.keys(release.i18n), SUPPORTED_LOCALES);
+  assert.deepEqual(release.i18n.es, { title: releaseLocales.es.title, summary: releaseLocales.es.summary });
+  for (const key of ['title', 'titleOriginal', 'summary', 'summaryMode', 'facts']) {
+    assert.deepEqual(source[key], snapshot.events[1][key]);
+  }
+  assert.equal(source.i18n.en.summary, 'Existing English summary.');
+  assert.deepEqual(source.i18n.de, payloads['ai-english'].locales.de);
+  assert.equal(source.locations.length, 1);
+  assert.equal(source.locations[0].label, '圣克拉拉');
+  assert.equal(source.locations[0].relation, 'subject');
+  assert.equal(source.locations[0].precision, 'city');
+  assert.deepEqual(editorial, snapshot.events[2]);
+  assert.deepEqual(nasa.locations, []);
 
   // Re-run against fresh snapshot using saved cache: zero HTTP requests needed.
   let secondCalls = 0;
@@ -249,6 +276,54 @@ test('enrichSnapshot summarizes eligible events, merges facts, gates entity geo 
   assert.equal(secondRun.stats.cacheHits, 3);
   assert.equal(secondRun.stats.enriched, 0);
   assert.ok(secondRun.cache.entries[cacheKeyForEvent(snapshot.events[0])]);
+  assert.deepEqual(secondRun.snapshot, firstRun.snapshot);
+});
+
+test('legacy cache entries backfill empty metadata and merge unique facts up to four', async () => {
+  const snapshot = sampleSnapshot();
+  const event = snapshot.events[0];
+  event.facts.push('数值二。', '数值三。');
+  const key = cacheKeyForEvent(event);
+  const result = await enrichSnapshot({
+    snapshot,
+    cache: { entries: { [key]: { summary: '中文简报。', facts: ['数值二。', '新事实。', '略过的事实。'] } } },
+  });
+  assert.equal(result.stats.cacheHits, 1);
+  const backfill = result.snapshot.events[0];
+  assert.equal(backfill.summary, '中文简报。');
+  assert.equal(backfill.summaryMode, 'ai');
+  assert.deepEqual(backfill.facts, [...event.facts, '新事实。']);
+  assert.deepEqual(result.cache.entries[key].locales, backfill.i18n);
+  assert.equal(Object.hasOwn(result.cache.entries[key], 'summary'), false);
+});
+
+test('metadata backfill uses the first available summary and leaves title-only results sparse', async () => {
+  const snapshot = sampleSnapshot();
+  const event = snapshot.events[0];
+  const key = cacheKeyForEvent(event);
+  const run = async locales => enrichSnapshot({ snapshot, cache: { entries: { [key]: { locales } } } });
+  const first = await run({ 'zh-CN': { title: '简短标题' }, ja: { summary: '公式発表です。' } });
+  assert.equal(first.snapshot.events[0].summary, '公式発表です。');
+  assert.equal(first.snapshot.events[0].summaryMode, 'ai');
+  const second = await run({ 'zh-CN': { title: '简短标题' } });
+  assert.equal(second.snapshot.events[0].summary, '');
+  assert.equal(second.snapshot.events[0].summaryMode, 'metadata');
+  assert.deepEqual(second.snapshot.events[0].i18n, { 'zh-CN': { title: '简短标题' } });
+});
+
+test('geolocation keeps existing evidence and never treats an older AI summary as source evidence', async () => {
+  const snapshot = sampleSnapshot();
+  const [release, source] = snapshot.events;
+  release.summary = 'NVIDIA 曾提及 TDesign Vue。';
+  release.summaryMode = 'ai';
+  source.locations = [{ lat: 1, lon: 2, label: 'Fixture', relation: 'event', precision: 'point', evidence: 'Source evidence' }];
+  const payload = { locales: { en: { title: 'Translated title' } }, entities: ['NVIDIA'] };
+  const keys = [release, source].map(cacheKeyForEvent);
+  const cache = { entries: Object.fromEntries(keys.map(key => [key, payload])) };
+  const result = await enrichSnapshot({ snapshot, cache });
+  assert.equal(result.stats.cacheHits, 2);
+  assert.deepEqual(result.snapshot.events[0].locations, []);
+  assert.deepEqual(result.snapshot.events[1].locations, source.locations);
 });
 
 test('enrichSnapshot fails soft on HTTP errors or bad JSON and respects maxItems budget', async () => {
@@ -260,7 +335,9 @@ test('enrichSnapshot fails soft on HTTP errors or bad JSON and respects maxItems
     maxItems: 2,
     fetchImpl: async () => {
       calls++;
-      return new Response('Upstream error', { status: 500 });
+      return calls === 1
+        ? new Response('Upstream error', { status: 500 })
+        : Response.json({ choices: [{ message: { content: 'not JSON' } }] });
     },
   });
 
@@ -268,6 +345,6 @@ test('enrichSnapshot fails soft on HTTP errors or bad JSON and respects maxItems
   assert.equal(result.stats.enriched, 0);
   assert.equal(result.stats.failed, 2);
   assert.equal(result.stats.skipped, 1);
-  assert.equal(result.snapshot.events[0].summaryMode, 'metadata');
-  assert.equal(result.snapshot.events[0].summary, '');
+  assert.deepEqual(result.snapshot, snapshot);
+  assert.deepEqual(result.cache.entries, {});
 });

@@ -56,3 +56,32 @@ test('accepts the expanded feed catalog and still rejects oversized snapshots', 
   next.sources.push({ ...sample, id: 'overflow', count: 0 });
   assert.throws(() => validateSnapshot(next), /最多支持 48 个信源/);
 });
+
+test('schema v1 accepts optional and partial translations for all five locales', () => {
+  const next = snapshot();
+  assert.equal(validateSnapshot(next).events[0].i18n, undefined);
+  next.events[0].i18n = {
+    'zh-CN': { title: '中文', facts: ['事实'] },
+    en: { summary: 'English summary' },
+    ja: { title: '日本語' },
+    es: {},
+    de: { title: 'a'.repeat(400), summary: 'b'.repeat(500), facts: Array(6).fill('c'.repeat(240)) },
+  };
+  assert.deepEqual(validateSnapshot(next).events[0].i18n, next.events[0].i18n);
+});
+
+test('rejects unsupported locale keys and malformed localized content', () => {
+  const next = snapshot();
+  for (const i18n of [
+    null, [], new Date(), 'en', { fr: {} }, { constructor: {} }, JSON.parse('{"__proto__":{}}'),
+    { en: null }, { en: [] }, { en: new Date() }, { en: 'title' },
+    { en: { title: 1 } }, { en: { title: 'x'.repeat(401) } },
+    { en: { summary: null } }, { en: { summary: 'x'.repeat(501) } },
+    { en: { facts: 'fact' } }, { en: { facts: [false] } }, { en: { facts: Array(1) } },
+    { en: { facts: ['x'.repeat(241)] } }, { en: { facts: Array(7).fill('x') } },
+    { en: { location: 'Berlin' } },
+  ]) {
+    next.events[0].i18n = i18n;
+    assert.throws(() => validateSnapshot(next), /多语言内容/);
+  }
+});

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, RefObject } from 'react';
+import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -15,6 +15,7 @@ export function AtlasSelect<T extends string>({
   tooltip,
   className,
   triggerRef,
+  footer,
 }: {
   value: T;
   options: readonly SelectOption<T>[];
@@ -23,6 +24,7 @@ export function AtlasSelect<T extends string>({
   tooltip?: string;
   className?: string;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  footer?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -74,9 +76,11 @@ export function AtlasSelect<T extends string>({
     }
 
     if (event.key === 'Tab') {
-      setOpen(false);
+      if (!footer) setOpen(false);
       return;
     }
+
+    if (event.target instanceof Element && event.target.closest('.atlas-select-footer')) return;
 
     if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
       const items = [...(root.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])];
@@ -99,6 +103,9 @@ export function AtlasSelect<T extends string>({
       ref={root}
       className={`atlas-select${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
       onKeyDown={handleKeyDown}
+      onBlur={event => {
+        if (footer && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
     >
       <button
         ref={setButtonRef}
@@ -118,17 +125,17 @@ export function AtlasSelect<T extends string>({
         </svg>
       </button>
       {open && (
-        <div id={menuId} role="listbox" className="atlas-select-menu" aria-label={ariaLabel}>
-          {options.map(option => {
-            const selected = option.value === value;
-            return (
+        <div className="atlas-select-menu">
+          <div id={menuId} role="listbox" className="atlas-select-options" aria-label={ariaLabel}>
+            {options.map(option => (
               <button
                 key={option.value}
                 type="button"
                 role="option"
                 className="atlas-select-option"
                 data-value={option.value}
-                aria-selected={selected}
+                aria-selected={option.value === value}
+                tabIndex={footer ? -1 : undefined}
                 onClick={() => selectOption(option.value)}
               >
                 <span>{option.label}</span>
@@ -136,8 +143,9 @@ export function AtlasSelect<T extends string>({
                   <path d="m5 12 5 5 9-10" />
                 </svg>
               </button>
-            );
-          })}
+            ))}
+          </div>
+          {footer && <div className="atlas-select-footer">{footer}</div>}
         </div>
       )}
     </div>

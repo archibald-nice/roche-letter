@@ -7,6 +7,8 @@ export const ja: Messages = {
   locale: {
     switchLabel: '表示言語を切り替え',
     switchText: '日本語',
+    contentLangLabel: '記事の言語',
+    contentLangModes: { original: '原文', native: 'UI言語', en: '英語' },
   },
   brand: {
     primary: 'ROCHE',
@@ -446,6 +448,8 @@ export const es: Messages = {
   locale: {
     switchLabel: 'Cambiar idioma de la interfaz',
     switchText: 'ES',
+    contentLangLabel: 'Idioma de noticias',
+    contentLangModes: { original: 'Original', native: 'Idioma UI', en: 'Inglés' },
   },
   brand: {
     primary: 'ROCHE',
@@ -885,6 +889,8 @@ export const de: Messages = {
   locale: {
     switchLabel: 'Oberflächensprache wechseln',
     switchText: 'DE',
+    contentLangLabel: 'Meldungssprache',
+    contentLangModes: { original: 'Original', native: 'UI-Sprache', en: 'Englisch' },
   },
   brand: {
     primary: 'ROCHE',

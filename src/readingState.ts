@@ -1,5 +1,5 @@
-import type { NewsEvent } from './domain.ts';
-import { eventTitle, kindLabel, messages, placeEvidence, placeLabel, providerLabel, themeLabel } from './i18n.ts';
+import type { ContentLanguageMode, NewsEvent } from './domain.ts';
+import { eventSummary, eventTitle, kindLabel, messages, placeEvidence, placeLabel, providerLabel, themeLabel } from './i18n.ts';
 import type { Locale } from './i18n.ts';
 
 export type ReadingFilter = 'all' | 'unread' | 'starred';
@@ -56,16 +56,18 @@ function markdownText(value: string): string {
   return value.replace(/[\r\n]+/g, ' ').trim().replace(/[\\`*_\[\]<>]/g, '\\$&');
 }
 
-export function formatMarkdownBrief(events: readonly NewsEvent[], options: { title: string; generatedAt: string; locale: Locale; scopeNote?: string }): string {
-  const { title, generatedAt, locale, scopeNote } = options;
+export function formatMarkdownBrief(events: readonly NewsEvent[], options: { title: string; generatedAt: string; locale: Locale; scopeNote?: string; contentLang?: ContentLanguageMode }): string {
+  const { title, generatedAt, locale, scopeNote, contentLang = 'original' } = options;
   const t = messages[locale];
   const lines = [`# ${markdownText(title)}`, '', `- ${t.brief.snapshot} · ${generatedAt}`, `- ${t.brief.count(events.length)}`];
   if (scopeNote?.trim()) lines.push(`- ${markdownText(scopeNote)}`);
   for (const event of events) {
-    lines.push('', `## ${markdownText(eventTitle(event, locale))}`, '');
-    const secondary = locale !== 'zh-CN' ? event.title : event.titleOriginal;
-    if (event.title !== event.titleOriginal && secondary.trim()) {
-      lines.push(`- ${locale !== 'zh-CN' ? t.reader.editorialTitleLabel : t.reader.originalTitleLabel} · ${markdownText(secondary)}`);
+    const primaryTitle = eventTitle(event, locale, contentLang);
+    lines.push('', `## ${markdownText(primaryTitle)}`, '');
+    if (primaryTitle !== event.titleOriginal.trim() && event.titleOriginal.trim()) {
+      lines.push(`- ${t.reader.originalTitleLabel} · ${markdownText(event.titleOriginal)}`);
+    } else if (primaryTitle !== event.title.trim() && event.title.trim()) {
+      lines.push(`- ${t.reader.editorialTitleLabel} · ${markdownText(event.title)}`);
     }
     lines.push(`- ${t.reader.published} · ${event.publishedAt}`);
     if (event.occurredAt) lines.push(`- ${t.reader.occurred} · ${event.occurredAt}`);
@@ -80,7 +82,11 @@ export function formatMarkdownBrief(events: readonly NewsEvent[], options: { tit
     for (const place of event.locations) {
       lines.push(`  - ${markdownText(placeLabel(place.label, locale))} · ${t.reader.relations[place.relation]} (${place.relation}) · ${formatCoordinates(place.lat, place.lon)} · ${markdownText(placeEvidence(place.evidence, locale))}`);
     }
-    if (event.summary.trim()) lines.push('', markdownText(event.summary));
+    const summary = eventSummary(event, locale, contentLang);
+    if (summary.text.trim()) {
+      if (summary.localized || summary.mode === 'ai') lines.push('', `*${t.reader.summaryLabels.ai}*`);
+      lines.push('', markdownText(summary.text));
+    }
   }
   return `${lines.join('\n')}\n`;
 }

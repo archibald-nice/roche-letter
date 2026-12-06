@@ -2,16 +2,20 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { AtlasScene } from './scene/AtlasScene';
 import { matchesBoard, themes, validateSnapshot } from './domain';
-import type { Board, GeoReference, Layout, NewsEvent, Snapshot, SourceStatus, ThemeId } from './domain';
+import type { Board, ContentLanguageMode, GeoReference, Layout, NewsEvent, Snapshot, SourceStatus, ThemeId } from './domain';
 import { clearCustomSource, loadCustomState, saveCustomState, updateCustomSourceMetadata } from './customFeeds';
 import type { CustomFeedState, CustomSourceConfig } from './customFeeds';
 import { downloadTextFile, SourceStudio } from './SourceStudio';
 import {
+  CONTENT_LANGUAGE_MODES,
   containsCjk,
+  eventFacts,
+  eventSummary,
   eventTitle,
   formatEditionDay,
   formatLocaleDate,
   formatUtcStamp,
+  getStoredContentLang,
   getStoredLocale,
   isOfficialModelRelease,
   isResearchPreprint,
@@ -21,7 +25,9 @@ import {
   placeEvidence,
   placeLabel,
   providerLabel,
+  resolveTargetContentLocale,
   sourceRights,
+  storeContentLang,
   storeLocale,
   themeLabel,
 } from './i18n';
@@ -105,31 +111,41 @@ function Modal({ title, locale, onClose, children }: { title: string; locale: Lo
   </dialog>;
 }
 
-function EventRow({ event, active, retained, isRead, isStarred, locale, places, onClick }: {
+function EventRow({ event, active, retained, isRead, isStarred, locale, contentLang, places, onClick }: {
   event: NewsEvent; active: boolean; retained: boolean; isRead: boolean; isStarred: boolean;
-  locale: Locale; places?: readonly GeoReference[]; onClick: () => void;
+  locale: Locale; contentLang: ContentLanguageMode; places?: readonly GeoReference[]; onClick: () => void;
 }) {
   const t = messages[locale];
-  const title = eventTitle(event, locale);
+  const title = eventTitle(event, locale, contentLang);
+  const target = resolveTargetContentLocale(locale, contentLang);
+  const titleLang = target && event.i18n?.[target]?.title?.trim() ? target : undefined;
   return <button type="button" className={`event-row${active ? ' is-active' : ''}${isRead ? ' is-read' : ''}`} onClick={onClick} aria-pressed={active} data-tooltip={t.event.readTip(title)} style={{ '--event-color': themes[event.theme].color } as CSSProperties}>
     <span className="event-line"><span className="event-category"><i />{kindLabel(event.kind, locale)}</span>{isStarred && <span className="event-star" role="img" aria-label={t.reading.filters.starred}><Icon name="star" size={12} /></span>}<time dateTime={event.publishedAt}>{isOfficialModelRelease(event.kind) ? formatEditionDay(event.publishedAt, locale) : formatLocaleDate(event.publishedAt, locale)}</time></span>
-    <span className="event-title">{title}</span>
+    <span className="event-title" lang={titleLang}>{title}</span>
     {places && <span className="event-region-places">{places.map((place, index) => <span key={index}>{t.reader.relations[place.relation]} · {placeLabel(place.label, locale)}</span>)}</span>}
     <span className="event-bottom"><span>{providerLabel(event.sources[0].name, locale)}{retained && <em className="retained-tag">{t.event.retained}</em>}</span><Icon name="arrow" size={15} /></span>
   </button>;
 }
 
-function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, locale, shareUrl, onClose, onStar, onMarkUnread }: {
+function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, locale, contentLang, shareUrl, onClose, onStar, onMarkUnread }: {
   event: NewsEvent; locked: boolean; filteredOut: boolean; retainedAt?: string; isRead: boolean; isStarred: boolean;
-  locale: Locale; shareUrl: string; onClose: () => void; onStar: () => void; onMarkUnread: () => void;
+  locale: Locale; contentLang: ContentLanguageMode; shareUrl: string; onClose: () => void; onStar: () => void; onMarkUnread: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const copyTimer = useRef<number | undefined>(undefined);
   const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null);
   const t = messages[locale];
-  const primaryTitle = eventTitle(event, locale);
-  const secondaryTitle = event.title !== event.titleOriginal ? (locale !== 'zh-CN' ? event.title : event.titleOriginal) : null;
+  const primaryTitle = eventTitle(event, locale, contentLang);
+  const target = resolveTargetContentLocale(locale, contentLang);
+  const titleLang = target && event.i18n?.[target]?.title?.trim() ? target : undefined;
+  const summaryInfo = eventSummary(event, locale, contentLang);
+  const factsInfo = eventFacts(event, locale, contentLang);
+  const secondaryTitle = primaryTitle !== event.titleOriginal.trim() && event.titleOriginal.trim()
+    ? { label: t.reader.originalTitleLabel, text: event.titleOriginal }
+    : primaryTitle !== event.title.trim() && event.title.trim()
+      ? { label: t.reader.editorialTitleLabel, text: event.title, lang: 'zh-CN' }
+      : null;
   const starLabel = isStarred ? t.reading.unstar : t.reading.star;
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; heading.current?.focus({ preventScroll: true }); }, [event.id]);
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
@@ -158,16 +174,16 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
     </header>
     <div className="reader-scroll" ref={scroll}>
       <div className="reader-kind"><i />{themeLabel(event.theme, locale)}<span>/</span>{kindLabel(event.kind, locale)}</div>
-      <h2 id="reader-title" ref={heading} tabIndex={-1}>{primaryTitle}</h2>
-      {secondaryTitle && <p className="original-title" lang={locale !== 'zh-CN' ? 'zh-CN' : undefined}>{locale !== 'zh-CN' ? t.reader.editorialTitleLabel : t.reader.originalTitleLabel} · {secondaryTitle}</p>}
+      <h2 id="reader-title" ref={heading} tabIndex={-1} lang={titleLang}>{primaryTitle}</h2>
+      {secondaryTitle && <p className="original-title">{secondaryTitle.label} · <span lang={secondaryTitle.lang}>{secondaryTitle.text}</span></p>}
       <div className="reader-dates"><span>{/^\d{4}-\d{2}-\d{2}$/.test(event.publishedAt) ? <>{t.reader.publishedDay} <time dateTime={event.publishedAt}>{event.publishedAt}</time> · {t.reader.timeMissing}</> : <>{t.reader.published} <time dateTime={event.publishedAt}>{formatLocaleDate(event.publishedAt, locale, true)} UTC</time></>}</span>{event.occurredAt && <span>{t.reader.occurred} <time dateTime={event.occurredAt}>{/^\d{4}-\d{2}-\d{2}$/.test(event.occurredAt) ? event.occurredAt : `${formatLocaleDate(event.occurredAt, locale, true)} UTC`}</time></span>}</div>
       {(locked || filteredOut) && <p className="context-notice">{locked ? t.reader.lockedNotice : t.reader.filteredNotice}</p>}
       {retainedAt && !locked && <p className="context-notice">{t.reader.retainedNotice(formatUtcStamp(retainedAt, locale))}</p>}
       <div className="reader-divider" />
       <span className="section-kicker">{t.reader.summaryKicker}</span>
-      <p className="reader-summary" lang={event.summaryMode === 'editorial' || event.summaryMode === 'ai' ? 'zh-CN' : undefined}>{event.summary || (event.summaryMode === 'metadata' ? t.reader.metadataFallback : t.reader.summaryFallback)}</p>
-      {(event.summary || event.summaryMode !== 'metadata') && <p className="summary-label">{t.reader.summaryLabels[event.summaryMode]}</p>}
-      {event.facts.length > 0 && <section className="reader-section"><h3>{t.reader.facts}</h3><ul className="fact-list">{event.facts.map((fact, i) => <li key={i} lang={locale !== 'zh-CN' && containsCjk(fact) ? 'zh-CN' : undefined}>{fact}</li>)}</ul></section>}
+      <p className="reader-summary" lang={summaryInfo.lang}>{summaryInfo.text || (summaryInfo.mode === 'metadata' ? t.reader.metadataFallback : t.reader.summaryFallback)}</p>
+      {(summaryInfo.text || summaryInfo.mode !== 'metadata') && <p className="summary-label">{t.reader.summaryLabels[summaryInfo.mode]}</p>}
+      {factsInfo.items.length > 0 && <section className="reader-section"><h3>{t.reader.facts}</h3><ul className="fact-list">{factsInfo.items.map((fact, i) => <li key={i} lang={factsInfo.lang ?? (locale !== 'zh-CN' && containsCjk(fact) ? 'zh-CN' : undefined)}>{fact}</li>)}</ul></section>}
       <section className="reader-section"><h3>{t.reader.relationHeading}</h3>{event.locations.length ? event.locations.map((geo, i) => {
         const label = placeLabel(geo.label, locale);
         const evidence = placeEvidence(geo.evidence, locale);
@@ -229,6 +245,7 @@ function railDefaultOpen() {
 
 export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [locale, setLocale] = useState<Locale>(getStoredLocale);
+  const [contentLang, setContentLang] = useState<ContentLanguageMode>(getStoredContentLang);
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [initialView] = useState(() => parseUrlHash(readLocationHash()));
   const [initialRegion] = useState(() => findAnchorRegion(initialView.region));
@@ -329,13 +346,19 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const editionEnd = useMemo(() => Math.max(Date.parse(activeSnapshot.generatedAt), ...customState.events.map(e => Date.parse(e.publishedAt)).filter(Number.isFinite)), [activeSnapshot.generatedAt, customState.events]);
   const matchingEvents = useMemo(() => {
     const text = query.trim().toLocaleLowerCase();
+    const target = resolveTargetContentLocale(locale, contentLang);
     return scopeEvents.filter(event => {
       if (areaPlaces && !areaPlaces.has(event.id)) return false;
       if (tagFilter && !(event.tags ?? []).includes(tagFilter)) return false;
+      const localized = target ? event.i18n?.[target] : undefined;
       return Date.parse(event.publishedAt) <= editionEnd + 300_000 && (!text || [
         event.title,
         event.titleOriginal,
         event.summary,
+        ...event.facts,
+        localized?.title,
+        localized?.summary,
+        ...(localized?.facts ?? []),
         event.kind,
         ...(event.tags ?? []),
         kindLabel(event.kind, 'zh-CN'),
@@ -348,7 +371,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         ...event.sources.map(s => providerLabel(s.name, 'en')),
       ].join(' ').toLocaleLowerCase().includes(text));
     });
-  }, [scopeEvents, areaPlaces, editionEnd, query, tagFilter]);
+  }, [scopeEvents, areaPlaces, editionEnd, query, tagFilter, locale, contentLang]);
   const candidates = useMemo(() => {
     const start = activePeriod === 'all' ? -Infinity : editionEnd - (activePeriod === 'day' ? 1 : 7) * 86_400_000;
     return matchingEvents.filter(event => Date.parse(event.publishedAt) >= start).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
@@ -457,6 +480,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     storeLocale(locale);
   }, [locale, t]);
 
+  useEffect(() => { storeContentLang(contentLang); }, [contentLang]);
+
   useEffect(() => {
     if (!canvas.current || !overlay.current) return;
     try {
@@ -472,8 +497,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   }, [markEventRead, openRail]);
 
   useEffect(() => {
-    scene.current?.setLocale(locale);
-  }, [locale]);
+    scene.current?.setLocale(locale, contentLang);
+  }, [locale, contentLang]);
 
   useEffect(() => {
     if (typeof location === 'undefined' || !/^https?:$/i.test(location.protocol)) return;
@@ -633,10 +658,10 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     setAreaScope(null);
     setEventGroup(null);
   };
-  const renderRow = (event: NewsEvent) => <EventRow key={event.id} event={event} active={selectedId === event.id} isRead={readIds.has(event.id)} isStarred={starredIds.has(event.id)} retained={sourceMap.get(event.sourceId)?.status === 'error'} locale={locale} places={areaPlaces?.get(event.id)} onClick={() => selectEvent(event.id)} />;
+  const renderRow = (event: NewsEvent) => <EventRow key={event.id} event={event} active={selectedId === event.id} isRead={readIds.has(event.id)} isStarred={starredIds.has(event.id)} retained={sourceMap.get(event.sourceId)?.status === 'error'} locale={locale} contentLang={contentLang} places={areaPlaces?.get(event.id)} onClick={() => selectEvent(event.id)} />;
   const exportBrief = () => {
     const generatedAt = activeSnapshot.generatedAt;
-    const contents = formatMarkdownBrief(railEvents, { title: t.brief.title, generatedAt, locale, scopeNote: railTitle });
+    const contents = formatMarkdownBrief(railEvents, { title: t.brief.title, generatedAt, locale, contentLang, scopeNote: railTitle });
     const day = new Date(generatedAt).toISOString().slice(0, 10);
     downloadTextFile(`atlas-brief-${day}.md`, contents, 'text/markdown;charset=utf-8');
   };
@@ -666,7 +691,26 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         <RegionAnchor locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />
         <nav className="board-nav" aria-label={t.chrome.boardNav}>{(['all', 'finance', 'tech'] as const).map(id => <button type="button" key={id} className={board === id ? 'active' : ''} aria-pressed={board === id} data-tooltip={t.chrome.boardTips[id]} onClick={() => changeScope(id)}>{t.chrome.boards[id]}</button>)}</nav>
       </div>
-      <div className="topbar-tools"><span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span><a className="waitlist-link" href={waitlistUrl} target="_blank" rel="noopener noreferrer" data-tooltip={t.chrome.waitlistTip}>{t.chrome.waitlist}<span aria-hidden="true">↗</span></a><button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><Icon name="plus" /></button><button ref={searchToggle} type="button" className="icon-button" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><Icon name="search" /></button><button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><Icon name="layers" /></button><button type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><Icon name="info" /></button><AtlasSelect className="locale-select" value={locale} options={LOCALE_OPTIONS} ariaLabel={t.locale.switchLabel} tooltip={t.locale.switchLabel} onChange={setLocale} /></div>
+      <div className="topbar-tools">
+        <span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span>
+        <a className="waitlist-link" href={waitlistUrl} target="_blank" rel="noopener noreferrer" data-tooltip={t.chrome.waitlistTip}>{t.chrome.waitlist}<span aria-hidden="true">↗</span></a>
+        <button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><Icon name="plus" /></button>
+        <button ref={searchToggle} type="button" className="icon-button" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><Icon name="search" /></button>
+        <button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><Icon name="layers" /></button>
+        <button type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><Icon name="info" /></button>
+        <AtlasSelect className="locale-select" value={locale} options={LOCALE_OPTIONS} ariaLabel={t.locale.switchLabel} tooltip={t.locale.switchLabel} onChange={setLocale} footer={
+          <div className="content-lang-group">
+            <span className="content-lang-label">{t.locale.contentLangLabel}</span>
+            <div className="content-lang-options" role="group" aria-label={t.locale.contentLangLabel}>
+              {CONTENT_LANGUAGE_MODES.map(mode => (
+                <button key={mode} type="button" aria-pressed={contentLang === mode} data-content-lang={mode} onClick={() => setContentLang(mode)}>
+                  {t.locale.contentLangModes[mode]}
+                </button>
+              ))}
+            </div>
+          </div>
+        } />
+      </div>
     </header>
 
     <div className="edition"><span>{t.chrome.edition}</span><time dateTime={activeSnapshot.generatedAt}>{snapshotDay.toUpperCase()} <i>/</i> UTC</time></div>
@@ -738,7 +782,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
     {selectedEvent && <Reader key={selectedEvent.id} event={selectedEvent} locked={pinnedEvent?.id === selectedEvent.id}
       filteredOut={!filtered.some(event => event.id === selectedEvent.id)} retainedAt={selectedSource?.status === 'error' ? selectedSource.fetchedAt : undefined}
-      isRead={readIds.has(selectedEvent.id)} isStarred={starredIds.has(selectedEvent.id)} locale={locale}
+      isRead={readIds.has(selectedEvent.id)} isStarred={starredIds.has(selectedEvent.id)} locale={locale} contentLang={contentLang}
       shareUrl={buildShareUrl(window.location.href, viewState)}
       onClose={() => { setSelectedId(null); setPinnedEvent(null); }}
       onStar={() => starEvent(selectedEvent.id)}
