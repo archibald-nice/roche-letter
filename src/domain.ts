@@ -30,7 +30,7 @@ export interface NewsEvent {
   sources: ArticleSource[];
   facts: string[];
   sourceId: string;
-  summaryMode: 'editorial' | 'source' | 'metadata';
+  summaryMode: 'editorial' | 'source' | 'metadata' | 'ai';
   tags?: string[];
 }
 
@@ -105,7 +105,7 @@ export function validateSnapshot(input: unknown): Snapshot {
   }
   const ids = new Set<string>();
   for (const e of s.events) {
-    if (!e || typeof e.id !== 'string' || !e.id || ids.has(e.id) || typeof e.title !== 'string' || typeof e.titleOriginal !== 'string' || typeof e.summary !== 'string' || typeof e.theme !== 'string' || !Object.hasOwn(themes, e.theme) || typeof e.kind !== 'string' || typeof e.sourceId !== 'string' || typeof e.publishedAt !== 'string' || !Number.isFinite(Date.parse(e.publishedAt)) || !(e.occurredAt === null || (typeof e.occurredAt === 'string' && Number.isFinite(Date.parse(e.occurredAt)))) || !['editorial','source','metadata'].includes(e.summaryMode) || !Array.isArray(e.locations) || !Array.isArray(e.sources) || e.sources.length === 0 || !Array.isArray(e.facts) || !e.facts.every((f: unknown) => typeof f === 'string')) throw new Error('事件字段不完整、时间无效或 ID 重复。');
+    if (!e || typeof e.id !== 'string' || !e.id || ids.has(e.id) || typeof e.title !== 'string' || typeof e.titleOriginal !== 'string' || typeof e.summary !== 'string' || typeof e.theme !== 'string' || !Object.hasOwn(themes, e.theme) || typeof e.kind !== 'string' || typeof e.sourceId !== 'string' || typeof e.publishedAt !== 'string' || !Number.isFinite(Date.parse(e.publishedAt)) || !(e.occurredAt === null || (typeof e.occurredAt === 'string' && Number.isFinite(Date.parse(e.occurredAt)))) || !['editorial','source','metadata','ai'].includes(e.summaryMode) || !Array.isArray(e.locations) || !Array.isArray(e.sources) || e.sources.length === 0 || !Array.isArray(e.facts) || !e.facts.every((f: unknown) => typeof f === 'string')) throw new Error('事件字段不完整、时间无效或 ID 重复。');
     if (e.tags !== undefined && (!Array.isArray(e.tags) || e.tags.length > 12 || !e.tags.every((tag: unknown) => typeof tag === 'string' && tag.trim().length > 0 && tag.length <= 40))) throw new Error('事件标签格式无效。');
     ids.add(e.id);
     for (const g of e.locations) {

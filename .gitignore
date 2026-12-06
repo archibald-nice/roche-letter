@@ -2,6 +2,7 @@
 node_modules/
 dist/
 /releases/
+/.cache/
 
 # Local personal overlays, drafts, scratch & QA captures (NEVER commit)
 /local/

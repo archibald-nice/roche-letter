@@ -28,8 +28,21 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
+      - name: Restore optional LLM enrichment cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/llm-enrich.json
+          key: llm-enrich-${{ github.run_id }}
+          restore-keys: llm-enrich-
       - name: Refresh snapshot from public catalog (keep prior valid snapshot if all feeds fail)
         run: node scripts/refresh.mjs --catalog presets/public-demo.sources.json || true
+      - name: Optional build-time LLM enrichment (skipped unless LLM_API_KEY secret is set)
+        run: node scripts/enrich-llm.mjs || true
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_MAX_ITEMS: ${{ vars.LLM_MAX_ITEMS }}
       - run: npm run build
         env:
           ATLAS_WAITLIST_URL: ${{ vars.ATLAS_WAITLIST_URL }}

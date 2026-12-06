@@ -165,8 +165,8 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
       {retainedAt && !locked && <p className="context-notice">{t.reader.retainedNotice(formatUtcStamp(retainedAt, locale))}</p>}
       <div className="reader-divider" />
       <span className="section-kicker">{t.reader.summaryKicker}</span>
-      <p className="reader-summary" lang={event.summaryMode === 'editorial' ? 'zh-CN' : undefined}>{event.summary || t.reader.summaryFallback}</p>
-      <p className="summary-label">{t.reader.summaryLabels[event.summaryMode]}</p>
+      <p className="reader-summary" lang={event.summaryMode === 'editorial' || event.summaryMode === 'ai' ? 'zh-CN' : undefined}>{event.summary || (event.summaryMode === 'metadata' ? t.reader.metadataFallback : t.reader.summaryFallback)}</p>
+      {(event.summary || event.summaryMode !== 'metadata') && <p className="summary-label">{t.reader.summaryLabels[event.summaryMode]}</p>}
       {event.facts.length > 0 && <section className="reader-section"><h3>{t.reader.facts}</h3><ul className="fact-list">{event.facts.map((fact, i) => <li key={i} lang={locale !== 'zh-CN' && containsCjk(fact) ? 'zh-CN' : undefined}>{fact}</li>)}</ul></section>}
       <section className="reader-section"><h3>{t.reader.relationHeading}</h3>{event.locations.length ? event.locations.map((geo, i) => {
         const label = placeLabel(geo.label, locale);

@@ -1,0 +1,3 @@
+docs/** linguist-documentation
+assets/** linguist-vendored
+src/data/** linguist-generated

@@ -12,6 +12,7 @@ const OPEN_EXTRA_PUBLIC_SOURCES = new Set(['eonet', 'gdacs', 'rba']);
 
 const COPY_DIRS = ['src', 'assets', 'scripts', 'presets', 'test', 'docs'];
 const COPY_FILES = [
+  '.gitattributes',
   '.gitignore',
   'LICENSE',
   'THIRD_PARTY_NOTICES.txt',
