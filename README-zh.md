@@ -1,16 +1,18 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" alt="Atlas Dispatch" width="84" height="84" />
+<img src="docs/images/logo.svg" alt="Roche Letter" width="84" height="84" />
 
-# 环讯 Atlas · Atlas Dispatch
+# 洛希来信 · Roche Letter
 
 **本地优先的 3D WebGL2 全球资讯地球仪 —— 有证据才标注、支持自带信源（BYO-Feeds）、零后端、单文件离线 HTML。**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/atlas-dispatch/)
-[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/atlas-dispatch/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/atlas-dispatch/actions/workflows/update-pages.yml)
+*取名自「洛希极限」（Roche limit）——遥远的全球信号在临界轨道上化作可溯源的星环来信。*
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/roche-letter/)
+[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
-[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~1.9%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
+[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~2.2%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
 
 <p>
@@ -22,18 +24,18 @@
 </p>
 
 <p>
-  <a href="https://archibald-nice.github.io/atlas-dispatch/">在线演示</a> &nbsp;·&nbsp;
+  <a href="https://archibald-nice.github.io/roche-letter/">在线演示</a> &nbsp;·&nbsp;
   <a href="#highlights">核心亮点</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">接入你的信源</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5 分钟部署</a> &nbsp;·&nbsp;
   <a href="#architecture">架构示意</a> &nbsp;·&nbsp;
-  <a href="https://github.com/archibald-nice/atlas-dispatch/issues/new?title=Atlas%20Cloud%20Waitlist&body=Interested%20in%20Atlas%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">云端候补 ↗</a>
+  <a href="https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">云端候补 ↗</a>
 </p>
 
 </div>
 
-<a href="https://archibald-nice.github.io/atlas-dispatch/">
-  <img src="docs/images/hero-globe.png" alt="环讯 Atlas 3D 地理视角" width="100%" />
+<a href="https://archibald-nice.github.io/roche-letter/">
+  <img src="docs/images/hero-globe.png" alt="洛希来信 Roche Letter 3D 地理视角" width="100%" />
 </a>
 
 > [!IMPORTANT]
@@ -67,7 +69,7 @@
       <p align="center"><strong>移动端锁定阅读器</strong> — 在窄屏下完整呈现定位依据、精度标签与原始来源归因。</p>
     </td>
     <td width="50%" valign="middle">
-      <h3>定制你的私人环讯</h3>
+      <h3>定制你的私人洛希来信</h3>
       <ul>
         <li>点击顶部 <strong>+</strong> 接入任意开放信源，并分配自定义 <code>#板块标签</code>（在右侧资讯栏实时过滤）。</li>
         <li>通过 <strong>OPML 2.0</strong> 从 Feedly / Inoreader / NetNewsWire 批量导入订阅 — 文件夹名称自动转为板块标签。</li>
@@ -148,7 +150,7 @@ npm test
 ---
 
 <a id="deploy-your-own-atlas-in-5-minutes"></a>
-## 5 分钟部署你自己的 Atlas
+## 5 分钟部署你自己的洛希来信
 
 1. 在 GitHub 点击 **Use this template**（或 Fork 本仓库）。
 2. 自定义 [`scripts/sources.json`](scripts/sources.json)，或以 [`presets/public-demo.sources.json`](presets/public-demo.sources.json)（可公开再分发的默认目录）为起点；[`presets/personal-global.sources.json`](presets/personal-global.sources.json) 仅用于个人本地阅读，请勿公开部署。

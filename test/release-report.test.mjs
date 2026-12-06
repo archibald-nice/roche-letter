@@ -325,7 +325,7 @@ test('the plain-text report includes columns, timestamps, removals and warnings'
   assert.deepEqual(report.sources.map(row => row.id), ['usgs', 'fed']);
   const text = formatReleaseReport(report);
 
-  assert.match(text, /^环讯 Atlas 快照发布报告\n/);
+  assert.match(text, /^洛希来信 Roche Letter 快照发布报告\n/);
   assert.match(text, /信源：2 个；上期记录：6 条；本期记录：2 条；警告：2 条。/);
   assert.match(text, /信源\s+状态\s+上次成功采集\s+最近尝试\s+上期\s+本期\s+新增\s+移除\s+变更\s+保留\s+未变/);
   assert.match(text, /usgs\s+已移除\s+2026-11-18T08:00:00\.000Z\s+2026-11-18T07:59:00\.000Z\s+4\s+0/);

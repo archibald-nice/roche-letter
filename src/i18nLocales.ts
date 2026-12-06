@@ -2,16 +2,16 @@ import type { Messages } from './i18n.ts';
 
 export const ja: Messages = {
   meta: {
-    title: 'Atlas Dispatch · 世界のいま',
+    title: 'Roche Letter · 世界のいま',
   },
   locale: {
     switchLabel: '表示言語を切り替え',
     switchText: '日本語',
   },
   brand: {
-    primary: 'ATLAS',
-    secondary: 'DISPATCH',
-    homeLabel: 'Atlas Dispatch、グローバル概観に戻る',
+    primary: 'ROCHE',
+    secondary: 'LETTER',
+    homeLabel: 'Roche Letter、グローバル概観に戻る',
     homeTip: 'グローバル概観に戻り表示をリセット',
   },
   chrome: {
@@ -28,7 +28,7 @@ export const ja: Messages = {
     },
     snapshotBadge: 'オフライン版',
     waitlist: 'Cloud',
-    waitlistTip: 'Atlas Cloud 先行登録（クラウド同期・AI 地理抽出・Time Machine）',
+    waitlistTip: 'Roche Cloud 先行登録（クラウド同期・AI 地理抽出・Time Machine）',
     addSource: 'ソース追加',
     addSourceTip: 'RSS・GeoRSS・JSON Feed・GeoJSON の接続または OPML 取込',
     search: '記事を検索',
@@ -189,7 +189,7 @@ export const ja: Messages = {
     footnote: 'これはローカルスナップショットであり全網羅ではありません。機関所在地は発生地と異なり、主張は独立検証を意味しません。',
   },
   modal: {
-    eyebrow: 'ATLAS / フィールドノート',
+    eyebrow: 'ROCHE / フィールドノート',
     close: '閉じる',
   },
   search: {
@@ -257,7 +257,7 @@ export const ja: Messages = {
       escape: '段階的に閉じる',
       tab: 'キーボード移動',
     },
-    cloudTitle: 'Atlas Cloud（近日公開）',
+    cloudTitle: 'Roche Cloud（近日公開）',
     cloudBody: 'ローカル版は永久無料・オフライン・Apache-2.0 です。複数端末同期、AI 地理根拠抽出、多言語スナップショット、Time Machine にご興味があれば先行登録へ。',
     cloudAction: 'Cloud 先行登録',
     legal: 'モーション低減は自動回転を停止し、軽量画質は描画負荷を下げます。全端末での同一フレームレートは保証しません。',
@@ -308,7 +308,7 @@ export const ja: Messages = {
     close: '通知を閉じる',
   },
   fatal: {
-    eyebrow: 'ATLAS / DATA ERROR',
+    eyebrow: 'ROCHE / DATA ERROR',
     title: 'スナップショットを読み込めませんでした。',
     fallback: 'データ形式が無効です。',
     instructions: '新しいビルドを取得するか管理者へお問い合わせください。',
@@ -333,7 +333,7 @@ export const ja: Messages = {
     export: '.md 出力',
   },
   brief: {
-    title: 'Atlas ニュースブリーフ',
+    title: 'Roche Letter ニュースブリーフ',
     snapshot: 'スナップショット時刻 (UTC)',
     count: (count: number) => `記事 · ${count} 件`,
   },
@@ -352,7 +352,7 @@ export const ja: Messages = {
     tooltip: (name: string, group: boolean) => `${group ? '一覧を見る' : '記事を読む'} · ${name}`,
   },
   studio: {
-    title: '自分のフィードを接続し、私設 Atlas を作る。',
+    title: '自分のフィードを接続し、私設 Roche Letter を作る。',
     lede: 'オープン標準に対応。位置情報付きフィードは自動配置され、位置なしフィードは任意で発行元を指定しない限りグローバル扱いになります。',
     companionOn: 'ローカルコンパニオン接続済み：ブラウザ CORS 制限なしで自動検出・取得可能',
     companionOff: 'ブラウザ単体モード：CORS 対応ソースを直接取得、または sources.json を書き出し',
@@ -439,16 +439,16 @@ export const ja: Messages = {
 
 export const es: Messages = {
   meta: {
-    title: 'Atlas Dispatch · El mundo en movimiento',
+    title: 'Roche Letter · El mundo en movimiento',
   },
   locale: {
     switchLabel: 'Cambiar idioma de la interfaz',
     switchText: 'ES',
   },
   brand: {
-    primary: 'ATLAS',
-    secondary: 'DISPATCH',
-    homeLabel: 'Atlas Dispatch, volver a la vista global',
+    primary: 'ROCHE',
+    secondary: 'LETTER',
+    homeLabel: 'Roche Letter, volver a la vista global',
     homeTip: 'Volver a la vista global y restablecer',
   },
   chrome: {
@@ -465,13 +465,13 @@ export const es: Messages = {
     },
     snapshotBadge: 'Edición offline',
     waitlist: 'Cloud',
-    waitlistTip: 'Lista de espera de Atlas Cloud (sincronización, geo-evidencia IA, Time Machine)',
+    waitlistTip: 'Lista de espera de Roche Cloud (sincronización, geo-evidencia IA, Time Machine)',
     addSource: 'Añadir fuente',
     addSourceTip: 'Conectar RSS, GeoRSS, JSON Feed, GeoJSON o importar OPML',
     search: 'Buscar noticias',
     searchTip: 'Buscar en la instantánea actual',
     sources: 'Fuentes y datos',
-    help: 'Cómo usar Atlas',
+    help: 'Cómo usar Roche Letter',
     edition: 'PERSPECTIVA GLOBAL',
     view: {
       globe: '01 / VISTA GEOGRÁFICA',
@@ -626,7 +626,7 @@ export const es: Messages = {
     footnote: 'Instantánea local, no cobertura completa. La sede institucional no equivale al lugar del evento.',
   },
   modal: {
-    eyebrow: 'ATLAS / NOTAS',
+    eyebrow: 'ROCHE / NOTAS',
     close: 'Cerrar ventana',
   },
   search: {
@@ -694,7 +694,7 @@ export const es: Messages = {
       escape: 'Cerrar por capas',
       tab: 'Navegar puntos',
     },
-    cloudTitle: 'Atlas Cloud (Próximamente)',
+    cloudTitle: 'Roche Cloud (Próximamente)',
     cloudBody: 'Esta edición local es gratuita, offline y Apache-2.0. Únete a la lista si buscas sincronización en la nube, geo-evidencia IA, resúmenes multilingües y Time Machine.',
     cloudAction: 'Unirse a Cloud Waitlist',
     legal: 'Movimiento reducido desactiva la rotación; calidad ligera reduce la carga gráfica.',
@@ -745,10 +745,10 @@ export const es: Messages = {
     close: 'Cerrar aviso',
   },
   fatal: {
-    eyebrow: 'ATLAS / ERROR DE DATOS',
+    eyebrow: 'ROCHE / ERROR DE DATOS',
     title: 'No se pudo cargar la instantánea.',
     fallback: 'Formato de datos inválido.',
-    instructions: 'Obtén una copia nueva de Atlas o contacta al mantenedor.',
+    instructions: 'Obtén una copia nueva de Roche Letter o contacta al mantenedor.',
   },
   dates: {
     unknown: 'Hora sin confirmar',
@@ -770,7 +770,7 @@ export const es: Messages = {
     export: 'Exportar .md',
   },
   brief: {
-    title: 'Resumen Atlas Dispatch',
+    title: 'Resumen Roche Letter',
     snapshot: 'Instantánea (UTC)',
     count: (count: number) => `Noticias · ${count}`,
   },
@@ -789,7 +789,7 @@ export const es: Messages = {
     tooltip: (name: string, group: boolean) => `${group ? 'Ver noticias' : 'Leer noticia'} · ${name}`,
   },
   studio: {
-    title: 'Conecta tus fuentes. Crea tu Atlas.',
+    title: 'Conecta tus fuentes. Crea tu Roche Letter.',
     lede: 'Compatible con estándares abiertos. Las fuentes con coordenadas se ubican solas; el resto queda global salvo que indiques sede.',
     companionOn: 'Companion local conectado: descubre feeds sin límites CORS',
     companionOff: 'Modo navegador: conecta feeds con CORS o exporta sources.json',
@@ -876,16 +876,16 @@ export const es: Messages = {
 
 export const de: Messages = {
   meta: {
-    title: 'Atlas Dispatch · Welt in Bewegung',
+    title: 'Roche Letter · Welt in Bewegung',
   },
   locale: {
     switchLabel: 'Oberflächensprache wechseln',
     switchText: 'DE',
   },
   brand: {
-    primary: 'ATLAS',
-    secondary: 'DISPATCH',
-    homeLabel: 'Atlas Dispatch, zurück zur Weltansicht',
+    primary: 'ROCHE',
+    secondary: 'LETTER',
+    homeLabel: 'Roche Letter, zurück zur Weltansicht',
     homeTip: 'Zur Weltansicht zurückkehren',
   },
   chrome: {
@@ -902,7 +902,7 @@ export const de: Messages = {
     },
     snapshotBadge: 'Offline-Ausgabe',
     waitlist: 'Cloud',
-    waitlistTip: 'Atlas Cloud Warteliste (Sync, KI-Geobelege, Time Machine)',
+    waitlistTip: 'Roche Cloud Warteliste (Sync, KI-Geobelege, Time Machine)',
     addSource: 'Quelle hinzufügen',
     addSourceTip: 'RSS, GeoRSS, JSON Feed, GeoJSON verbinden oder OPML importieren',
     search: 'Meldungen suchen',
@@ -1063,7 +1063,7 @@ export const de: Messages = {
     footnote: 'Lokaler Snapshot, keine Vollabdeckung. Herausgebersitz ist kein Ereignisort.',
   },
   modal: {
-    eyebrow: 'ATLAS / FELDNOTIZEN',
+    eyebrow: 'ROCHE / FELDNOTIZEN',
     close: 'Dialog schließen',
   },
   search: {
@@ -1131,7 +1131,7 @@ export const de: Messages = {
       escape: 'Schließen',
       tab: 'Tastaturfokus',
     },
-    cloudTitle: 'Atlas Cloud (Demnächst)',
+    cloudTitle: 'Roche Cloud (Demnächst)',
     cloudBody: 'Diese lokale Edition ist kostenlos, offline und Apache-2.0. Trage dich ein für Cloud-Sync, KI-Geobelege, mehrsprachige Snapshots und Time Machine.',
     cloudAction: 'Zur Cloud-Warteliste',
     legal: 'Reduzierte Bewegung stoppt Auto-Rotation; leichte Qualität spart GPU-Leistung.',
@@ -1182,10 +1182,10 @@ export const de: Messages = {
     close: 'Hinweis schließen',
   },
   fatal: {
-    eyebrow: 'ATLAS / DATENFEHLER',
+    eyebrow: 'ROCHE / DATENFEHLER',
     title: 'Snapshot konnte nicht geladen werden.',
     fallback: 'Ungültiges Datenformat.',
-    instructions: 'Lade eine aktuelle Atlas-Datei oder kontaktiere den Betreiber.',
+    instructions: 'Lade eine aktuelle Roche-Letter-Datei oder kontaktiere den Betreiber.',
   },
   dates: {
     unknown: 'Zeit unbestätigt',
@@ -1207,7 +1207,7 @@ export const de: Messages = {
     export: 'Export .md',
   },
   brief: {
-    title: 'Atlas-Briefing',
+    title: 'Roche-Briefing',
     snapshot: 'Snapshot-Zeit (UTC)',
     count: (count: number) => `Meldungen · ${count}`,
   },
@@ -1226,7 +1226,7 @@ export const de: Messages = {
     tooltip: (name: string, group: boolean) => `${group ? 'Meldungen ansehen' : 'Meldung lesen'} · ${name}`,
   },
   studio: {
-    title: 'Eigene Feeds verbinden. Persönlichen Atlas bauen.',
+    title: 'Eigene Feeds verbinden. Persönlichen Roche Letter bauen.',
     lede: 'Unterstützt offene Standards. Geotagged Feeds landen direkt auf dem Globus; andere bleiben global, außer ein Sitz wird angegeben.',
     companionOn: 'Lokaler Companion aktiv: erkennt Feeds ohne CORS-Limit',
     companionOff: 'Browser-Modus: CORS-Feeds direkt laden oder sources.json exportieren',

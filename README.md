@@ -1,16 +1,18 @@
 <div align="center">
 
-<img src="docs/images/logo.svg" alt="Atlas Dispatch" width="84" height="84" />
+<img src="docs/images/logo.svg" alt="Roche Letter" width="84" height="84" />
 
-# Atlas Dispatch
+# Roche Letter · 洛希来信
 
 **A local-first 3D WebGL2 globe for open news & syndication feeds — evidence-based geolocation, BYO-Feeds, zero backend, single-file offline HTML.**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/atlas-dispatch/)
-[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/atlas-dispatch/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/atlas-dispatch/actions/workflows/update-pages.yml)
+*Named after the Roche limit — where distant global signals resolve into an orbiting ring of verifiable dispatches.*
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/roche-letter/)
+[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
-[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~1.9%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
+[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~2.2%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
 
 <p>
@@ -22,18 +24,18 @@
 </p>
 
 <p>
-  <a href="https://archibald-nice.github.io/atlas-dispatch/">Live Demo</a> &nbsp;·&nbsp;
+  <a href="https://archibald-nice.github.io/roche-letter/">Live Demo</a> &nbsp;·&nbsp;
   <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">BYO Feeds</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5-Min Deploy</a> &nbsp;·&nbsp;
   <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
-  <a href="https://github.com/archibald-nice/atlas-dispatch/issues/new?title=Atlas%20Cloud%20Waitlist&body=Interested%20in%20Atlas%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
+  <a href="https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
 </p>
 
 </div>
 
-<a href="https://archibald-nice.github.io/atlas-dispatch/">
-  <img src="docs/images/hero-globe.png" alt="Atlas Dispatch 3D Geographic View" width="100%" />
+<a href="https://archibald-nice.github.io/roche-letter/">
+  <img src="docs/images/hero-globe.png" alt="Roche Letter 3D Geographic View" width="100%" />
 </a>
 
 > [!IMPORTANT]
@@ -66,7 +68,7 @@
       <p align="center"><strong>Responsive Mobile Reader</strong> — Evidence-tagged locations, precision timestamps, and source attribution on narrow screens.</p>
     </td>
     <td width="50%" valign="middle">
-      <h3>Curate Your Private Atlas</h3>
+      <h3>Curate Your Private Roche Letter</h3>
       <ul>
         <li>Add any open feed via the <strong>+</strong> button and assign custom <code>#board-tags</code> (filtered in real time in the dispatch rail).</li>
         <li>Bulk-import subscriptions from Feedly / Inoreader / NetNewsWire via <strong>OPML 2.0</strong> — folder names automatically become board tags.</li>
@@ -143,7 +145,8 @@ npm test
 
 ---
 
-## Deploy Your Own Atlas in 5 Minutes
+<a id="deploy-your-own-atlas-in-5-minutes"></a>
+## Deploy Your Own Roche Letter in 5 Minutes
 
 1. Click **Use this template** (or fork this repository) on GitHub.
 2. Customize [`scripts/sources.json`](scripts/sources.json) or start from [`presets/public-demo.sources.json`](presets/public-demo.sources.json) (redistributable public catalog) — use [`presets/personal-global.sources.json`](presets/personal-global.sources.json) for personal local reading only.

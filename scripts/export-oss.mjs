@@ -23,21 +23,21 @@ const COPY_FILES = [
 
 const PUBLIC_README = `<div align="center">
 
-<img src="docs/images/logo.svg" alt="Atlas Dispatch" width="84" height="84" />
+<img src="docs/images/logo.svg" alt="Roche Letter" width="84" height="84" />
 
-# Atlas Dispatch
+# Roche Letter · 洛希来信
 
 **A local-first 3D WebGL2 globe for open news & syndication feeds — evidence-based geolocation, BYO-Feeds, zero backend, single-file offline HTML.**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/atlas-dispatch/)
-[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/atlas-dispatch/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/atlas-dispatch/actions/workflows/update-pages.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/roche-letter/)
+[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
-[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~1.9%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
+[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~2.2%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
 
 <p>
-  <a href="https://archibald-nice.github.io/atlas-dispatch/">Live Demo</a> &nbsp;·&nbsp;
+  <a href="https://archibald-nice.github.io/roche-letter/">Live Demo</a> &nbsp;·&nbsp;
   <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">BYO Feeds</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5-Min Deploy</a> &nbsp;·&nbsp;
@@ -47,8 +47,8 @@ const PUBLIC_README = `<div align="center">
 
 </div>
 
-<a href="https://archibald-nice.github.io/atlas-dispatch/">
-  <img src="docs/images/hero-globe.png" alt="Atlas Dispatch 3D Geographic View" width="100%" />
+<a href="https://archibald-nice.github.io/roche-letter/">
+  <img src="docs/images/hero-globe.png" alt="Roche Letter 3D Geographic View" width="100%" />
 </a>
 
 > [!IMPORTANT]
@@ -176,15 +176,15 @@ npm test
 ---
 
 <details id="chinese-overview">
-<summary><strong>中文简介 · 环讯 Atlas（点击展开）</strong></summary>
+<summary><strong>中文简介 · 洛希来信 Roche Letter（点击展开）</strong></summary>
 
-### 环讯 Atlas (Atlas Dispatch)
+### 洛希来信 (Roche Letter)
 
 **本地优先、零后端、单文件离线的 3D 全球资讯地球仪。**
 
 - **地球为主，列表为辅**：WebGL2 粒子地球内置 242 个 Natural Earth 国家与地区轮廓，支持在**地理视图**与**主题空间**（自然地球 / 经济政策 / AI 模型 / 太空探索）之间平滑形变。
 - **有证据才标注**：严格区分**事件发生地**（\`event\`）、**主体关联地**（\`subject\`）与**发布机构所在地**（\`publisher\`）；没有位置证据的信息保留在「全球 / 未定位」，只给日期的来源不伪造时刻与时区。
-- **接入你的信源（私人环讯）**：点击顶部 **+** 即可直连 RSS / Atom / GeoRSS / JSON Feed 1.1 / Point GeoJSON，或直接导入 **OPML 2.0**（目录自动转为自定义 \`#板块标签\`）。桌面端运行 \`npm run companion\` 还可启用带 SSRF 防护的本地伴侣代理与网页 Feed 自动嗅探。
+- **接入你的信源（私人洛希来信）**：点击顶部 **+** 即可直连 RSS / Atom / GeoRSS / JSON Feed 1.1 / Point GeoJSON，或直接导入 **OPML 2.0**（目录自动转为自定义 \`#板块标签\`）。桌面端运行 \`npm run companion\` 还可启用带 SSRF 防护的本地伴侣代理与网页 Feed 自动嗅探。
 - **单文件离线打包**：\`npm run build\` 将全部界面、着色器、地理边界与快照编译为一个约 1.9 MiB 的 \`dist/index.html\`，双击即可离线打开。
 
 \`\`\`sh

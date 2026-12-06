@@ -1,4 +1,4 @@
-# Atlas Dispatch
+# Roche Letter (洛希来信)
 
 > A local-first, zero-backend, single-file offline WebGL2 3D globe for open news and syndication feeds (RSS 2.0, Atom 1.0, RDF, GeoRSS, JSON Feed 1.1, Point GeoJSON, and OPML 2.0) — built with React 19, Three.js, and esbuild under the Apache-2.0 license.
 
@@ -11,14 +11,14 @@
 
 ## Key Links
 
-- [Live Demo (GitHub Pages)](https://archibald-nice.github.io/atlas-dispatch/): Static offline-ready WebGL2 build refreshed every 6 hours.
-- [GitHub Repository](https://github.com/archibald-nice/atlas-dispatch): Source code, issue tracker, and 5-minute template deployment.
-- [Project README (English)](https://github.com/archibald-nice/atlas-dispatch/blob/main/README.md): Overview, BYO-Feeds Studio, and quick start.
-- [Multilingual READMEs](https://github.com/archibald-nice/atlas-dispatch/blob/main/README-zh.md): Simplified Chinese (`README-zh.md`), Japanese (`docs/i18n/README-ja.md`), Spanish (`docs/i18n/README-es.md`), and German (`docs/i18n/README-de.md`).
-- [Operations Guide](https://github.com/archibald-nice/atlas-dispatch/blob/main/docs/OPERATIONS.md): Snapshot refresh, `npm run companion` local CORS relay, and release checks.
-- [Publication & Rights Policy](https://github.com/archibald-nice/atlas-dispatch/blob/main/docs/PUBLICATION.md): Redistribution rules separating public catalog feeds from personal-only feeds.
-- [Public Demo Source Catalog](https://github.com/archibald-nice/atlas-dispatch/blob/main/presets/public-demo.sources.json): Redistributable default public feed catalog.
-- [License (Apache-2.0)](https://github.com/archibald-nice/atlas-dispatch/blob/main/LICENSE): First-party source license; map shapes derive from Natural Earth (public domain).
+- [Live Demo (GitHub Pages)](https://archibald-nice.github.io/roche-letter/): Static offline-ready WebGL2 build refreshed every 6 hours.
+- [GitHub Repository](https://github.com/archibald-nice/roche-letter): Source code, issue tracker, and 5-minute template deployment.
+- [Project README (English)](https://github.com/archibald-nice/roche-letter/blob/main/README.md): Overview, BYO-Feeds Studio, and quick start.
+- [Multilingual READMEs](https://github.com/archibald-nice/roche-letter/blob/main/README-zh.md): Simplified Chinese (`README-zh.md`), Japanese (`docs/i18n/README-ja.md`), Spanish (`docs/i18n/README-es.md`), and German (`docs/i18n/README-de.md`).
+- [Operations Guide](https://github.com/archibald-nice/roche-letter/blob/main/docs/OPERATIONS.md): Snapshot refresh, `npm run companion` local CORS relay, and release checks.
+- [Publication & Rights Policy](https://github.com/archibald-nice/roche-letter/blob/main/docs/PUBLICATION.md): Redistribution rules separating public catalog feeds from personal-only feeds.
+- [Public Demo Source Catalog](https://github.com/archibald-nice/roche-letter/blob/main/presets/public-demo.sources.json): Redistributable default public feed catalog.
+- [License (Apache-2.0)](https://github.com/archibald-nice/roche-letter/blob/main/LICENSE): First-party source license; map shapes derive from Natural Earth (public domain).
 
 ## Quick Start & Self-Hosting
 

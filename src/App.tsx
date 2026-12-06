@@ -40,7 +40,7 @@ import gemmaLicense from '../assets/gemma-docs-license.json';
 // Both entry points replace these expressions at build time.
 declare const process: { env: { NODE_ENV: string; ATLAS_WAITLIST_URL?: string } };
 
-const DEFAULT_WAITLIST_URL = 'https://github.com/archibald-nice/atlas-dispatch/issues/new?title=Atlas%20Cloud%20Waitlist&body=Interested%20in%20Atlas%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A';
+const DEFAULT_WAITLIST_URL = 'https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A';
 const waitlistUrl = process.env.ATLAS_WAITLIST_URL && process.env.ATLAS_WAITLIST_URL.startsWith('https://')
   ? process.env.ATLAS_WAITLIST_URL
   : DEFAULT_WAITLIST_URL;

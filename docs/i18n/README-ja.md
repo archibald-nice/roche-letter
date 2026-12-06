@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="../images/logo.svg" alt="Atlas Dispatch" width="84" height="84" />
+<img src="../images/logo.svg" alt="Roche Letter" width="84" height="84" />
 
-# Atlas Dispatch
+# Roche Letter
 
 **オープンニュースとシンジケーションフィードのためのローカルファースト 3D WebGL2 地球儀 — 根拠に基づく位置マッピング、BYO-Feeds、バックエンド不要、単一オフライン HTML。**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/atlas-dispatch/)
-[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/atlas-dispatch/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/atlas-dispatch/actions/workflows/update-pages.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/roche-letter/)
+[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](../../LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](../../package.json)
 [![Bundle](https://img.shields.io/badge/Offline%20Bundle-~1.9%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
@@ -22,18 +22,18 @@
 </p>
 
 <p>
-  <a href="https://archibald-nice.github.io/atlas-dispatch/">ライブデモ</a> &nbsp;·&nbsp;
+  <a href="https://archibald-nice.github.io/roche-letter/">ライブデモ</a> &nbsp;·&nbsp;
   <a href="#highlights">主な特長</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">自分のフィードを追加</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5分でデプロイ</a> &nbsp;·&nbsp;
   <a href="#architecture">アーキテクチャ</a> &nbsp;·&nbsp;
-  <a href="https://github.com/archibald-nice/atlas-dispatch/issues/new?title=Atlas%20Cloud%20Waitlist&body=Interested%20in%20Atlas%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
+  <a href="https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
 </p>
 
 </div>
 
-<a href="https://archibald-nice.github.io/atlas-dispatch/">
-  <img src="../images/hero-globe.png" alt="Atlas Dispatch 3D 地理ビュー" width="100%" />
+<a href="https://archibald-nice.github.io/roche-letter/">
+  <img src="../images/hero-globe.png" alt="Roche Letter 3D 地理ビュー" width="100%" />
 </a>
 
 > [!IMPORTANT]
@@ -67,7 +67,7 @@
       <p align="center"><strong>レスポンシブリーダー</strong> — 狭い画面でも位置根拠、精度、出典帰属を明瞭に表示。</p>
     </td>
     <td width="50%" valign="middle">
-      <h3>自分だけの Atlas を編む</h3>
+      <h3>自分だけの Roche Letter を編む</h3>
       <ul>
         <li>上部の <strong>+</strong> ボタンから任意のオープンフィードを追加し、カスタム <code>#board-tags</code> を割り当て可能。</li>
         <li>Feedly / Inoreader / NetNewsWire からの <strong>OPML 2.0</strong> 一括インポートに対応（フォルダ名が自動でタグになります）。</li>
@@ -148,7 +148,7 @@ npm test
 ---
 
 <a id="deploy-your-own-atlas-in-5-minutes"></a>
-## 5分で自分専用の Atlas をデプロイ
+## 5分で自分専用の Roche Letter をデプロイ
 
 1. GitHub で **Use this template**（またはフォーク）をクリックします。
 2. [`scripts/sources.json`](../../scripts/sources.json) を編集するか、公開再配布可能な [`presets/public-demo.sources.json`](../../presets/public-demo.sources.json) をベースにします（[`presets/personal-global.sources.json`](../../presets/personal-global.sources.json) は個人のローカル閲覧専用です）。

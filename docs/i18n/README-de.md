@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="../images/logo.svg" alt="Atlas Dispatch" width="84" height="84" />
+<img src="../images/logo.svg" alt="Roche Letter" width="84" height="84" />
 
-# Atlas Dispatch
+# Roche Letter
 
 **Ein Local-First-3D-WebGL2-Globus für offene Nachrichten- und Syndikations-Feeds — evidenzbasierte Geolokalisierung, BYO-Feeds, kein Backend, eine einzige Offline-HTML-Datei.**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/atlas-dispatch/)
-[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/atlas-dispatch/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/atlas-dispatch/actions/workflows/update-pages.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/roche-letter/)
+[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](../../LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](../../package.json)
 [![Bundle](https://img.shields.io/badge/Offline%20Bundle-~1.9%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
@@ -22,18 +22,18 @@
 </p>
 
 <p>
-  <a href="https://archibald-nice.github.io/atlas-dispatch/">Live-Demo</a> &nbsp;·&nbsp;
+  <a href="https://archibald-nice.github.io/roche-letter/">Live-Demo</a> &nbsp;·&nbsp;
   <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">Eigene Feeds (BYO)</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5-Minuten-Deploy</a> &nbsp;·&nbsp;
   <a href="#architecture">Architektur</a> &nbsp;·&nbsp;
-  <a href="https://github.com/archibald-nice/atlas-dispatch/issues/new?title=Atlas%20Cloud%20Waitlist&body=Interested%20in%20Atlas%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
+  <a href="https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
 </p>
 
 </div>
 
-<a href="https://archibald-nice.github.io/atlas-dispatch/">
-  <img src="../images/hero-globe.png" alt="Atlas Dispatch 3D-Globus-Ansicht" width="100%" />
+<a href="https://archibald-nice.github.io/roche-letter/">
+  <img src="../images/hero-globe.png" alt="Roche Letter 3D-Globus-Ansicht" width="100%" />
 </a>
 
 > [!IMPORTANT]
@@ -67,7 +67,7 @@
       <p align="center"><strong>Responsiver Mobile-Reader</strong> — Belegte Orte, präzise Zeitstempel und Quellenangaben auf schmalen Displays.</p>
     </td>
     <td width="50%" valign="middle">
-      <h3>Deinen privaten Atlas kuratieren</h3>
+      <h3>Deinen privaten Roche Letter kuratieren</h3>
       <ul>
         <li>Beliebige offene Feeds über <strong>+</strong> hinzufügen und mit eigenen <code>#board-tags</code> filtern.</li>
         <li>Massenimport aus Feedly / Inoreader / NetNewsWire per <strong>OPML 2.0</strong> — Ordnernamen werden automatisch zu Tags.</li>
@@ -148,7 +148,7 @@ npm test
 ---
 
 <a id="deploy-your-own-atlas-in-5-minutes"></a>
-## Eigenen Atlas in 5 Minuten deployen
+## Eigenen Roche Letter in 5 Minuten deployen
 
 1. Auf GitHub **Use this template** klicken (oder forken).
 2. [`scripts/sources.json`](../../scripts/sources.json) anpassen oder von [`presets/public-demo.sources.json`](../../presets/public-demo.sources.json) starten (frei weiterverbreitbarer Katalog; [`presets/personal-global.sources.json`](../../presets/personal-global.sources.json) ist nur für das persönliche lokale Lesen bestimmt).

@@ -14,16 +14,16 @@ export const LOCALE_STORAGE_KEY = 'atlas-locale';
 
 const zh = {
   meta: {
-    title: '环讯 Atlas · 世界正在发生',
+    title: '洛希来信 · 世界正在发生',
   },
   locale: {
     switchLabel: '切换界面语言',
     switchText: '中文',
   },
   brand: {
-    primary: '环讯',
-    secondary: 'ATLAS',
-    homeLabel: '环讯 Atlas，返回全球概览',
+    primary: '洛希来信',
+    secondary: 'ROCHE',
+    homeLabel: '洛希来信 Roche Letter，返回全球概览',
     homeTip: '返回全球概览并重置视图',
   },
   chrome: {
@@ -40,7 +40,7 @@ const zh = {
     },
     snapshotBadge: '离线资讯',
     waitlist: '云端候补',
-    waitlistTip: '加入 Atlas Cloud 候补名单（云同步、AI 地理落点、时光机）',
+    waitlistTip: '加入 Roche Cloud 候补名单（云同步、AI 地理落点、时光机）',
     addSource: '接入信源',
     addSourceTip: '接入 RSS、GeoRSS、JSON Feed、GeoJSON 或导入 OPML',
     search: '搜索资讯',
@@ -201,7 +201,7 @@ const zh = {
     footnote: '本地资讯快照，不代表完整报道覆盖。机构所在地不等于事件发生地；研究或发布方的主张不等于独立验证。',
   },
   modal: {
-    eyebrow: 'ATLAS / 现场笔记',
+    eyebrow: 'ROCHE / 现场笔记',
     close: '关闭弹窗',
   },
   search: {
@@ -269,7 +269,7 @@ const zh = {
       escape: '逐层关闭阅读或筛选',
       tab: '键盘选择光点与资讯',
     },
-    cloudTitle: 'Atlas Cloud（即将推出）',
+    cloudTitle: 'Roche Cloud（即将推出）',
     cloudBody: '当前开源离线版永久免费、零后端零追踪。如果你期待多端云同步、无坐标信源 AI 证据落点、多语种每日快照与时光机分析，欢迎加入候补名单。',
     cloudAction: '加入云端候补',
     legal: '减少动态效果可关闭自动运动；轻量画质降低绘制成本。未声称在所有设备达到同一帧率。',
@@ -320,10 +320,10 @@ const zh = {
     close: '关闭提示',
   },
   fatal: {
-    eyebrow: 'ATLAS / 数据错误',
+    eyebrow: 'ROCHE / 数据错误',
     title: '这份快照未能载入。',
     fallback: '数据格式不正确。',
-    instructions: '请重新获取 Atlas 页面或联系维护者。',
+    instructions: '请重新获取洛希来信页面或联系维护者。',
   },
   dates: {
     unknown: '时间未确认',
@@ -345,7 +345,7 @@ const zh = {
     export: '导出 .md',
   },
   brief: {
-    title: 'Atlas 资讯简报',
+    title: '洛希来信简报',
     snapshot: '快照时间（UTC）',
     count: (count: number) => `共 ${count} 条资讯`,
   },
@@ -364,7 +364,7 @@ const zh = {
     tooltip: (name: string, group: boolean) => `${group ? '查看线索' : '阅读资讯'} · ${name}`,
   },
   studio: {
-    title: '接入你的信源，组装私人环讯。',
+    title: '接入你的信源，组装私人洛希来信。',
     lede: '支持标准开放订阅格式；有坐标的源自动落点，无坐标的源也可手动标注发布机构位置或留在「全球／未定位」。',
     companionOn: '已连接本地伴侣服务：可直接嗅探网页 Feed 并绕过跨域限制',
     companionOff: '纯前端模式：支持直连开放 CORS 的源；遇跨域拦截可导出配置或运行本地伴侣',
@@ -453,16 +453,16 @@ export type Messages = typeof zh;
 
 const en: Messages = {
   meta: {
-    title: 'Atlas Dispatch · The world in motion',
+    title: 'Roche Letter · The world in motion',
   },
   locale: {
     switchLabel: 'Switch interface language',
     switchText: 'EN',
   },
   brand: {
-    primary: 'ATLAS',
-    secondary: 'DISPATCH',
-    homeLabel: 'Atlas Dispatch, return to global overview',
+    primary: 'ROCHE',
+    secondary: 'LETTER',
+    homeLabel: 'Roche Letter, return to global overview',
     homeTip: 'Return to the global overview and reset the view',
   },
   chrome: {
@@ -479,13 +479,13 @@ const en: Messages = {
     },
     snapshotBadge: 'Offline edition',
     waitlist: 'Cloud',
-    waitlistTip: 'Join the Atlas Cloud waitlist (hosted sync, AI geo-evidence, Time Machine)',
+    waitlistTip: 'Join the Roche Cloud waitlist (hosted sync, AI geo-evidence, Time Machine)',
     addSource: 'Add source',
     addSourceTip: 'Connect RSS, GeoRSS, JSON Feed, GeoJSON, or import OPML',
     search: 'Search dispatches',
     searchTip: 'Search within the current snapshot',
     sources: 'Sources and data notes',
-    help: 'How to use Atlas',
+    help: 'How to use Roche Letter',
     edition: 'THE WORLD, IN PERSPECTIVE',
     view: {
       globe: '01 / GEOGRAPHIC VIEW',
@@ -640,7 +640,7 @@ const en: Messages = {
     footnote: 'This is a local news snapshot, not complete coverage. An institution’s location is not the event location; a claim by a researcher or publisher is not independent verification.',
   },
   modal: {
-    eyebrow: 'ATLAS / FIELD NOTES',
+    eyebrow: 'ROCHE / FIELD NOTES',
     close: 'Close dialog',
   },
   search: {
@@ -708,7 +708,7 @@ const en: Messages = {
       escape: 'Close reading or filters step by step',
       tab: 'Select points and dispatches by keyboard',
     },
-    cloudTitle: 'Atlas Cloud (Coming Soon)',
+    cloudTitle: 'Roche Cloud (Coming Soon)',
     cloudBody: 'This local-first edition is free, offline-capable, and Apache-2.0 open source. Join the waitlist for hosted sync, AI geo-evidence, multilingual daily snapshots, and Time Machine.',
     cloudAction: 'Join Cloud Waitlist',
     legal: 'Reduced motion disables automatic movement; light quality lowers rendering cost. No claim is made that every device reaches the same frame rate.',
@@ -759,10 +759,10 @@ const en: Messages = {
     close: 'Close notification',
   },
   fatal: {
-    eyebrow: 'ATLAS / DATA ERROR',
+    eyebrow: 'ROCHE / DATA ERROR',
     title: 'This snapshot could not be loaded.',
     fallback: 'The data format is invalid.',
-    instructions: 'Get a fresh copy of Atlas or contact the maintainer.',
+    instructions: 'Get a fresh copy of Roche Letter or contact the maintainer.',
   },
   dates: {
     unknown: 'Time unconfirmed',
@@ -784,7 +784,7 @@ const en: Messages = {
     export: 'Export .md',
   },
   brief: {
-    title: 'Atlas Dispatch Brief',
+    title: 'Roche Letter Brief',
     snapshot: 'Snapshot timestamp (UTC)',
     count: (count: number) => `Dispatches · ${count}`,
   },
@@ -803,7 +803,7 @@ const en: Messages = {
     tooltip: (name: string, group: boolean) => `${group ? 'View events' : 'Read event'} · ${name}`,
   },
   studio: {
-    title: 'Bring your own feeds. Build a personal Atlas.',
+    title: 'Bring your own feeds. Build a personal Roche Letter.',
     lede: 'Supports open syndication standards. Geo-tagged feeds pin automatically; non-geo feeds stay global unless you declare a publisher location.',
     companionOn: 'Local companion connected: auto-discovers site feeds without browser CORS limits',
     companionOff: 'Browser-only mode: connects CORS-enabled feeds live, or exports sources.json for local/Pages refresh',
@@ -1251,7 +1251,7 @@ const englishSourceRights: Record<string, string> = {
   '欧洲航天局（ESA）RSS 供个人非商业信息订阅阅读；未经 ESA 事先书面授权不得商业利用、大范围再分发或冒充官方背书。本产品仅作本地个人阅读展示标题、短摘要与原文链接。':
     'European Space Agency (ESA) RSS feeds are provided for personal, non-commercial informational reading; commercial exploitation, broad redistribution, or implied endorsement requires prior written authorization from ESA. This local reader displays titles, short summaries, and official links.',
   'Google DeepMind 官方 google-gemma/docs 文档源码以 Apache-2.0 授权。环讯提取发布条目、保留来源短描述并生成中文标题；完整许可证随离线页面提供。仅记录官方文档明确的模型发布，不下载模型、图片或全文；文档许可不等于各模型权重许可，亦不代表 Google 背书。':
-    'Official Google DeepMind google-gemma/docs documentation source is licensed under Apache-2.0. Atlas extracts release entries, retains short source descriptions, and adds Chinese titles; the full license is bundled with this offline page. Only documented official model releases are listed without downloading weights, images, or full docs; the documentation license does not govern model weight licenses or imply Google endorsement.',
+    'Official Google DeepMind google-gemma/docs documentation source is licensed under Apache-2.0. Roche Letter extracts release entries, retains short source descriptions, and adds Chinese titles; the full license is bundled with this offline page. Only documented official model releases are listed without downloading weights, images, or full docs; the documentation license does not govern model weight licenses or imply Google endorsement.',
   'USGS 地震目录通常属美国政府公开数据，可复制与再分发并须署名 USGS；本公开候选只保留结构化地震元数据，不据震级推断伤亡、破坏或灾害严重程度。第三方内容除外。':
     'USGS earthquake catalogs are generally U.S. government public data eligible for copying and redistribution with attribution to USGS; this public candidate retains only structured earthquake metadata and does not infer casualties, damage, or hazard severity from magnitude. Excludes third-party content.',
   '美联储理事会网站内容除特别标注外属公有领域，可复制与分发，但须注明理事会为来源；第三方材料、照片、图形及印章/徽标除外。本公开候选只链接官方新闻稿，不转载标题或摘要。':

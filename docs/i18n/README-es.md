@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="../images/logo.svg" alt="Atlas Dispatch" width="84" height="84" />
+<img src="../images/logo.svg" alt="Roche Letter" width="84" height="84" />
 
-# Atlas Dispatch
+# Roche Letter
 
 **Un globo terráqueo 3D WebGL2 local-first para fuentes abiertas y sindicación — geolocalización basada en evidencia, BYO-Feeds, sin backend y HTML offline en un solo archivo.**
 
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/atlas-dispatch/)
-[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/atlas-dispatch/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/atlas-dispatch/actions/workflows/update-pages.yml)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/roche-letter/)
+[![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](../../LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](../../package.json)
 [![Bundle](https://img.shields.io/badge/Offline%20Bundle-~1.9%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
@@ -22,18 +22,18 @@
 </p>
 
 <p>
-  <a href="https://archibald-nice.github.io/atlas-dispatch/">Demo en vivo</a> &nbsp;·&nbsp;
+  <a href="https://archibald-nice.github.io/roche-letter/">Demo en vivo</a> &nbsp;·&nbsp;
   <a href="#highlights">Características</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">Tus propias fuentes</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">Despliegue en 5 min</a> &nbsp;·&nbsp;
   <a href="#architecture">Arquitectura</a> &nbsp;·&nbsp;
-  <a href="https://github.com/archibald-nice/atlas-dispatch/issues/new?title=Atlas%20Cloud%20Waitlist&body=Interested%20in%20Atlas%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
+  <a href="https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
 </p>
 
 </div>
 
-<a href="https://archibald-nice.github.io/atlas-dispatch/">
-  <img src="../images/hero-globe.png" alt="Vista geográfica 3D de Atlas Dispatch" width="100%" />
+<a href="https://archibald-nice.github.io/roche-letter/">
+  <img src="../images/hero-globe.png" alt="Vista geográfica 3D de Roche Letter" width="100%" />
 </a>
 
 > [!IMPORTANT]
@@ -67,7 +67,7 @@
       <p align="center"><strong>Lector móvil adaptable</strong> — Ubicaciones con evidencia, marcas de tiempo precisas y atribución clara en pantallas pequeñas.</p>
     </td>
     <td width="50%" valign="middle">
-      <h3>Crea tu Atlas privado</h3>
+      <h3>Crea tu Roche Letter privado</h3>
       <ul>
         <li>Añade cualquier fuente abierta con el botón <strong>+</strong> y organiza con tus propias <code>#etiquetas</code>.</li>
         <li>Importación masiva desde Feedly / Inoreader / NetNewsWire mediante <strong>OPML 2.0</strong> (las carpetas se convierten en etiquetas).</li>
@@ -148,7 +148,7 @@ npm test
 ---
 
 <a id="deploy-your-own-atlas-in-5-minutes"></a>
-## Despliega tu propio Atlas en 5 minutos
+## Despliega tu propio Roche Letter en 5 minutos
 
 1. Pulsa **Use this template** (o haz fork) en GitHub.
 2. Personaliza [`scripts/sources.json`](../../scripts/sources.json) o parte de [`presets/public-demo.sources.json`](../../presets/public-demo.sources.json) (catálogo público redistribuible; usa [`presets/personal-global.sources.json`](../../presets/personal-global.sources.json) solo para lectura personal local).

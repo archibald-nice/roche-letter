@@ -448,7 +448,7 @@ export function exportOpml(sources: readonly SourceStatus[], customConfigs: read
     seen.add(src.url);
     lines.push(`      <outline type="rss" text="${esc(src.name)}" title="${esc(src.name)}" xmlUrl="${esc(src.url)}" />`);
   }
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>Atlas Dispatch Feeds</title></head>\n  <body>\n    <outline text="Atlas Feeds" title="Atlas Feeds">\n${lines.join('\n')}\n    </outline>\n  </body>\n</opml>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>Roche Letter Feeds</title></head>\n  <body>\n    <outline text="Roche Feeds" title="Roche Feeds">\n${lines.join('\n')}\n    </outline>\n  </body>\n</opml>\n`;
 }
 
 export function configToCatalogEntry(config: CustomSourceConfig): Record<string, unknown> {

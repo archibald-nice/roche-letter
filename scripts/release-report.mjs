@@ -162,7 +162,7 @@ export function formatReleaseReport(report) {
   const removedSources = report.sources.filter(row => row.status === 'removed').map(row => row.id);
 
   const lines = [
-    '环讯 Atlas 快照发布报告',
+    '洛希来信 Roche Letter 快照发布报告',
     '',
     `信源：${report.sources.length} 个；上期记录：${totalPrevious} 条；本期记录：${totalCurrent} 条；警告：${report.warnings.length} 条。`,
     '',
