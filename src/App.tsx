@@ -488,8 +488,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       scene.current = new AtlasScene({ canvas: canvas.current, overlay: overlay.current,
         onReady: () => setSceneReady(true), onError: message => setSceneError(message),
         onPick: (id, groupIds) => {
-          if (groupIds.length > 1) { setEventGroup({ kind: 'place', ids: groupIds }); openRail(); }
-          else { setSelectedId(id); setPinnedEvent(null); markEventRead(id); }
+          if (groupIds.length > 1) {
+            setSelectedId(null);
+            setPinnedEvent(null);
+            setEventGroup({ kind: 'place', ids: groupIds });
+            openRail();
+          } else { setSelectedId(id); setPinnedEvent(null); markEventRead(id); }
         },
       });
     } catch (error) { setSceneError(error instanceof Error ? error.message : messages[localeRef.current].scene.initError); }

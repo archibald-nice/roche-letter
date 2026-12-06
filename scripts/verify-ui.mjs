@@ -278,6 +278,20 @@ async function run() {
     await page.keyboard.press('Escape');
     await readingPills.nth(0).click();
 
+    // Clicking a multi-event globe marker replaces the open Reader with its dispatch list.
+    await page.locator('.event-row').first().click();
+    await page.waitForSelector('.reader');
+    const multiEventMarker = page.locator('.atlas-marker[data-count]:not([data-count="0"], [data-count="1"]):visible').first();
+    await multiEventMarker.click();
+    assert.equal(await page.locator('.reader').count(), 0, 'Picking a multi-event marker should close Reader');
+    const placeRail = page.locator('.dispatch-rail.is-open');
+    await placeRail.waitFor();
+    const returnLink = placeRail.locator('.return-link');
+    await returnLink.waitFor();
+    assert.ok((await placeRail.locator('.event-row').count()) > 1, 'Place rail should list multiple dispatches');
+    await returnLink.click();
+    assert.equal(await returnLink.count(), 0, 'Returning should clear the place group');
+
     // Source Studio: 6 built-in presets, plus offline metadata edit & Refresh All on seeded custom source
     await page.locator('.add-source-trigger').click();
     await page.waitForSelector('.modal--studio');
