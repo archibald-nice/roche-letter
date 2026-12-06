@@ -12,6 +12,7 @@ const OPEN_EXTRA_PUBLIC_SOURCES = new Set(['eonet', 'gdacs', 'rba']);
 
 const COPY_DIRS = ['src', 'assets', 'scripts', 'presets', 'test', 'docs'];
 const COPY_FILES = [
+  '.env.example',
   '.gitattributes',
   '.gitignore',
   'LICENSE',
@@ -165,6 +166,13 @@ npm test
 2. Customize [\`scripts/sources.json\`](scripts/sources.json) or copy a starter pack from [\`presets/\`](presets/) (Global Public Science, Tech & Labs, Central Banks & Policy).
 3. Enable **Settings → Pages → Build and deployment → GitHub Actions**.
 4. [\`update-pages.yml\`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds every **6 hours**, retains the last valid snapshot if upstream feeds fail, and publishes to your GitHub Pages URL.
+
+### Optional five-language snapshot
+
+Build-time LLM enrichment adds dispatch translations in \`zh-CN\`, \`en\`, \`ja\`, \`es\`, and \`de\` to the offline snapshot. In the language menu, choose **Original** for the default dispatch text, **Match UI** to follow the interface language, or **English** to prefer English. Missing translations fall back to the default text.
+
+- **GitHub Actions** — Under **Settings → Secrets and variables → Actions**, add \`LLM_API_KEY\` as a repository secret and set \`LLM_BASE_URL\`, \`LLM_MODEL\`, and \`LLM_MAX_ITEMS\` as repository variables. \`actions/cache\` restores prior enrichment so unchanged entries can skip repeat API calls. Without a key, enrichment exits successfully and the build continues.
+- **Local CLI** — Run \`cp .env.example .env.local\`, then set \`LLM_API_KEY\` and your provider settings in \`.env.local\`. Run \`npm run enrich:llm\` before \`npm run build\` to bundle the enriched snapshot.
 
 ---
 

@@ -168,28 +168,31 @@ test('isEnrichableEvent skips editorial records and records with all five transl
   assert.notEqual(cacheKeyForEvent(events[1]), cacheKeyForEvent({ ...events[1], titleOriginal: 'Changed' }));
 });
 
-test('CLI exits 0 and leaves snapshot untouched when LLM_API_KEY is unset', async t => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'atlas-llm-skip-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const snapshotPath = path.join(dir, 'snapshot.json');
-  const raw = `${JSON.stringify(sampleSnapshot(), null, 2)}\n`;
-  await writeFile(snapshotPath, raw, 'utf8');
+for (const [scenario, useEnvFileFlag] of [['without an env file flag', false], ['with a missing optional env file', true]]) {
+  test(`CLI ${scenario} exits 0 and leaves snapshot untouched when LLM_API_KEY is unset`, async t => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'atlas-llm-skip-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const snapshotPath = path.join(dir, 'snapshot.json');
+    const raw = `${JSON.stringify(sampleSnapshot(), null, 2)}\n`;
+    await writeFile(snapshotPath, raw, 'utf8');
 
-  const env = { ...process.env };
-  delete env.LLM_API_KEY;
-  const result = await new Promise(resolve => {
-    execFile(
-      process.execPath,
-      [path.join(project, 'scripts/enrich-llm.mjs'), '--snapshot', snapshotPath, '--cache', path.join(dir, 'cache.json')],
-      { env, timeout: 10_000 },
-      (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }),
-    );
+    const env = { ...process.env };
+    delete env.LLM_API_KEY;
+    const nodeArgs = useEnvFileFlag ? [`--env-file-if-exists=${path.join(dir, 'missing.env')}`] : [];
+    const result = await new Promise(resolve => {
+      execFile(
+        process.execPath,
+        [...nodeArgs, path.join(project, 'scripts/enrich-llm.mjs'), '--snapshot', snapshotPath, '--cache', path.join(dir, 'cache.json')],
+        { env, timeout: 10_000 },
+        (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }),
+      );
+    });
+
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /skipped: LLM_API_KEY not set/);
+    assert.equal(await readFile(snapshotPath, 'utf8'), raw);
   });
-
-  assert.equal(result.code, 0);
-  assert.match(result.stdout, /skipped: LLM_API_KEY not set/);
-  assert.equal(await readFile(snapshotPath, 'utf8'), raw);
-});
+}
 
 function modelResponse(payload) {
   return Response.json({ choices: [{ message: { content: JSON.stringify(payload) } }] });

@@ -17,7 +17,7 @@
     "oss:export": "node scripts/export-oss.mjs",
     "sources:list": "node scripts/refresh.mjs --list",
     "refresh": "node scripts/refresh.mjs",
-    "enrich:llm": "node scripts/enrich-llm.mjs",
+    "enrich:llm": "node --env-file-if-exists=.env.local scripts/enrich-llm.mjs",
     "test": "node --test test/*.test.mjs",
     "verify:ui": "node scripts/verify-ui.mjs"
   },

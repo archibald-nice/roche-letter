@@ -157,6 +157,13 @@ npm test
 3. 在仓库开启 **Settings → Pages → Build and deployment → GitHub Actions**。
 4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、每 **6 小时**刷新一次快照（上游失败时自动保留上一份有效快照），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。（可选：在仓库变量设置 `ATLAS_WAITLIST_URL` 可自定义顶栏云端候补跳转链接，未设置时默认指向 GitHub Issues。）
 
+### 可选五语快照
+
+构建时可通过 LLM 为离线快照添加 `zh-CN`、`en`、`ja`、`es` 和 `de` 五种语言的资讯译文。在语言菜单中，选 **原语** 查看默认资讯文本，选 **同步界面** 跟随界面语言，或选 **英语** 优先显示英文。译文缺失时回退到默认文本。
+
+- **GitHub Actions** — 在 **Settings → Secrets and variables → Actions** 中，将 `LLM_API_KEY` 添加为仓库 Secret，将 `LLM_BASE_URL`、`LLM_MODEL` 和 `LLM_MAX_ITEMS` 设置为仓库 Variables。`actions/cache` 恢复已有译文，内容未变的条目可跳过重复 API 调用。未配置密钥时，脚本正常退出，构建继续。
+- **本地 CLI** — 执行 `cp .env.example .env.local`，在 `.env.local` 中填写 `LLM_API_KEY` 和供应商配置。在 `npm run build` 前运行 `npm run enrich:llm`，即可将译文打包进快照。
+
 ---
 
 ## 开源协议与边界
