@@ -87,25 +87,18 @@ async function launchChromium(chromium, softwareGl) {
   const useMetal = process.platform === 'darwin' && !softwareGl;
   if (!useMetal) {
     return {
-      browser: await chromium.launch({ headless: true }),
+      browser: await chromium.launch({ headless: true, timeout: 5000 }),
       glMode: softwareGl ? 'software' : 'default',
     };
   }
 
-  try {
-    const browser = await chromium.launch({
-      headless: true,
-      args: ['--use-gl=angle', '--use-angle=metal'],
-    });
-    return { browser, glMode: 'metal' };
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    console.warn(`[verify:ui] Metal launch unavailable (${reason}); retrying with default headless GL args.`);
-    return {
-      browser: await chromium.launch({ headless: true }),
-      glMode: 'default-fallback',
-    };
-  }
+  const browser = await chromium.launch({
+    headless: true,
+    timeout: 5000,
+    ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
+    args: ['--use-gl=angle', '--use-angle=metal'],
+  });
+  return { browser, glMode: 'metal' };
 }
 
 async function createOfflineContext(browser, options, errors, blockedRequests) {
@@ -115,7 +108,7 @@ async function createOfflineContext(browser, options, errors, blockedRequests) {
     reducedMotion: 'reduce',
   });
   context.setDefaultTimeout(5000);
-  context.setDefaultNavigationTimeout(8000);
+  context.setDefaultNavigationTimeout(5000);
   await context.route(/^https?:\/\//i, route => {
     blockedRequests.push(route.request().url());
     return route.abort();
@@ -133,6 +126,17 @@ async function createOfflineContext(browser, options, errors, blockedRequests) {
   };
 }
 
+async function findCanvasPoint(page, x, y) {
+  const point = await page.evaluate(({ x, y }) => {
+    for (let offset = 0; offset <= 100; offset += 10) {
+      if (document.elementFromPoint(x, y + offset)?.matches('canvas[data-ready="true"]')) return { x, y: y + offset };
+    }
+    return null;
+  }, { x, y });
+  assert.ok(point, 'Expected exposed canvas near the center of the viewport');
+  return point;
+}
+
 async function verifyGlobeDrag(page) {
   const markerPositions = () => page.evaluate(async () => {
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
@@ -141,9 +145,10 @@ async function verifyGlobeDrag(page) {
   const canvas = page.locator('canvas[data-ready="true"]');
   const { mouse } = page;
   const initial = await markerPositions();
-  await mouse.move(620, 260);
+  const start = await findCanvasPoint(page, 620, 260);
+  await mouse.move(start.x, start.y);
   await mouse.down();
-  await mouse.move(720, 260);
+  await mouse.move(start.x + 100, start.y);
   const dragged = await markerPositions();
   assert.notDeepEqual(dragged, initial, 'Dragging should rotate the globe');
 
@@ -154,7 +159,8 @@ async function verifyGlobeDrag(page) {
     }
   });
   await mouse.up();
-  await mouse.move(820, 260);
+  const restart = await findCanvasPoint(page, 820, 260);
+  await mouse.move(restart.x, restart.y);
   assert.deepEqual(await markerPositions(), dragged, 'Hover after a missed release must not rotate the globe');
 
   await mouse.down();
@@ -162,12 +168,116 @@ async function verifyGlobeDrag(page) {
   await canvas.evaluate(element => {
     element.addEventListener('pointermove', event => element.releasePointerCapture(event.pointerId), { once: true });
   });
-  await mouse.move(720, 260);
+  await mouse.move(restart.x - 100, restart.y);
   const beforeCaptureLoss = await markerPositions();
   assert.notDeepEqual(beforeCaptureLoss, dragged, 'The next drag should rotate without a reload');
-  await mouse.move(620, 260);
+  await mouse.move(restart.x - 200, restart.y);
   assert.deepEqual(await markerPositions(), beforeCaptureLoss, 'Losing pointer capture must end the drag even with the button held');
   await mouse.up();
+}
+
+async function verifySourceAnchor(trigger, dropdown) {
+  const triggerBox = await trigger.boundingBox();
+  const dropdownBox = await dropdown.boundingBox();
+  assert.ok(triggerBox && dropdownBox, 'Source trigger and dropdown should both be visible');
+  assert.equal(dropdownBox.x, triggerBox.x, 'Source dropdown should align with its trigger');
+  assert.ok(Math.abs(dropdownBox.y - (triggerBox.y + triggerBox.height + 6)) < 1, 'Source dropdown should open directly below its trigger');
+  return dropdownBox;
+}
+
+async function verifyDesktopSourceFilter(page) {
+  const scope = page.locator('.source-scope--desktop');
+  const quick = scope.locator('.source-scope-quick');
+  const quickPills = quick.locator('button');
+  const quickCount = await quickPills.count();
+  assert.ok(quickCount >= 5 && quickCount <= 10, `Expected 5–10 quick source pills, got ${quickCount}`);
+  const quickBox = await quick.boundingBox();
+  const heroBox = await page.locator('.hero-copy').boundingBox();
+  assert.ok(quickBox && heroBox && quickBox.y + quickBox.height <= heroBox.y, 'Quick source pills should fit above the desktop hero');
+  assert.equal(await quick.evaluate(group => group.scrollHeight <= group.clientHeight), true, 'Desktop quick pills should fit without clipping at 1440×900');
+
+  const trigger = scope.locator('.source-scope-trigger');
+  const allLabel = await trigger.textContent();
+  const firstPill = quickPills.first();
+  await firstPill.click();
+  assert.equal(await firstPill.getAttribute('aria-pressed'), 'true');
+  assert.match(await trigger.textContent(), /1/, 'The trigger should show one selected source');
+  await firstPill.click();
+  assert.equal(await firstPill.getAttribute('aria-pressed'), 'false');
+  assert.equal(await trigger.textContent(), allLabel);
+
+  const dropdown = scope.locator('.source-scope-body');
+  const search = dropdown.locator('input[type="search"]');
+  const options = dropdown.locator('.source-scope-options button');
+  const all = dropdown.locator('.source-scope-all');
+  await trigger.click();
+  await verifySourceAnchor(trigger, dropdown);
+  await page.waitForFunction(() => document.activeElement?.matches('.source-scope--desktop input[type="search"]'));
+  const fullCount = await options.count();
+  await page.keyboard.type('USGS');
+  const filteredCount = await options.count();
+  assert.ok(filteredCount > 0 && filteredCount < fullCount, 'Typing in source search should narrow the option list');
+  assert.equal(await all.isVisible(), false, 'The All sources row should be hidden during search');
+  assert.equal(await trigger.textContent(), allLabel, 'Typing should leave the source selection alone');
+  await search.dispatchEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true });
+  assert.equal(await search.inputValue(), 'USGS', 'Escape during IME composition should leave the search query in place');
+
+  await options.first().click();
+  const selectedId = await options.first().getAttribute('data-source-id');
+  assert.equal(await options.first().getAttribute('aria-pressed'), 'true');
+  await page.keyboard.press('Escape');
+  assert.equal(await search.inputValue(), '');
+  assert.equal(await dropdown.getAttribute('data-open'), 'true');
+  assert.equal(await search.evaluate(input => input === document.activeElement), true);
+  assert.equal(await dropdown.locator(`[data-source-id="${selectedId}"]`).getAttribute('aria-pressed'), 'true', 'Clearing search should keep the selected source');
+  await page.keyboard.press('Escape');
+  assert.equal(await dropdown.getAttribute('data-open'), 'false');
+  assert.equal(await trigger.evaluate(button => button === document.activeElement), true);
+  const selectedPill = quick.locator(`[data-quick-source="${selectedId}"]`);
+  assert.equal(await selectedPill.getAttribute('aria-pressed'), 'true');
+
+  await trigger.click();
+  const quickIds = await quickPills.evaluateAll(buttons => buttons.map(button => button.dataset.quickSource));
+  const optionIds = await options.evaluateAll(buttons => buttons.map(button => button.dataset.sourceId));
+  const otherId = optionIds.find(id => !quickIds.includes(id)) ?? optionIds.find(id => id !== selectedId);
+  assert.ok(otherId, 'Expected a second source to select');
+  await search.fill(otherId);
+  await dropdown.locator(`[data-source-id="${otherId}"]`).click();
+  const outside = await findCanvasPoint(page, 720, 320);
+  await page.mouse.click(outside.x, outside.y);
+  assert.equal(await dropdown.getAttribute('data-open'), 'false', 'A canvas click should dismiss the dropdown');
+  const promoted = quick.locator(`[data-quick-source="${otherId}"]`);
+  assert.equal(await promoted.getAttribute('aria-pressed'), 'true', 'A selected source outside the initial top ten should get a quick pill');
+  assert.equal(await quick.locator('button[aria-pressed="true"]').count(), 2, 'Searching for another source should keep the earlier selection');
+  await promoted.click();
+  assert.equal(await selectedPill.getAttribute('aria-pressed'), 'true', 'A quick pill should deselect only its own source');
+
+  await trigger.click();
+  await search.fill('no-matching-source-000');
+  assert.equal(await dropdown.locator('.source-scope-empty').isVisible(), true);
+  await dropdown.locator('.source-scope-status-reset').click();
+  assert.equal(await trigger.textContent(), allLabel);
+  assert.equal(await search.inputValue(), 'no-matching-source-000', 'Resetting selection should keep the search query');
+  await dropdown.locator('.source-scope-search button').click();
+  assert.equal(await search.inputValue(), '');
+  await search.fill('USGS');
+  await page.locator('.board-nav button').nth(1).click();
+  await trigger.click();
+  assert.equal(await search.inputValue(), '', 'Changing boards should clear source search');
+  await page.locator('.board-nav button').first().click();
+
+  await page.setViewportSize({ width: 1440, height: 760 });
+  const compactBox = await quick.boundingBox();
+  const compactHeroBox = await page.locator('.hero-copy').boundingBox();
+  assert.ok(compactBox && compactHeroBox && compactBox.height <= 74 && compactBox.y + compactBox.height <= compactHeroBox.y, 'Compact desktop pills should fit above the hero');
+  assert.equal(await quick.evaluate(group => {
+    const bottom = group.getBoundingClientRect().bottom;
+    return [...group.children].every(pill => {
+      const rect = pill.getBoundingClientRect();
+      return rect.bottom <= bottom || rect.top >= bottom;
+    });
+  }), true, 'Compact desktop should show complete rows of pills');
+  await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 async function run() {
@@ -211,6 +321,7 @@ async function run() {
     await page.waitForSelector('canvas[data-ready="true"]');
     assert.equal(await page.locator('.gpu-notice').count(), 0, 'WebGL2 scene should initialize cleanly without .gpu-notice');
     await verifyGlobeDrag(page);
+    await verifyDesktopSourceFilter(page);
 
     // Interactive bottom theme legend
     const themeBtns = page.locator('.theme-legend button');
@@ -229,7 +340,28 @@ async function run() {
     assert.match(await page.evaluate(() => location.hash), /event=/);
 
     await page.keyboard.press('s');
-    await page.locator('.reader-toolbar button[aria-pressed="true"]').first().waitFor();
+    const starred = page.locator('.reader-toolbar button[aria-pressed="true"]');
+    await starred.first().waitFor();
+
+    const sourceScope = page.locator('.source-scope--desktop');
+    const sourceTrigger = sourceScope.locator('.source-scope-trigger');
+    const sourceDropdown = sourceScope.locator('.source-scope-body');
+    await sourceTrigger.click();
+    await sourceDropdown.locator('.source-scope-options button').first().click();
+    for (const key of ['/', 'j', 'k', 's']) await page.keyboard.press(key);
+    assert.equal(await page.locator('.search-panel').count(), 0, 'Source options should suppress the global search shortcut');
+    assert.equal(await starred.count(), 1, 'Source options should suppress the global star shortcut');
+    assert.equal((await page.locator('#reader-title').textContent())?.trim(), firstTitle, 'Filtering sources and typing shortcuts in the dropdown must preserve the open article');
+    await page.keyboard.press('Escape');
+    assert.equal(await sourceDropdown.getAttribute('data-open'), 'false');
+    assert.equal(await page.locator('.reader').count(), 1, 'Escape inside the source dropdown must leave Reader open');
+    await sourceScope.locator('.source-scope-reset').click();
+    await sourceTrigger.click();
+    await page.waitForFunction(() => document.activeElement?.matches('.source-scope--desktop input[type="search"]'));
+    await page.locator('.brand').focus();
+    await page.keyboard.press('Escape');
+    assert.equal(await sourceDropdown.getAttribute('data-open'), 'false', 'Escape should dismiss the dropdown after focus moves away');
+    assert.equal(await page.locator('.reader').count(), 1, 'Moving focus out of the dropdown should not let Escape dismiss Reader');
 
     // Locked reading: theme filter & layout switch keep Reader open
     await themeBtns.nth(2).click();
@@ -329,7 +461,7 @@ async function run() {
     // 2. Narrow 390x844 offline QA
     const mobile = await createOfflineContext(
       browser,
-      { viewport: { width: 390, height: 844 }, locale: 'en-US' },
+      { viewport: { width: 390, height: 844 }, locale: 'en-US', hasTouch: true, isMobile: true },
       errors,
       blockedRequests,
     );
@@ -345,6 +477,19 @@ async function run() {
     assert.equal(await mobilePage.locator('.theme-filter-chip').isVisible(), true, 'Mobile theme filter chip must be visible');
     await mobilePage.locator('.theme-filter-chip').click();
     assert.equal(await mobilePage.locator('.theme-filter-chip').count(), 0, 'Clicking mobile theme chip should clear theme filter');
+    const railScope = mobilePage.locator('.source-scope--rail');
+    const railTrigger = railScope.locator('.source-scope-trigger');
+    const railDropdown = railScope.locator('.source-scope-body');
+    const railSearch = railDropdown.locator('input[type="search"]');
+    await railTrigger.click();
+    const railBox = await verifySourceAnchor(railTrigger, railDropdown);
+    assert.ok(railBox.x >= 0 && railBox.x + railBox.width <= 390, 'Mobile source dropdown should fit within the viewport');
+    await mobilePage.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await railSearch.evaluate(input => input === document.activeElement), false, 'Source search should avoid opening the touch keyboard automatically');
+    await railSearch.fill('USGS');
+    assert.ok(await railDropdown.locator('.source-scope-options button').count(), 'Mobile source search should find USGS');
+    await railTrigger.click();
+    assert.equal(await railDropdown.getAttribute('data-open'), 'false');
     assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Mobile 390x844 horizontal overflow');
     for (const loc of ['ja', 'es', 'de']) {
       await mobilePage.locator('.locale-select .atlas-select-trigger').click();

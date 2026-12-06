@@ -37,6 +37,8 @@ import type { AnchorRegion } from './regions';
 import type { Locale } from './i18n';
 import { AtlasSelect } from './AtlasSelect';
 import { TooltipLayer } from './TooltipLayer';
+import { filterSourceOptions, selectQuickSources } from './sourceFilter.ts';
+import type { SourceOption } from './sourceFilter.ts';
 import { formatCoordinates, formatMarkdownBrief, loadReadingState, markRead, markUnread, saveReadingState, toggleStarred } from './readingState';
 import type { ReadingFilter, ReadingState } from './readingState';
 import { buildShareUrl, parseUrlHash, readLocationHash, serializeUrlHash, techTracks, writeLocationHash } from './urlState';
@@ -195,47 +197,117 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
   </aside>;
 }
 
-function SourceFilter({ variant, locale, options, total, selected, onToggle, onReset }: {
+function SourceFilter({ variant, locale, options, scopeKey, total, selected, onToggle, onReset }: {
   variant: 'desktop' | 'rail';
   locale: Locale;
-  options: { source: SourceStatus; count: number }[];
+  options: readonly SourceOption[];
+  scopeKey: string;
   total: number;
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
   onReset: () => void;
 }) {
-  const t = messages[locale];
+  const t = messages[locale].sourceScope;
   const bodyId = useId();
+  const root = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const [filterQuery, setFilterQuery] = useState('');
   const allSelected = selected.size === 0;
-  const collapseOnEscape = (event: ReactKeyboardEvent<HTMLElement>) => {
-    const button = trigger.current;
-    if (event.key !== 'Escape' || !open || !button) return;
-    if (button.getClientRects().length === 0 || getComputedStyle(button).visibility === 'hidden') return;
+  const searching = filterQuery.trim() !== '';
+  const visibleOptions = useMemo(() => filterSourceOptions(options, filterQuery, locale), [options, filterQuery, locale]);
+  const quickSources = useMemo(() => variant === 'desktop' ? selectQuickSources(options, selected, 10) : [], [variant, options, selected]);
+
+  useEffect(() => { setFilterQuery(''); }, [scopeKey]);
+
+  const closeDropdown = useCallback((restoreFocus: boolean) => {
+    setOpen(false);
+    setFilterQuery('');
+    if (restoreFocus) trigger.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (event: PointerEvent) => {
+      if (root.current && event.target instanceof Node && !root.current.contains(event.target)) closeDropdown(false);
+    };
+    document.addEventListener('pointerdown', onOutside, true);
+    const frame = typeof matchMedia === 'undefined' || !matchMedia('(pointer: coarse)').matches
+      ? requestAnimationFrame(() => searchInput.current?.focus({ preventScroll: true }))
+      : undefined;
+    return () => {
+      document.removeEventListener('pointerdown', onOutside, true);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [open, closeDropdown]);
+
+  const clearSearch = useCallback(() => {
+    setFilterQuery('');
+    searchInput.current?.focus({ preventScroll: true });
+  }, []);
+
+  const handleEscape = useCallback((event: KeyboardEvent | ReactKeyboardEvent<HTMLElement>) => {
+    const nativeEvent = 'nativeEvent' in event ? event.nativeEvent : event;
+    if (!open || event.key !== 'Escape' || nativeEvent.isComposing) return;
     event.preventDefault();
     event.stopPropagation();
-    setOpen(false);
-    button.focus();
-  };
-  return <section className={`source-scope source-scope--${variant}`} aria-label={t.sourceScope.aria} onKeyDown={collapseOnEscape}>
-    <header className="source-scope-heading">
-      <h2>{t.sourceScope.title}</h2>
-      <button ref={trigger} type="button" className="source-scope-trigger" aria-expanded={open} aria-controls={bodyId} data-tooltip={open ? t.sourceScope.collapseTip : t.sourceScope.expandTip} onClick={() => setOpen(value => !value)}>
-        <span>{allSelected ? t.sourceScope.all : t.sourceScope.selected(selected.size)}</span><Icon name="chevron" size={14} />
-      </button>
-      <button type="button" className="source-scope-reset" aria-disabled={allSelected} aria-label={t.sourceScope.resetAria} data-tooltip={t.sourceScope.resetTip} onClick={onReset}><Icon name="reset" size={14} /><span>{t.sourceScope.reset}</span></button>
-    </header>
-    <div className="source-scope-body" id={bodyId} data-open={open ? 'true' : 'false'}>
-      <button type="button" className="source-scope-all" data-active={allSelected ? 'true' : 'false'} data-source-id="all" aria-pressed={allSelected} aria-label={t.sourceScope.allAria(total)} data-tooltip={t.sourceScope.allTip} onClick={onReset}><span>{t.sourceScope.all}</span><b>{total}</b></button>
-      <div className="source-scope-options" role="group" aria-label={t.sourceScope.optionsAria}>
-        {options.map(({ source, count }) => {
-          const label = providerLabel(source.name, locale);
-          const active = selected.has(source.id);
-          return <button type="button" key={source.id} aria-pressed={active} aria-label={t.sourceScope.sourceAria(label, count)} data-tooltip={t.sourceScope.sourceTip(label, active)} data-source-id={source.id} onClick={() => onToggle(source.id)}><Icon name="check" size={13} /><span>{label}</span><b>{count}</b></button>;
-        })}
+    if (searching) clearSearch();
+    else closeDropdown(true);
+  }, [open, searching, clearSearch, closeDropdown]);
+
+  useEffect(() => {
+    if (!open) return;
+    // Tab can move focus out of the open dropdown without dismissing it.
+    const onKeyDown = (event: KeyboardEvent) => {
+      const button = trigger.current;
+      if (event.key === 'Escape' && !event.defaultPrevented && button?.getClientRects().length && !button.closest('[inert], dialog')) {
+        if (event.target instanceof Element && event.target.closest('dialog')) return;
+        handleEscape(event);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, handleEscape]);
+
+  return <section ref={root} className={`source-scope source-scope--${variant}${open ? ' is-open' : ''}`} aria-label={t.aria} onKeyDown={handleEscape}>
+    <div className="source-scope-anchor">
+      <header className="source-scope-heading">
+        <h2>{t.title}</h2>
+        <button ref={trigger} type="button" className="source-scope-trigger" aria-expanded={open} aria-controls={bodyId} data-tooltip={open ? t.collapseTip : t.expandTip} onClick={() => { if (open) closeDropdown(false); else setOpen(true); }}>
+          <span>{allSelected ? t.all : t.selected(selected.size)}</span><Icon name="chevron" size={14} />
+        </button>
+        <button type="button" className="source-scope-reset" aria-disabled={allSelected} aria-label={t.resetAria} data-tooltip={t.resetTip} onClick={onReset}><Icon name="reset" size={14} /><span>{t.reset}</span></button>
+      </header>
+      <div className="source-scope-body" id={bodyId} data-open={open ? 'true' : 'false'}>
+        <div className="source-scope-controls">
+          <div className="source-scope-search">
+            <Icon name="search" size={13} />
+            <input ref={searchInput} type="search" value={filterQuery} onChange={event => setFilterQuery(event.currentTarget.value)} onKeyDown={handleEscape} placeholder={t.searchPlaceholder} aria-label={t.searchAria} />
+            {filterQuery !== '' && <button type="button" aria-label={t.clearSearch} onClick={clearSearch}><Icon name="close" size={13} /></button>}
+          </div>
+          {searching ? <div className="source-scope-status">
+            <span role="status">{t.searchStatus(visibleOptions.length, options.length, selected.size)}</span>
+            {!allSelected && <button type="button" className="source-scope-status-reset" aria-label={t.resetAria} onClick={() => { onReset(); searchInput.current?.focus({ preventScroll: true }); }}>{t.reset}</button>}
+          </div> : <button type="button" className="source-scope-all" data-active={allSelected ? 'true' : 'false'} data-source-id="all" aria-pressed={allSelected} aria-label={t.allAria(total)} data-tooltip={t.allTip} onClick={onReset}><span>{t.all}</span><b>{total}</b></button>}
+        </div>
+        <div className="source-scope-options" role="group" aria-label={t.optionsAria}>
+          {visibleOptions.map(({ source, count }) => {
+            const label = providerLabel(source.name, locale);
+            const active = selected.has(source.id);
+            return <button type="button" key={source.id} aria-pressed={active} aria-label={t.sourceAria(label, count)} data-tooltip={t.sourceTip(label, active)} data-source-id={source.id} onClick={() => onToggle(source.id)}><Icon name="check" size={13} /><span>{label}</span><b>{count}</b></button>;
+          })}
+          {visibleOptions.length === 0 && <p className="source-scope-empty">{t.emptySearch}</p>}
+        </div>
       </div>
     </div>
+    {quickSources.length > 0 && <div className="source-scope-quick" role="group" aria-label={t.quickAria}>
+      {quickSources.map(({ source, count }) => {
+        const label = providerLabel(source.name, locale);
+        const active = selected.has(source.id);
+        return <button type="button" key={source.id} aria-pressed={active} data-quick-source={source.id} data-tooltip={t.sourceTip(label, active)} onClick={() => onToggle(source.id)}><span>{label}</span><b>{count}</b></button>;
+      })}
+    </div>}
   </section>;
 }
 
@@ -399,10 +471,20 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   }) : filtered, [areaPlaces, filtered]);
   const sourceOptions = useMemo(() => {
     const boardSourceIds = new Set(scopeEvents.map(event => event.sourceId));
-    const counts = new Map<string, number>();
-    candidates.forEach(event => counts.set(event.sourceId, (counts.get(event.sourceId) ?? 0) + 1));
-    return activeSnapshot.sources.filter(source => boardSourceIds.has(source.id)).map(source => ({ source, count: counts.get(source.id) ?? 0 }));
+    const stats = new Map<string, { count: number; latestAt?: number }>();
+    for (const event of candidates) {
+      const stat = stats.get(event.sourceId) ?? { count: 0 };
+      const publishedAt = Date.parse(event.publishedAt);
+      stat.count++;
+      if (Number.isFinite(publishedAt)) stat.latestAt = Math.max(stat.latestAt ?? publishedAt, publishedAt);
+      stats.set(event.sourceId, stat);
+    }
+    return activeSnapshot.sources.filter(source => boardSourceIds.has(source.id)).map(source => {
+      const stat = stats.get(source.id);
+      return { source, count: stat?.count ?? 0, latestAt: stat?.latestAt ?? 0 };
+    });
   }, [activeSnapshot.sources, scopeEvents, candidates]);
+  const sourceScopeKey = `${board}:${board === 'tech' ? techTrack : 'general'}`;
   const unlocatedEvents = useMemo(() => filtered.filter(event => event.locations.length === 0), [filtered]);
   const railEvents = useMemo(() => {
     if (eventGroup?.kind === 'unlocated') return unlocatedEvents;
@@ -545,7 +627,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (event.defaultPrevented || target?.closest('dialog') || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.defaultPrevented || event.isComposing || target?.closest('dialog') || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'Escape') {
         if (searchOpen) closeSearch();
         else if (selectedId !== null) { setSelectedId(null); setPinnedEvent(null); }
@@ -558,7 +640,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         else if (!railDefaultOpen() && railOpen) setRailOpen(false);
         return;
       }
-      if (target?.closest('input, select, textarea, [role="listbox"], .atlas-select, .region-anchor, [contenteditable]')) return;
+      if (target?.closest('input, select, textarea, [role="listbox"], .atlas-select, .region-anchor, .source-scope-body, [contenteditable]')) return;
       if (event.key === '/') { event.preventDefault(); setSearchOpen(true); return; }
       if (event.key === 's' && selectedId && !event.repeat) {
         event.preventDefault();
@@ -727,7 +809,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <div className="scope-stats"><span><strong>{filtered.length.toString().padStart(2, '0')}</strong> {t.chrome.clues}</span><i /><span><strong>{placeCount.toString().padStart(2, '0')}</strong> {t.chrome.places}</span></div>
     </section>
 
-    <SourceFilter variant="desktop" locale={locale} options={sourceOptions} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} />
+    <SourceFilter variant="desktop" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} />
 
     <div className={`rail-dock${selectedEvent ? ' behind-reader' : ''}`} data-open={railOpen} data-reduced-motion={reducedMotion} inert={!!selectedEvent}>
       <button type="button" className="rail-toggle" aria-label={railOpen ? t.rail.collapse : t.rail.expand} aria-expanded={railOpen} aria-controls="dispatch-rail" data-tooltip={railOpen ? t.rail.collapseTip : t.rail.expandTip} onClick={() => setRailOpen(value => !value)}>
@@ -741,7 +823,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           {board === 'tech' && <div className="tech-tracks" role="group" aria-label={t.rail.techTracksAria}>
             {techTracks.map(track => <button key={track} type="button" aria-pressed={techTrack === track} onClick={() => changeScope('tech', track)}>{t.rail.techTracks[track]}</button>)}
           </div>}
-          <div className="rail-options"><AtlasSelect triggerRef={rangeSelect} className="rail-range-select" ariaLabel={t.rail.rangeAria} tooltip={t.rail.rangeTip} value={activePeriod} options={[{ value: 'day', label: t.rail.ranges.day }, { value: 'week', label: t.rail.ranges.week }, { value: 'all', label: isReleaseTrack ? t.rail.releaseHistory : t.rail.ranges.all }]} onChange={changePeriod} /><SourceFilter variant="rail" locale={locale} options={sourceOptions} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} /><span>{t.rail.rangeNote}</span></div>
+          <div className="rail-options"><AtlasSelect triggerRef={rangeSelect} className="rail-range-select" ariaLabel={t.rail.rangeAria} tooltip={t.rail.rangeTip} value={activePeriod} options={[{ value: 'day', label: t.rail.ranges.day }, { value: 'week', label: t.rail.ranges.week }, { value: 'all', label: isReleaseTrack ? t.rail.releaseHistory : t.rail.ranges.all }]} onChange={changePeriod} /><SourceFilter variant="rail" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} /><span>{t.rail.rangeNote}</span></div>
           {availableTags.length > 0 && <div className="tag-filter-bar" role="group" aria-label={t.tagFilter.aria}>
             <button type="button" aria-pressed={tagFilter === null} onClick={() => setTagFilter(null)}>{t.tagFilter.all}</button>
             {availableTags.map(([tagName, count]) => (
