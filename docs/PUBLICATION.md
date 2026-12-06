@@ -12,8 +12,12 @@
 仓库内三层信源清单适用不同的分发边界：
 
 1. **严格导出投影（`npm run release -- export` / [`scripts/public-content.mjs`](../scripts/public-content.mjs)）**：仅接受下方经过逐条核查的 6 个信源，对美联储、欧洲央行和 NASA 采用仅链接模式。
-2. **公开演示目录（[`scripts/sources.json`](../scripts/sources.json) 9 源与 [`presets/public-demo.sources.json`](../presets/public-demo.sources.json) 11 源）**：在此基础上补充了具备开放许可的公共数据/订阅源（`NASA EONET` CC0、`GDACS` UN/EU 署名使用、`RBA` CC BY 4.0，以及 `presets/public-demo.sources.json` 中的 MIT 开源社区日报 `Agents Radar` 与 `Pulsar AI Daily`）。
+2. **公开演示目录（[`scripts/sources.json`](../scripts/sources.json) 与 [`presets/public-demo.sources.json`](../presets/public-demo.sources.json)）**：除严格候选的基础信源外，还接入开放许可的自然事件、金融统计和科技资讯。Pages 目录另包含社区日报。每源的再分发范围见目录中的 `policyUrl` 和 `rights`；它们不是对第三方内容的再授权。
 3. **仅限个人本地阅读（[`presets/personal-global.sources.json`](../presets/personal-global.sources.json)、`local/`、浏览器 BYO-Feeds）**：不得未经授权作为公开演示内容对外再分发。
+
+新增演示内容采用有限展示：国家统计局宏观数据、LPR、Qwen、MiniMax 只索引发布事实、日期和原文入口；NIST、Eurostat、CORDIS 不附原文摘要或第三方素材。加拿大统计局记录保留许可要求的来源说明。日本统计局记录按公报发行日期展示，NSF 按授予日期展示；科研动态、资助和模型发布是不同类别。机构所在城市、受资助机构所在城市均不代表事件发生地。严格导出仍仅使用下方 6 源白名单。
+巴西央行仅列实际政策决定公告，不把每日 Selic 序列当作新闻；世界银行指标观察期或数据集更新时间也不作为资讯发布日期。
+中美地方经济条目按统计覆盖的城市标注「关联主体」，不标成发布现场；美国 BLS 地区公报以官网列表的发布日期为准，原文入口可能随新版更新。中国地方统计仅索引事实和官方链接；深圳市统计局来源仅供非商业展示。软件发布也只索引版本、日期和链接，发布机构所在城市不等于活动地点。
 
 下方为 `npm run release -- export` 严格候选的 6 源投影规则：
 

@@ -956,6 +956,7 @@ const kindEntries = [
   { key: 'esaRelease', 'zh-CN': 'ESA 发布', en: 'ESA release', ja: 'ESA 発表', es: 'Nota ESA', de: 'ESA-Meldung' },
   { key: 'researchPreprint', 'zh-CN': '研究预印本', en: 'Research preprint', ja: '研究プレプリント', es: 'Preprint', de: 'Preprint' },
   { key: 'institutionalRelease', 'zh-CN': '机构发布', en: 'Institutional release', ja: '機関発表', es: 'Nota institucional', de: 'Mitteilung' },
+  { key: 'researchAward', 'zh-CN': '科研资助', en: 'Research award', ja: '研究助成', es: 'Ayuda a la investigación', de: 'Forschungsförderung' },
   { key: 'officialModelRelease', 'zh-CN': '官方模型发布', en: 'Official model release', ja: '公式モデル公開', es: 'Lanzamiento oficial', de: 'Modell-Release' },
   { key: 'rssFeed', 'zh-CN': 'RSS 订阅', en: 'RSS feed', ja: 'RSS フィード', es: 'Feed RSS', de: 'RSS-Feed' },
   { key: 'atomFeed', 'zh-CN': 'Atom 订阅', en: 'Atom feed', ja: 'Atom フィード', es: 'Feed Atom', de: 'Atom-Feed' },
@@ -1003,6 +1004,35 @@ const providerNames = [
   { zh: '日本央行', en: 'Bank of Japan' },
   { zh: '英格兰银行', en: 'Bank of England' },
   { zh: '澳大利亚储备银行', en: 'Reserve Bank of Australia' },
+  { zh: '国家统计局 · 宏观数据', en: 'National Bureau of Statistics of China · Economic Data' },
+  { zh: '全国银行间同业拆借中心 · LPR', en: 'National Interbank Funding Center · LPR' },
+  { zh: '美国劳工统计局 · 就业', en: 'U.S. Bureau of Labor Statistics · Employment' },
+  { zh: '美国劳工统计局 · 消费价格', en: 'U.S. Bureau of Labor Statistics · Consumer Prices' },
+  { zh: '美国经济分析局', en: 'U.S. Bureau of Economic Analysis' },
+  { zh: '美国国家标准与技术研究院', en: 'U.S. National Institute of Standards and Technology' },
+  { zh: '美国国家科学基金会 · 计算机研究资助', en: 'U.S. National Science Foundation · Computing Awards' },
+  { zh: 'Qwen 官方模型发布记录', en: 'Qwen Official Model Releases' },
+  { zh: 'MiniMax 官方模型发布记录', en: 'MiniMax Official Model Releases' },
+  { zh: '加拿大统计局 · 经济账户', en: 'Statistics Canada · Economic Accounts' },
+  { zh: '欧盟统计局 · 欧元区与欧盟经济指标', en: 'Eurostat · Euro Indicators' },
+  { zh: '日本统计局 · 统计公报', en: 'Statistics Bureau of Japan · Statistics Bulletin' },
+  { zh: '欧盟 CORDIS · 科研动态', en: 'EU CORDIS · Research News' },
+  { zh: '巴西央行 · 利率决定', en: 'Central Bank of Brazil · Rate Decisions' },
+  { zh: '深圳市统计局 · 经济运行', en: 'Shenzhen Statistics Bureau · Economic Activity' },
+  { zh: '广州市统计局 · 经济运行', en: 'Guangzhou Statistics Bureau · Economic Activity' },
+  { zh: '武汉市统计局 · 经济运行', en: 'Wuhan Statistics Bureau · Economic Activity' },
+  { zh: '杭州市统计局 · 经济运行', en: 'Hangzhou Statistics Bureau · Economic Activity' },
+  { zh: '美国劳工统计局 · 纽约都会区', en: 'U.S. Bureau of Labor Statistics · New York Metro' },
+  { zh: '美国劳工统计局 · 芝加哥都会区', en: 'U.S. Bureau of Labor Statistics · Chicago Metro' },
+  { zh: '美国劳工统计局 · 亚特兰大都会区', en: 'U.S. Bureau of Labor Statistics · Atlanta Metro' },
+  { zh: '美国劳工统计局 · 达拉斯都会区', en: 'U.S. Bureau of Labor Statistics · Dallas Metro' },
+  { zh: '美国劳工统计局 · 洛杉矶都会区', en: 'U.S. Bureau of Labor Statistics · Los Angeles Metro' },
+  { zh: '美国劳工统计局 · 旧金山都会区', en: 'U.S. Bureau of Labor Statistics · San Francisco Metro' },
+  { zh: '美国劳工统计局 · 西雅图都会区', en: 'U.S. Bureau of Labor Statistics · Seattle Metro' },
+  { zh: '美国国家科学基金会 · 工程研究资助', en: 'U.S. National Science Foundation · Engineering Awards' },
+  { zh: '腾讯 TDesign Vue · 版本发布', en: 'Tencent TDesign Vue Releases' },
+  { zh: 'deepin · 版本发布', en: 'deepin Releases' },
+  { zh: '蚂蚁 Ant Design · 版本发布', en: 'Ant Group Ant Design Releases' },
   { zh: 'arXiv 研究元数据', en: 'arXiv Research Metadata' },
   { zh: 'NASA 官方内容', en: 'NASA Official Content' },
   { zh: '欧洲航天局', en: 'European Space Agency' },
@@ -1028,6 +1058,30 @@ const placeLabels = [
   { zh: '东京（日本央行）', en: 'Tokyo (Bank of Japan)' },
   { zh: '伦敦（英格兰银行）', en: 'London (Bank of England)' },
   { zh: '悉尼（澳大利亚储备银行）', en: 'Sydney (Reserve Bank of Australia)' },
+  { zh: '北京（国家统计局）', en: 'Beijing (National Bureau of Statistics of China)' },
+  { zh: '上海（全国银行间同业拆借中心）', en: 'Shanghai (National Interbank Funding Center)' },
+  { zh: '苏特兰（BLS / BEA）', en: 'Suitland, MD (BLS / BEA)' },
+  { zh: '盖瑟斯堡（NIST）', en: 'Gaithersburg, MD (NIST)' },
+  { zh: '上海（MiniMax Group）', en: 'Shanghai (MiniMax Group)' },
+  { zh: '渥太华（加拿大统计局）', en: 'Ottawa (Statistics Canada)' },
+  { zh: '卢森堡（欧盟统计局）', en: 'Luxembourg (Eurostat)' },
+  { zh: '东京（日本统计局）', en: 'Tokyo (Statistics Bureau of Japan)' },
+  { zh: '卢森堡（CORDIS）', en: 'Luxembourg (CORDIS)' },
+  { zh: '巴西利亚（巴西央行）', en: 'Brasília (Banco Central do Brasil)' },
+  { zh: '深圳市', en: 'Shenzhen' },
+  { zh: '广州市', en: 'Guangzhou' },
+  { zh: '武汉市', en: 'Wuhan' },
+  { zh: '杭州市', en: 'Hangzhou' },
+  { zh: '纽约', en: 'New York, NY' },
+  { zh: '芝加哥', en: 'Chicago, IL' },
+  { zh: '亚特兰大', en: 'Atlanta, GA' },
+  { zh: '达拉斯', en: 'Dallas, TX' },
+  { zh: '洛杉矶', en: 'Los Angeles, CA' },
+  { zh: '旧金山', en: 'San Francisco, CA' },
+  { zh: '西雅图', en: 'Seattle, WA' },
+  { zh: '深圳（腾讯 TDesign）', en: 'Shenzhen (Tencent TDesign)' },
+  { zh: '武汉（deepin）', en: 'Wuhan (deepin)' },
+  { zh: '杭州（蚂蚁 Ant Design）', en: 'Hangzhou (Ant Group Ant Design)' },
   { zh: '巴黎（欧洲航天局总部）', en: 'Paris (ESA Headquarters)' },
   { zh: '库鲁航天发射场', en: 'Guiana Space Centre (Kourou)' },
   { zh: '欧洲空间操作中心（达姆施塔特）', en: 'ESOC (Darmstadt)' },
@@ -1076,6 +1130,16 @@ const exactPlaceEvidences: Record<string, string> = {
     'The Reserve Bank of Australia is headquartered in Sydney, Australia; these coordinates denote the publisher location, not the event site or policy impact area.',
   '欧洲航天局总部位于法国巴黎；该坐标表示发布机构所在地，并非事件发生地或任务地点。':
     'The European Space Agency is headquartered in Paris, France; these coordinates denote the publisher location, not the event or mission site.',
+  '国家统计局官方联系地址位于北京；此处仅表示发布机构所在地。':
+    'The National Bureau of Statistics of China lists Beijing as its contact address. This is the publisher location only.',
+  '全国银行间同业拆借中心官方联系地址位于上海；央行站点刊载的公告明确由该中心受权发布。':
+    'The National Interbank Funding Center lists Shanghai as its contact address. The notice carried by the central bank identifies the Center as the authorized issuer.',
+  '美国劳工统计局和经济分析局的官方办公地点均在马里兰州苏特兰联邦中心；此处仅表示发布机构所在地。':
+    'BLS and BEA list their offices at the Suitland Federal Center in Maryland. This is the publisher location only.',
+  '盖瑟斯堡是 NIST 官方列出的主要园区之一；此点仅标发布机构所在地，不代表每篇研究或活动都在当地发生。':
+    'Gaithersburg is one of NIST’s official main campuses. This point identifies the publisher, not the site of every study or activity.',
+  'MiniMax Group 年报列出上海市徐汇区为总部及中国主要营业地点；此点仅表示发布机构所在地。':
+    'MiniMax Group’s annual report lists Xuhui, Shanghai, as its headquarters and main place of business in China. This is the publisher location only.',
 };
 
 const facilityEvidencePattern = /^(NASA|ESA) 原文明确提及 (.+?)；坐标为其公开所在地，仅表示被提及的机构\/设施位置，不表示事件影响范围或发生地。$/;
@@ -1142,6 +1206,12 @@ export function placeEvidence(value: string, locale: Locale): string {
 }
 
 const englishSourceRights: Record<string, string> = {
+  '仅收录城市、统计期、主题、公布日期和官方链接，不转载原文、图表或附件。':
+    'Index of official city, reference period, topic, publication date, and link only. Does not reproduce article text, charts, or attachments.',
+  '仅收录城市、统计期、主题、公布日期和官方链接，不转载原文、图表或附件。来源：深圳市统计局网站；仅供非商业展示。':
+    'Index of official city, reference period, topic, publication date, and link only. Source: Shenzhen Statistics Bureau website. Noncommercial display only.',
+  '仅索引官方软件名称、版本、公布日期和原文链接；不转载发布说明、图片或徽标。':
+    'Index of official software names, versions, publication dates, and links only. No release-note prose, images, or logos.',
   'USGS 地震目录属美国政府公开数据，可复制与再分发；本产品只展示结构化事件元数据并署名 USGS，不据震级推断伤亡、破坏或灾害严重程度。第三方内容除外。':
     'USGS earthquake catalogs are U.S. government public data eligible for copying and redistribution; this product displays structured event metadata attributed to USGS and does not infer casualties, damage, or hazard severity from magnitude. Excludes third-party content.',
   'NASA EONET 地球观测自然事件元数据属美国政府公开数据（CC0）；本产品只展示官方结构化事件元数据并署名 NASA EONET，不据事件类型推断伤亡、损失或灾害严重程度。第三方链接与图像适用各自条款。':
@@ -1158,6 +1228,22 @@ const englishSourceRights: Record<string, string> = {
     'Bank of England website and RSS content may be used for personal or internal non-commercial reading and display; commercial redistribution, modification, or reuse of third-party financial data requires separate permission.',
   '澳大利亚储备银行新闻稿正文按 CC BY 4.0 国际许可协议提供，署名 Reserve Bank of Australia 即可共享与使用；徽标、钞票图像及第三方数据除外。':
     'Reserve Bank of Australia media release texts are provided under CC BY 4.0 and may be shared and used with attribution to the Reserve Bank of Australia; logos, banknote images, and third-party data are excluded.',
+  '仅索引国家统计局宏观发布的指标、日期与原文链接；引自国家统计局网站（www.stats.gov.cn）。不转载原文、图表或第三方材料。':
+    'Index of economic indicators, dates, and official links only. Source: National Bureau of Statistics of China (www.stats.gov.cn). No article text, charts, or third-party content is reproduced.',
+  '仅索引人民银行网站刊载的 LPR 公告日期、事项和原文链接。不转载公告正文、行情或历史利率数据库。':
+    'Index of LPR notice dates, topics, and official links carried by the People’s Bank of China. No notice text, market quotes, or rate database is reproduced.',
+  '美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。':
+    'BLS government publications are generally in the public domain. Source: U.S. Bureau of Labor Statistics. Excludes third-party materials, images, and logos.',
+  '美国经济分析局站点信息除另有注明外属公有领域；署名 U.S. Bureau of Economic Analysis。不转载第三方内容。':
+    'BEA website information is in the public domain unless otherwise noted. Source: U.S. Bureau of Economic Analysis. Excludes third-party material.',
+  'NIST 未标为版权材料的网站信息可分发；这里只保留标题、日期和原文链接并署名 NIST，不复制图片、标志和第三方内容。':
+    'NIST website information not marked as copyrighted may be distributed. Only headlines, dates, and official links are shown, with NIST attribution; no images, logos, or third-party material.',
+  'NSF 奖项数据属于公有领域；仅展示奖项编号、项目标题、授予日期及受资助机构元数据，不复制论文或联系方式。':
+    'NSF award data is in the public domain. Only award IDs, project titles, award dates, and awardee metadata are shown; no papers or personal contact details.',
+  'Qwen3.8 官方仓库采用 Apache-2.0。这里只索引事实性型号、发布日和证据链接，不转载文档文字或模型权重。':
+    'The official Qwen3.8 repository uses Apache-2.0. Only factual model IDs, release dates, and evidence links are indexed; no documentation prose or model weights.',
+  '仅索引 MiniMax 官方发布记录中的型号、日期及原文链接。不转载产品文案、素材、徽标或权重，不声明开放许可。':
+    'Only factual model names, dates, and source links from MiniMax’s official release notes are indexed. No marketing copy, assets, logos, or weights are reproduced; no open license is asserted.',
   'arXiv 明确允许检索、存储、转换与分享描述性元数据（CC0）；本产品仅展示标题、摘要元数据、作者与链接，不镜像 PDF 或源码。论文版权仍属作者，预印本未经同行评审。':
     'arXiv explicitly permits retrieving, storing, transforming, and sharing descriptive metadata (CC0); this product shows only titles, abstract metadata, authors, and links, without mirroring PDFs or source files. Paper copyright remains with the authors, and preprints are not peer-reviewed.',
   'NASA 内容通常不受美国版权保护，使用需注明 NASA 且不得暗示 NASA 背书；本产品仅使用官方内容的标题、短描述与链接，不使用图像或全文。第三方材料与引用除外。':

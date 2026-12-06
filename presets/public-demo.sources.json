@@ -160,5 +160,521 @@
     "format": "feed",
     "tags": ["vla-research"],
     "accept": "application/rss+xml, application/xml;q=0.9"
+  },
+  {
+    "id": "nbs",
+    "name": "国家统计局 · 宏观数据",
+    "shortName": "国家统计局 · 宏观数据",
+    "url": "https://www.stats.gov.cn/sj/zxfb/",
+    "policyUrl": "https://www.stats.gov.cn/wzgl/202302/t20230217_1912857.html",
+    "rights": "仅索引国家统计局宏观发布的指标、日期与原文链接；引自国家统计局网站（www.stats.gov.cn）。不转载原文、图表或第三方材料。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 12,
+    "format": "nbs-stats",
+    "accept": "text/html",
+    "publisherLocation": {
+      "label": "Beijing (National Bureau of Statistics of China)",
+      "lat": 39.9042,
+      "lon": 116.4074,
+      "evidence": "国家统计局官方联系地址位于北京；此处仅表示发布机构所在地。"
+    }
+  },
+  {
+    "id": "nifc-lpr",
+    "name": "全国银行间同业拆借中心 · LPR",
+    "shortName": "全国银行间同业拆借中心 · LPR",
+    "url": "https://www.pbc.gov.cn/zhengcehuobisi/125207/125213/125440/3876551/index.html",
+    "policyUrl": "https://www.gov.cn/guoqing/2021-10/29/content_5647633.htm",
+    "rights": "仅索引人民银行网站刊载的 LPR 公告日期、事项和原文链接。不转载公告正文、行情或历史利率数据库。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "nifc-lpr",
+    "accept": "text/html",
+    "publisherLocation": {
+      "label": "Shanghai (National Interbank Funding Center)",
+      "lat": 31.2304,
+      "lon": 121.4737,
+      "evidence": "全国银行间同业拆借中心官方联系地址位于上海；央行站点刊载的公告明确由该中心受权发布。"
+    }
+  },
+  {
+    "id": "bls-employment",
+    "name": "美国劳工统计局 · 就业",
+    "shortName": "BLS",
+    "url": "https://www.bls.gov/feed/empsit.rss",
+    "policyUrl": "https://www.bls.gov/bls/linksite.htm",
+    "rights": "美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "feed",
+    "accept": "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Suitland, MD (BLS / BEA)",
+      "lat": 38.8486,
+      "lon": -76.9225,
+      "evidence": "美国劳工统计局和经济分析局的官方办公地点均在马里兰州苏特兰联邦中心；此处仅表示发布机构所在地。"
+    }
+  },
+  {
+    "id": "bls-cpi",
+    "name": "美国劳工统计局 · 消费价格",
+    "shortName": "BLS",
+    "url": "https://www.bls.gov/feed/cpi.rss",
+    "policyUrl": "https://www.bls.gov/bls/linksite.htm",
+    "rights": "美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "feed",
+    "accept": "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Suitland, MD (BLS / BEA)",
+      "lat": 38.8486,
+      "lon": -76.9225,
+      "evidence": "美国劳工统计局和经济分析局的官方办公地点均在马里兰州苏特兰联邦中心；此处仅表示发布机构所在地。"
+    }
+  },
+  {
+    "id": "bea",
+    "name": "美国经济分析局",
+    "shortName": "BEA",
+    "url": "https://www.bea.gov/news/rss",
+    "policyUrl": "https://www.bea.gov/help/faq/147",
+    "rights": "美国经济分析局站点信息除另有注明外属公有领域；署名 U.S. Bureau of Economic Analysis。不转载第三方内容。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 8,
+    "format": "feed",
+    "accept": "application/rss+xml, application/atom+xml;q=0.9, application/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Suitland, MD (BLS / BEA)",
+      "lat": 38.8486,
+      "lon": -76.9225,
+      "evidence": "美国劳工统计局和经济分析局的官方办公地点均在马里兰州苏特兰联邦中心；此处仅表示发布机构所在地。"
+    }
+  },
+  {
+    "id": "nist",
+    "name": "美国国家标准与技术研究院",
+    "shortName": "NIST",
+    "url": "https://www.nist.gov/news-events/all/rss.xml",
+    "policyUrl": "https://www.nist.gov/copyrights-disclaimers",
+    "rights": "NIST 未标为版权材料的网站信息可分发；这里只保留标题、日期和原文链接并署名 NIST，不复制图片、标志和第三方内容。",
+    "theme": "space",
+    "kind": "机构发布",
+    "maxEvents": 8,
+    "format": "feed",
+    "metadataOnly": true,
+    "accept": "application/rss+xml, application/atom+xml;q=0.9, application/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Gaithersburg, MD (NIST)",
+      "lat": 39.1486,
+      "lon": -77.1951,
+      "evidence": "盖瑟斯堡是 NIST 官方列出的主要园区之一；此点仅标发布机构所在地，不代表每篇研究或活动都在当地发生。"
+    }
+  },
+  {
+    "id": "nsf-cise",
+    "name": "美国国家科学基金会 · 计算机研究资助",
+    "shortName": "NSF",
+    "url": "https://api.nsf.gov/services/v1/awards.json?cfdaNumber=47.070&rpp=25",
+    "policyUrl": "https://www.nsf.gov/awardsearch/help/",
+    "rights": "NSF 奖项数据属于公有领域；仅展示奖项编号、项目标题、授予日期及受资助机构元数据，不复制论文或联系方式。",
+    "theme": "ai",
+    "kind": "科研资助",
+    "maxEvents": 12,
+    "format": "nsf-awards",
+    "accept": "application/json"
+  },
+  {
+    "id": "qwen-releases",
+    "name": "Qwen 官方模型发布记录",
+    "shortName": "Qwen",
+    "url": "https://raw.githubusercontent.com/QwenLM/Qwen3.8/main/README.md",
+    "policyUrl": "https://github.com/QwenLM/Qwen3.8/blob/main/LICENSE",
+    "rights": "Qwen3.8 官方仓库采用 Apache-2.0。这里只索引事实性型号、发布日和证据链接，不转载文档文字或模型权重。",
+    "theme": "ai",
+    "kind": "官方模型发布",
+    "maxEvents": 8,
+    "format": "qwen-releases",
+    "accept": "text/plain"
+  },
+  {
+    "id": "minimax-releases",
+    "name": "MiniMax 官方模型发布记录",
+    "shortName": "MiniMax",
+    "url": "https://platform.minimax.io/docs/release-notes/models.md",
+    "policyUrl": "https://platform.minimax.io/protocol/terms-of-service",
+    "rights": "仅索引 MiniMax 官方发布记录中的型号、日期及原文链接。不转载产品文案、素材、徽标或权重，不声明开放许可。",
+    "theme": "ai",
+    "kind": "官方模型发布",
+    "maxEvents": 8,
+    "format": "minimax-releases",
+    "accept": "text/plain, text/markdown;q=0.9",
+    "publisherLocation": {
+      "label": "Shanghai (MiniMax Group)",
+      "lat": 31.2304,
+      "lon": 121.4737,
+      "evidence": "MiniMax Group 年报列出上海市徐汇区为总部及中国主要营业地点；此点仅表示发布机构所在地。"
+    }
+  },
+  {
+    "id": "statcan-daily",
+    "name": "加拿大统计局 · 经济账户",
+    "shortName": "Statistics Canada",
+    "url": "https://www150.statcan.gc.ca/n1/rss/dai-quo/36-eng.atom",
+    "policyUrl": "https://www.statcan.gc.ca/en/terms-conditions/open-licence",
+    "rights": "Statistics Canada Open Licence: adapted from The Daily with the bulletin date and source attribution. This does not constitute an endorsement by Statistics Canada.",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 6,
+    "format": "statcan-daily",
+    "accept": "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Ottawa (Statistics Canada)",
+      "lat": 45.40594,
+      "lon": -75.7341,
+      "evidence": "Statistics Canada lists its headquarters at Tunney’s Pasture, Ottawa. This is the publisher location only."
+    }
+  },
+  {
+    "id": "eurostat",
+    "name": "欧盟统计局 · 欧元区与欧盟经济指标",
+    "shortName": "Eurostat",
+    "url": "https://ec.europa.eu/eurostat/en/search?p_p_id=estatsearchportlet_WAR_estatsearchportlet&p_p_lifecycle=2&p_p_resource_id=atom&_estatsearchportlet_WAR_estatsearchportlet_collection=CAT_PREREL",
+    "policyUrl": "https://ec.europa.eu/eurostat/en/web/main/help/copyright-notice",
+    "rights": "Eurostat editorial content owned by the EU is licensed CC BY 4.0. Headlines and dates from Euro indicators are attributed to Eurostat; no third-party statistics, logos, or translations are reproduced.",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 6,
+    "format": "feed",
+    "metadataOnly": true,
+    "accept": "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Luxembourg (Eurostat)",
+      "lat": 49.6332,
+      "lon": 6.16889,
+      "evidence": "The European Commission lists Eurostat at the Joseph Bech building in Luxembourg. The dot identifies the publisher, not where the indicator applies."
+    }
+  },
+  {
+    "id": "japan-stat-bulletin",
+    "name": "日本统计局 · 统计公报",
+    "shortName": "Statistics Bureau of Japan",
+    "url": "https://www.stat.go.jp/english/info/news/index.html",
+    "policyUrl": "https://www.stat.go.jp/english/info/riyou.htm",
+    "rights": "Japan Public Data License 1.0 (CC BY 4.0-compatible). Only the title, publication day, and link of each Statistics Bureau bulletin issue are indexed; excludes third-party content.",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "japan-stat-bulletin",
+    "accept": "text/html",
+    "publisherLocation": {
+      "label": "Tokyo (Statistics Bureau of Japan)",
+      "lat": 35.6895,
+      "lon": 139.6917,
+      "evidence": "The Statistics Bureau of Japan lists its address in Shinjuku, Tokyo. This city point identifies the publisher only."
+    }
+  },
+  {
+    "id": "cordis-newsroom",
+    "name": "欧盟 CORDIS · 科研动态",
+    "shortName": "European Union, CORDIS",
+    "url": "https://ec.europa.eu/newsroom/cordis/feed?lang=en&orderby=item_date&item_type_id=2278",
+    "policyUrl": "https://cordis.europa.eu/about/legal",
+    "rights": "European Union, CORDIS — CC BY 4.0 for EU-owned editorial content. Only newsroom headlines, dates, and links are shown; no article body, images, or third-party material.",
+    "theme": "space",
+    "kind": "机构发布",
+    "maxEvents": 6,
+    "format": "feed",
+    "metadataOnly": true,
+    "accept": "application/rss+xml, application/atom+xml;q=0.9, application/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Luxembourg (CORDIS)",
+      "lat": 49.6116,
+      "lon": 6.1319,
+      "evidence": "CORDIS is managed by the Publications Office of the European Union in Luxembourg. The dot represents the publisher, not any project site."
+    }
+  },
+  {
+    "id": "bcb-copom",
+    "name": "巴西央行 · 利率决定",
+    "shortName": "Banco Central do Brasil",
+    "url": "https://www.bcb.gov.br/api/servico/sitebcb/notasimprensa?listsite=conteudo/home-ptbr&listname=Notas%20%C3%A0%20Imprensa",
+    "policyUrl": "https://www.bcb.gov.br/acessoinformacao/politicaprivacidade",
+    "rights": "Banco Central do Brasil permits partial reproduction of its site content with source attribution and preservation of integrity. Only the decision title, publication date, and link are shown; no daily Selic series is republished.",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 3,
+    "format": "bcb-copom",
+    "accept": "application/json",
+    "publisherLocation": {
+      "label": "Brasília (Banco Central do Brasil)",
+      "lat": -15.80306,
+      "lon": -47.88556,
+      "evidence": "Banco Central do Brasil lists its headquarters in Brasília. This point identifies the publisher only."
+    }
+  },
+  {
+    "id": "cn-stats-shenzhen",
+    "name": "深圳市统计局 · 经济运行",
+    "shortName": "深圳市统计局 · 经济运行",
+    "url": "https://tjj.sz.gov.cn/zwgk/zfxxgkml/tjsj/tjfx/index.html",
+    "policyUrl": "https://tjj.sz.gov.cn/fzlm/bqbh/content/post_8869544.html",
+    "rights": "仅收录城市、统计期、主题、公布日期和官方链接，不转载原文、图表或附件。来源：深圳市统计局网站；仅供非商业展示。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "city-statistics",
+    "accept": "text/html"
+  },
+  {
+    "id": "cn-stats-guangzhou",
+    "name": "广州市统计局 · 经济运行",
+    "shortName": "广州市统计局 · 经济运行",
+    "url": "https://tjj.gz.gov.cn/stats_newtjyw/sjjd/",
+    "policyUrl": "https://tjj.gz.gov.cn/syys/db/wzsm/content/post_2787847.html",
+    "rights": "仅收录城市、统计期、主题、公布日期和官方链接，不转载原文、图表或附件。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "city-statistics",
+    "accept": "text/html"
+  },
+  {
+    "id": "cn-stats-wuhan",
+    "name": "武汉市统计局 · 经济运行",
+    "shortName": "武汉市统计局 · 经济运行",
+    "url": "https://tjj.wuhan.gov.cn/zfxxgk/fdzdgknr/tjsj/",
+    "policyUrl": "https://ipr.mofcom.gov.cn/law/detail.shtml?id=1969",
+    "rights": "仅收录城市、统计期、主题、公布日期和官方链接，不转载原文、图表或附件。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "city-statistics",
+    "accept": "text/html"
+  },
+  {
+    "id": "cn-stats-hangzhou",
+    "name": "杭州市统计局 · 经济运行",
+    "shortName": "杭州市统计局 · 经济运行",
+    "url": "https://tjj.hangzhou.gov.cn/api-gateway/jpaas-publish-server/front/page/build/unit?parseType=bulidstatic&webId=3148&tplSetId=rFyaTxeaOqPZC5g5yj16X&pageType=column&tagId=%E5%88%97%E8%A1%A8&editType=null&pageId=1229279240",
+    "policyUrl": "https://ipr.mofcom.gov.cn/law/detail.shtml?id=1969",
+    "rights": "仅收录城市、统计期、主题、公布日期和官方链接，不转载原文、图表或附件。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 2,
+    "format": "city-statistics",
+    "accept": "application/json"
+  },
+  {
+    "id": "bls-metro-new-york",
+    "name": "美国劳工统计局 · 纽约都会区",
+    "shortName": "BLS",
+    "url": "https://www.bls.gov/regions/northeast/ny_newyork_msa.htm",
+    "policyUrl": "https://www.bls.gov/bls/linksite.htm",
+    "rights": "美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 3,
+    "format": "bls-metro",
+    "accept": "text/html",
+    "metro": {
+      "city": "New York",
+      "label": "New York, NY",
+      "lat": 40.6627,
+      "lon": -73.9387
+    }
+  },
+  {
+    "id": "bls-metro-chicago",
+    "name": "美国劳工统计局 · 芝加哥都会区",
+    "shortName": "BLS",
+    "url": "https://www.bls.gov/regions/midwest/il_chicago_msa.htm",
+    "policyUrl": "https://www.bls.gov/bls/linksite.htm",
+    "rights": "美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 3,
+    "format": "bls-metro",
+    "accept": "text/html",
+    "metro": {
+      "city": "Chicago",
+      "label": "Chicago, IL",
+      "lat": 41.837,
+      "lon": -87.6849
+    }
+  },
+  {
+    "id": "bls-metro-atlanta",
+    "name": "美国劳工统计局 · 亚特兰大都会区",
+    "shortName": "BLS",
+    "url": "https://www.bls.gov/regions/southeast/ga_atlanta_msa.htm",
+    "policyUrl": "https://www.bls.gov/bls/linksite.htm",
+    "rights": "美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 3,
+    "format": "bls-metro",
+    "accept": "text/html",
+    "metro": {
+      "city": "Atlanta",
+      "label": "Atlanta, GA",
+      "lat": 33.7629,
+      "lon": -84.4227
+    }
+  },
+  {
+    "id": "bls-metro-dallas",
+    "name": "美国劳工统计局 · 达拉斯都会区",
+    "shortName": "BLS",
+    "url": "https://www.bls.gov/regions/southwest/tx_dallas_msa.htm",
+    "policyUrl": "https://www.bls.gov/bls/linksite.htm",
+    "rights": "美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 3,
+    "format": "bls-metro",
+    "accept": "text/html",
+    "metro": {
+      "city": "Dallas",
+      "label": "Dallas, TX",
+      "lat": 32.7933,
+      "lon": -96.7665
+    }
+  },
+  {
+    "id": "bls-metro-los-angeles",
+    "name": "美国劳工统计局 · 洛杉矶都会区",
+    "shortName": "BLS",
+    "url": "https://www.bls.gov/regions/west/ca_losangeles_msa.htm",
+    "policyUrl": "https://www.bls.gov/bls/linksite.htm",
+    "rights": "美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 3,
+    "format": "bls-metro",
+    "accept": "text/html",
+    "metro": {
+      "city": "Los Angeles",
+      "label": "Los Angeles, CA",
+      "lat": 34.0194,
+      "lon": -118.4108
+    }
+  },
+  {
+    "id": "bls-metro-san-francisco",
+    "name": "美国劳工统计局 · 旧金山都会区",
+    "shortName": "BLS",
+    "url": "https://www.bls.gov/regions/west/ca_sanfrancisco_msa.htm",
+    "policyUrl": "https://www.bls.gov/bls/linksite.htm",
+    "rights": "美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 3,
+    "format": "bls-metro",
+    "accept": "text/html",
+    "metro": {
+      "city": "San Francisco",
+      "label": "San Francisco, CA",
+      "lat": 37.77919,
+      "lon": -122.41914
+    }
+  },
+  {
+    "id": "bls-metro-seattle",
+    "name": "美国劳工统计局 · 西雅图都会区",
+    "shortName": "BLS",
+    "url": "https://www.bls.gov/regions/west/wa_seattle_msa.htm",
+    "policyUrl": "https://www.bls.gov/bls/linksite.htm",
+    "rights": "美国劳工统计局的政府出版内容通常属公有领域；署名 U.S. Bureau of Labor Statistics。不复制第三方材料、图片或徽标。",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 3,
+    "format": "bls-metro",
+    "accept": "text/html",
+    "metro": {
+      "city": "Seattle",
+      "label": "Seattle, WA",
+      "lat": 47.6193,
+      "lon": -122.3515
+    }
+  },
+  {
+    "id": "nsf-engineering",
+    "name": "美国国家科学基金会 · 工程研究资助",
+    "shortName": "NSF",
+    "url": "https://api.nsf.gov/services/v1/awards.json?cfdaNumber=47.041&rpp=25",
+    "policyUrl": "https://www.nsf.gov/awardsearch/help/",
+    "rights": "NSF 奖项数据属于公有领域；仅展示奖项编号、项目标题、授予日期及受资助机构元数据，不复制论文或联系方式。",
+    "theme": "space",
+    "kind": "科研资助",
+    "maxEvents": 15,
+    "format": "nsf-awards",
+    "accept": "application/json"
+  },
+  {
+    "id": "tdesign-vue-releases",
+    "name": "腾讯 TDesign Vue · 版本发布",
+    "shortName": "TDesign Vue",
+    "url": "https://raw.githubusercontent.com/Tencent/tdesign-vue/develop/CHANGELOG.md",
+    "policyUrl": "https://github.com/Tencent/tdesign-vue/blob/develop/LICENSE",
+    "releaseProject": "TDesign Vue",
+    "releaseBaseUrl": "https://github.com/Tencent/tdesign-vue/releases/tag/",
+    "rights": "仅索引官方软件名称、版本、公布日期和原文链接；不转载发布说明、图片或徽标。",
+    "theme": "space",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "engineering-changelog",
+    "accept": "text/plain",
+    "publisherLocation": {
+      "label": "深圳（腾讯 TDesign）",
+      "lat": 22.61194,
+      "lon": 114.02389,
+      "evidence": "腾讯 TDesign 官方介绍确认项目归属腾讯；腾讯官方联系方式列深圳总部（https://www.tencent.com/contact）。地图用龙华区深圳北站作为城市代表点，不表示总部楼宇或发布活动地点。"
+    }
+  },
+  {
+    "id": "deepin-releases",
+    "name": "deepin · 版本发布",
+    "shortName": "deepin",
+    "url": "https://www.deepin.org/en/category/release-notes/feed/",
+    "policyUrl": "https://www.deepin.org/en/agreement/end-user-license-agreement/",
+    "rights": "仅索引官方软件名称、版本、公布日期和原文链接；不转载发布说明、图片或徽标。",
+    "theme": "space",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "deepin-releases",
+    "accept": "application/rss+xml, application/xml;q=0.9",
+    "publisherLocation": {
+      "label": "武汉（deepin）",
+      "lat": 30.58333,
+      "lon": 114.26667,
+      "evidence": "deepin 官方联系页列武汉办公室（https://www.deepin.org/en/contactus/）。此点表示发布机构所在地，不是发布活动地点。"
+    }
+  },
+  {
+    "id": "ant-design-releases",
+    "name": "蚂蚁 Ant Design · 版本发布",
+    "shortName": "Ant Design",
+    "url": "https://raw.githubusercontent.com/ant-design/ant-design/master/CHANGELOG.en-US.md",
+    "policyUrl": "https://github.com/ant-design/ant-design/blob/master/LICENSE",
+    "releaseProject": "Ant Design",
+    "releaseBaseUrl": "https://github.com/ant-design/ant-design/releases/tag/",
+    "rights": "仅索引官方软件名称、版本、公布日期和原文链接；不转载发布说明、图片或徽标。",
+    "theme": "space",
+    "kind": "机构发布",
+    "maxEvents": 4,
+    "format": "engineering-changelog",
+    "accept": "text/plain",
+    "publisherLocation": {
+      "label": "杭州（蚂蚁 Ant Design）",
+      "lat": 30.29365,
+      "lon": 120.16142,
+      "evidence": "蚂蚁集团开源办公室列出 Ant Design 为其项目（https://opensource.antgroup.com/），官方办公地点页列杭州总部（https://www.antgroup.com/about/our-offices）。此点不代表贡献者或发布活动所在地。"
+    }
   }
 ]

@@ -45,3 +45,14 @@ test('rejects inconsistent source counts and invalid attempt timestamps', () => 
   const badAttempt = snapshot(); badAttempt.sources[0].attemptedAt = 'not a date';
   assert.throws(() => validateSnapshot(badAttempt), /尝试时间无效/);
 });
+
+test('accepts the expanded feed catalog and still rejects oversized snapshots', () => {
+  const next = snapshot();
+  const [sample] = next.sources;
+  next.sources.push(...Array.from({ length: 47 }, (_, i) => ({
+    ...sample, id: `source-${i}`, count: 0,
+  })));
+  assert.equal(validateSnapshot(next).sources.length, 48);
+  next.sources.push({ ...sample, id: 'overflow', count: 0 });
+  assert.throws(() => validateSnapshot(next), /最多支持 48 个信源/);
+});

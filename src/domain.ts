@@ -93,11 +93,16 @@ export function safeExternalUrl(value: string): boolean {
   } catch { return false; }
 }
 
+const MAX_SNAPSHOT_SOURCES = 48;
+const MAX_SNAPSHOT_EVENTS = 1500;
+
 export function validateSnapshot(input: unknown): Snapshot {
   if (!input || typeof input !== 'object') throw new Error('不是有效的数据快照。');
   const s = input as Partial<Snapshot>;
   if (s.schemaVersion !== 1 || typeof s.generatedAt !== 'string' || !Number.isFinite(Date.parse(s.generatedAt)) || !Array.isArray(s.events) || !Array.isArray(s.sources)) throw new Error('快照版本、采集时间或事件结构不正确。');
-  if (s.events.length > 1500 || s.sources.length > 30) throw new Error('快照超出本地版本的容量范围。');
+  if (s.events.length > MAX_SNAPSHOT_EVENTS || s.sources.length > MAX_SNAPSHOT_SOURCES) {
+    throw new Error(`快照最多支持 ${MAX_SNAPSHOT_SOURCES} 个信源和 ${MAX_SNAPSHOT_EVENTS} 条资讯。`);
+  }
   const ids = new Set<string>();
   for (const e of s.events) {
     if (!e || typeof e.id !== 'string' || !e.id || ids.has(e.id) || typeof e.title !== 'string' || typeof e.titleOriginal !== 'string' || typeof e.summary !== 'string' || typeof e.theme !== 'string' || !Object.hasOwn(themes, e.theme) || typeof e.kind !== 'string' || typeof e.sourceId !== 'string' || typeof e.publishedAt !== 'string' || !Number.isFinite(Date.parse(e.publishedAt)) || !(e.occurredAt === null || (typeof e.occurredAt === 'string' && Number.isFinite(Date.parse(e.occurredAt)))) || !['editorial','source','metadata'].includes(e.summaryMode) || !Array.isArray(e.locations) || !Array.isArray(e.sources) || e.sources.length === 0 || !Array.isArray(e.facts) || !e.facts.every((f: unknown) => typeof f === 'string')) throw new Error('事件字段不完整、时间无效或 ID 重复。');

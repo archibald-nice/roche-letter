@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
 import { XMLParser } from 'fast-xml-parser';
+import { blsMetroReleases, lprAnnouncements, nbsStatistics, nsfAwardQuery, nsfAwards } from './official-records.mjs';
+import { parseMiniMaxReleases, parseQwenReleases } from './china-tech.mjs';
+import { parseBcbCopom, parseJapanStatBulletin, parseStatcanDaily } from './global-feeds.mjs';
+import { parseCityStatistics } from './city-statistics.mjs';
+import { deepinReleaseRecords, parseEngineeringChangelog } from './regional-tech.mjs';
 
 const USER_AGENT = 'GlobalNewsMap/0.1 (personal offline reader)';
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -241,7 +246,7 @@ export function parseSyndication(xml, options = {}) {
     if (!publishedAt) continue;
 
     const descriptionRaw = atom ? entry.summary ?? entry.content : entry.description;
-    const summary = clipText(descriptionRaw, 700);
+    const summary = options.metadataOnly ? '' : clipText(descriptionRaw, 700);
     const guidText = atom ? cleanText(entry.id) : rssGuid(entry);
     const guid = guidText || url;
     const dedupeKeys = [`url:${url}`];
@@ -1011,9 +1016,59 @@ export function discoverFeedUrl(html, pageUrl) {
   return null;
 }
 
+function metadataRecordEvents(records, definition) {
+  const publisher = publisherLocation(definition);
+  const seen = new Set();
+  const events = [];
+  for (const record of records.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))) {
+    const canonical = canonicalizeUrl(record.url, definition.url);
+    const title = clipText(record.title, 400);
+    const publishedAt = parseDateValue(record.publishedAt);
+    if (!canonical || !title || !publishedAt) continue;
+    const url = canonical + new URL(record.url, definition.url).hash;
+    const key = record.key ?? url;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    events.push({
+      id: stableEventId(definition.id, key, url),
+      title,
+      titleOriginal: title,
+      summary: '',
+      theme: definition.theme,
+      kind: definition.kind,
+      publishedAt,
+      occurredAt: null,
+      locations: record.locations?.length ? [...record.locations, ...publisher] : publisher,
+      sources: [{ name: definition.shortName || definition.name, url, publishedAt }],
+      facts: record.facts ?? [],
+      sourceId: definition.id,
+      summaryMode: 'metadata',
+    });
+    if (events.length >= (definition.maxEvents ?? 20)) break;
+  }
+  return events;
+}
+
 export function parseSource(text, definition) {
   const tags = normalizeDefinitionTags(definition.tags);
   const attachTags = list => (tags.length ? list.map(event => (event.tags?.length ? event : { ...event, tags })) : list);
+  const metadataEvents = records => attachTags(metadataRecordEvents(records, definition));
+  if (definition.format === 'nbs-stats') return metadataEvents(nbsStatistics(text, definition));
+  if (definition.format === 'nifc-lpr') return metadataEvents(lprAnnouncements(text, definition));
+  if (definition.format === 'nsf-awards') return metadataEvents(nsfAwards(text));
+  if (definition.format === 'qwen-releases') return metadataEvents(parseQwenReleases(text, definition));
+  if (definition.format === 'minimax-releases') return metadataEvents(parseMiniMaxReleases(text, definition));
+  if (definition.format === 'statcan-daily') return metadataEvents(parseStatcanDaily(text, definition));
+  if (definition.format === 'japan-stat-bulletin') return metadataEvents(parseJapanStatBulletin(text, definition));
+  if (definition.format === 'bcb-copom') return metadataEvents(parseBcbCopom(text, definition));
+  if (definition.format === 'city-statistics') return metadataEvents(parseCityStatistics(text, definition));
+  if (definition.format === 'bls-metro') return metadataEvents(blsMetroReleases(text, definition));
+  if (definition.format === 'engineering-changelog') return metadataEvents(parseEngineeringChangelog(text, definition));
+  if (definition.format === 'deepin-releases') {
+    return metadataEvents(deepinReleaseRecords(parseSyndication(text, {
+      sourceId: definition.id, baseUrl: definition.url, metadataOnly: true,
+    })));
+  }
   if (definition.format === 'gemma-releases') return attachTags(parseGemmaReleases(text, definition));
   if (definition.format === 'eonet') {
     return attachTags(eonetToEvents(parseEonetEvents(text, { maxEvents: definition.maxEvents })));
@@ -1039,6 +1094,7 @@ export function parseSource(text, definition) {
   const items = parseSyndication(text, {
     sourceId: definition.id,
     baseUrl: definition.url,
+    metadataOnly: definition.metadataOnly,
     maxItems: Math.max((definition.maxEvents ?? 20) + 4, 8),
   });
   return feedItemsToEvents(items, definition);
@@ -1084,7 +1140,8 @@ export function formatError(error) {
 export async function collectSource(definition) {
   const attemptAt = new Date().toISOString();
   try {
-    const text = await fetchText(definition.url, definition.accept);
+    const url = definition.format === 'nsf-awards' ? nsfAwardQuery(definition.url, Date.parse(attemptAt)) : definition.url;
+    const text = await fetchText(url, definition.accept);
     const events = parseSource(text, definition);
     if (!events.length) throw new Error('信源可访问，但未解析到含有效标题、链接和发布时间的条目。');
     return {

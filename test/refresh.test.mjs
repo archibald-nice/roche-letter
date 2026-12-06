@@ -32,7 +32,11 @@ async function runIsolatedRefresh(t, options = {}) {
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, 'scripts'));
   await mkdir(path.join(root, 'src/data'), { recursive: true });
-  for (const file of ['scripts/refresh.mjs', 'scripts/adapters.mjs', 'scripts/sources.json', 'src/domain.ts', 'src/data/snapshot.json', 'src/data/editorial-overrides.json']) {
+  for (const file of [
+    'scripts/refresh.mjs', 'scripts/adapters.mjs', 'scripts/official-records.mjs', 'scripts/china-tech.mjs', 'scripts/global-feeds.mjs',
+    'scripts/city-statistics.mjs', 'scripts/regional-tech.mjs',
+    'scripts/sources.json', 'src/domain.ts', 'src/data/snapshot.json', 'src/data/editorial-overrides.json',
+  ]) {
     await cp(path.join(project, file), path.join(root, file));
   }
   await symlink(path.join(project, 'node_modules'), path.join(root, 'node_modules'), 'dir');
