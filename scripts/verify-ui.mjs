@@ -305,6 +305,80 @@ async function verifyDesktopSourceFilter(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+async function verifyTopbarNoOverlap(page, label) {
+  const issues = await page.evaluate(() => {
+    const vw = window.innerWidth;
+    const selectors = [
+      '.brand',
+      '.region-anchor-trigger',
+      '.board-nav button',
+      '.topbar-tools > :not(.locale-select)',
+      '.locale-select .atlas-select-trigger',
+    ];
+    const rects = [];
+    for (const selector of selectors) {
+      for (const el of document.querySelectorAll(selector)) {
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        rects.push({
+          desc: el.getAttribute('aria-label') || el.textContent?.trim() || el.className,
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+        });
+      }
+    }
+    const problems = [];
+    for (const item of rects) {
+      if (item.left < -1 || item.right > vw + 1) {
+        problems.push(`out-of-bounds(${item.desc}: [${item.left.toFixed(1)}, ${item.right.toFixed(1)}] vs ${vw})`);
+      }
+    }
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        const a = rects[i];
+        const b = rects[j];
+        if (a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1) {
+          problems.push(`overlap(${a.desc} <-> ${b.desc})`);
+        }
+      }
+    }
+    return problems;
+  });
+  assert.deepEqual(issues, [], `Topbar layout issues in ${label}: ${issues.join('; ')}`);
+}
+
+async function verifyModalNoOverflow(page, label) {
+  const result = await page.evaluate(() => {
+    const modal = document.querySelector('.modal');
+    if (!modal) return { missing: true, issues: [] };
+    const mRect = modal.getBoundingClientRect();
+    const issues = [];
+    if (modal.scrollWidth > modal.clientWidth + 1) {
+      issues.push(`modal scrollWidth=${modal.scrollWidth} > clientWidth=${modal.clientWidth}`);
+    }
+    if (document.documentElement.scrollWidth > window.innerWidth) {
+      issues.push(`doc scrollWidth=${document.documentElement.scrollWidth} > innerWidth=${window.innerWidth}`);
+    }
+    for (const el of modal.querySelectorAll('button, input, textarea, select, .studio-custom-list li')) {
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      if (rect.left < mRect.left - 1 || rect.right > mRect.right + 1) {
+        const name = el.getAttribute('aria-label') || el.textContent?.trim() || el.tagName;
+        issues.push(`child-overflow(${name.slice(0, 32)}: [${rect.left.toFixed(1)}, ${rect.right.toFixed(1)}] vs [${mRect.left.toFixed(1)}, ${mRect.right.toFixed(1)}])`);
+      }
+    }
+    return { missing: false, issues };
+  });
+  assert.equal(result.missing, false, `Expected modal to be open for ${label}`);
+  assert.deepEqual(result.issues, [], `Modal overflow in ${label}: ${result.issues.join('; ')}`);
+}
+
 async function run() {
   const startedAt = Date.now();
   const { filePath, softwareGl } = parseArgs(process.argv.slice(2));
@@ -345,6 +419,10 @@ async function run() {
     await page.waitForSelector('.event-row');
     await page.waitForSelector('canvas[data-ready="true"]');
     assert.equal(await page.locator('.gpu-notice').count(), 0, 'WebGL2 scene should initialize cleanly without .gpu-notice');
+    const canvasBox = await page.locator('canvas[data-ready="true"]').boundingBox();
+    assert.ok(canvasBox && canvasBox.width > 100 && canvasBox.height > 100, 'WebGL2 canvas should render with non-zero size under reduced motion');
+    assert.equal(await page.evaluate(() => document.getAnimations().filter(anim => anim.playState === 'running').length), 0, 'Reduced motion should keep zero running CSS animations at rest');
+    await verifyTopbarNoOverlap(page, 'desktop-zh-CN');
     await verifyGlobeDrag(page);
     await verifyDesktopSourceFilter(page);
 
@@ -388,13 +466,20 @@ async function run() {
     assert.equal(await sourceDropdown.getAttribute('data-open'), 'false', 'Escape should dismiss the dropdown after focus moves away');
     assert.equal(await page.locator('.reader').count(), 1, 'Moving focus out of the dropdown should not let Escape dismiss Reader');
 
-    // Locked reading: theme filter & layout switch keep Reader open
+    // Locked reading: theme filter, layout switch & board switch keep Reader open
     await themeBtns.nth(2).click();
     assert.equal(await page.locator('.reader').count(), 1, 'Reader must stay open when toggling theme filter');
+    await themeBtns.nth(2).click();
     await page.locator('.layout-toggle button').nth(1).click();
     assert.equal(await page.locator('.reader').count(), 1, 'Reader must stay open when switching layout');
-    await themeBtns.nth(2).click();
     await page.locator('.layout-toggle button').nth(0).click();
+    await page.locator('.board-nav button').nth(1).click();
+    assert.equal(await page.locator('.reader').count(), 1, 'Reader must stay open when switching to Finance board');
+    assert.equal((await page.locator('#reader-title').textContent())?.trim(), firstTitle);
+    await page.locator('.board-nav button').nth(2).click();
+    assert.equal(await page.locator('.reader').count(), 1, 'Reader must stay open when switching to Tech board');
+    assert.equal((await page.locator('#reader-title').textContent())?.trim(), firstTitle);
+    await page.locator('.board-nav button').first().click();
 
     // j / k keyboard stepping
     await page.keyboard.press('j');
@@ -449,6 +534,19 @@ async function run() {
     await returnLink.click();
     assert.equal(await returnLink.count(), 0, 'Returning should clear the place group');
 
+    // Sources & Help modal smoke checks
+    await page.locator('.topbar-tools .icon-button').nth(2).click();
+    await page.waitForSelector('.modal');
+    await verifyModalNoOverflow(page, 'desktop-sources');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.modal').count(), 0, 'Escape should close Sources modal');
+
+    await page.locator('.help-trigger').click();
+    await page.waitForSelector('.modal');
+    await verifyModalNoOverflow(page, 'desktop-help');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.modal').count(), 0, 'Escape should close Help modal');
+
     // Source Studio: 6 built-in presets, plus offline metadata edit & Refresh All on seeded custom source
     await page.locator('.add-source-trigger').click();
     await page.waitForSelector('.modal--studio');
@@ -475,11 +573,12 @@ async function run() {
     assert.equal((await page2.locator('.studio-custom-list li strong').first().textContent())?.trim(), 'QA Feed Renamed');
     assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Desktop 1440x900 horizontal overflow');
     await page2.keyboard.press('Escape');
-    for (const loc of ['ja', 'es', 'de']) {
+    for (const loc of ['en', 'ja', 'es', 'de']) {
       await page2.locator('.locale-select .atlas-select-trigger').click();
       await page2.locator(`.locale-select [role="option"][data-value="${loc}"]`).click();
       assert.equal(await page2.evaluate(() => document.documentElement.lang), loc, `Desktop should switch lang to ${loc}`);
       assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Desktop 1440x900 horizontal overflow in ${loc}`);
+      await verifyTopbarNoOverlap(page2, `desktop-${loc}`);
     }
     await desktop.context.close();
 
@@ -495,6 +594,7 @@ async function run() {
     await mobilePage.waitForSelector('.rail-toggle');
     await mobilePage.waitForSelector('canvas[data-ready="true"]');
     assert.equal(await mobilePage.locator('.gpu-notice').count(), 0, 'Mobile WebGL2 scene should initialize cleanly');
+    await verifyTopbarNoOverlap(mobilePage, 'mobile-en');
     if ((await mobilePage.locator('.rail-dock').getAttribute('data-open')) !== 'true') {
       await mobilePage.locator('.rail-toggle').click();
     }
@@ -513,15 +613,74 @@ async function run() {
     assert.equal(await railSearch.evaluate(input => input === document.activeElement), false, 'Source search should avoid opening the touch keyboard automatically');
     await railSearch.fill('USGS');
     assert.ok(await railDropdown.locator('.source-scope-options button').count(), 'Mobile source search should find USGS');
-    await railTrigger.click();
-    assert.equal(await railDropdown.getAttribute('data-open'), 'false');
+    await mobilePage.keyboard.press('Escape');
+    assert.equal(await railSearch.inputValue(), '', 'First Escape in mobile source search should clear query');
+    await mobilePage.keyboard.press('Escape');
+    assert.equal(await railDropdown.getAttribute('data-open'), 'false', 'Second Escape should close mobile source dropdown');
+    assert.equal(await railTrigger.evaluate(button => button === document.activeElement), true, 'Escape should return focus to mobile source trigger');
     assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Mobile 390x844 horizontal overflow');
-    for (const loc of ['ja', 'es', 'de']) {
+
+    // Mobile Reader scroll reachability
+    await mobilePage.locator('.dispatch-list .event-row').first().click();
+    await mobilePage.waitForSelector('.reader');
+    assert.ok((await mobilePage.locator('#reader-title').textContent())?.trim(), 'Mobile Reader title should be non-empty');
+    assert.ok(await mobilePage.locator('.reader-summary').count(), 'Mobile Reader should display summary');
+    assert.ok(await mobilePage.locator('.geo-card').count(), 'Mobile Reader should display geo card');
+    assert.ok(await mobilePage.locator('.source-link').count(), 'Mobile Reader should display source links');
+    const mobileReaderReachable = await mobilePage.evaluate(() => {
+      const scroller = document.querySelector('.reader-scroll');
+      const lastSource = [...document.querySelectorAll('.reader .source-link')].pop();
+      const footnote = document.querySelector('.reader-footnote');
+      if (!scroller || !lastSource || !footnote) return false;
+      scroller.scrollTop = scroller.scrollHeight;
+      const sRect = scroller.getBoundingClientRect();
+      const srcRect = lastSource.getBoundingClientRect();
+      const footRect = footnote.getBoundingClientRect();
+      return srcRect.bottom <= sRect.bottom + 2 && footRect.bottom <= sRect.bottom + 2;
+    });
+    assert.equal(mobileReaderReachable, true, 'Mobile Reader summary, source links and footnote should be reachable by scrolling');
+    assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Mobile Reader must not cause horizontal overflow');
+    await mobilePage.locator('.reader-toolbar .icon-button').last().click();
+    assert.equal(await mobilePage.locator('.reader').count(), 0, 'Close button should dismiss mobile Reader');
+
+    for (const loc of ['zh-CN', 'ja', 'es', 'de']) {
       await mobilePage.locator('.locale-select .atlas-select-trigger').click();
       await mobilePage.locator(`.locale-select [role="option"][data-value="${loc}"]`).click();
       assert.equal(await mobilePage.evaluate(() => document.documentElement.lang), loc, `Mobile should switch lang to ${loc}`);
       assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Mobile 390x844 horizontal overflow in ${loc}`);
+      await verifyTopbarNoOverlap(mobilePage, `mobile-${loc}`);
     }
+
+    // Mobile 390x844 Source Studio tabs & long URL wrapping
+    const mobileStudioPage = await mobile.openPage('mobile-studio');
+    await mobileStudioPage.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+    await mobileStudioPage.evaluate(() => {
+      localStorage.setItem('atlas-custom-sources-v1', JSON.stringify({
+        configs: [{
+          id: 'custom-mobile-long',
+          name: 'https://feeds.example.org/very/long/path/with/many/segments/for/responsive/wrapping/verification/atom-feed.xml',
+          url: 'https://feeds.example.org/very/long/path/with/many/segments/for/responsive/wrapping/verification/atom-feed.xml',
+          format: 'feed',
+          theme: 'ai',
+          tag: 'mobile-qa',
+          maxEvents: 10,
+        }],
+        sources: [],
+        events: [],
+      }));
+    });
+    await mobileStudioPage.reload({ waitUntil: 'domcontentloaded' });
+    await mobileStudioPage.waitForSelector('.add-source-trigger');
+    await mobileStudioPage.locator('.add-source-trigger').click();
+    await mobileStudioPage.waitForSelector('.modal--studio');
+    await mobileStudioPage.locator('.studio-form input[type="url"]').fill('https://feeds.example.org/another/extremely/long/feed/endpoint/with/query?token=abcdef1234567890');
+    await mobileStudioPage.locator('.studio-checkbox input[type="checkbox"]').check();
+    for (let tabIdx = 0; tabIdx < 3; tabIdx += 1) {
+      await mobileStudioPage.locator('.studio-tabs button').nth(tabIdx).click();
+      await verifyModalNoOverflow(mobileStudioPage, `mobile-studio-tab-${tabIdx}`);
+    }
+    await mobileStudioPage.keyboard.press('Escape');
+    assert.equal(await mobileStudioPage.locator('.modal--studio').count(), 0, 'Escape should close mobile Source Studio');
     await mobile.context.close();
 
     // 3. Small iPhone 375x667 offline QA (unobstructed globe + drawer toggle)
@@ -542,6 +701,7 @@ async function run() {
     assert.equal(await smallPage.locator('.scope-stats').isVisible(), true, 'Small iPhone should keep compact .scope-stats visible');
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Small iPhone 375x667 horizontal overflow');
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), false, 'Small iPhone 375x667 vertical overflow');
+    await verifyTopbarNoOverlap(smallPage, 'small-iphone-zh-CN');
     await smallPage.locator('.rail-toggle').click();
     assert.equal(await smallPage.locator('.rail-dock').getAttribute('data-open'), 'true', 'Clicking .rail-toggle on small iPhone should open drawer');
     await smallIphone.context.close();
