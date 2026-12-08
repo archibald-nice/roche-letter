@@ -4,7 +4,7 @@ import { access, copyFile, readFile, mkdir, rename, unlink, writeFile } from 'no
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { validateSnapshot } from '../src/domain.ts';
+import { safeExternalUrl, validateSnapshot } from '../src/domain.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
@@ -19,6 +19,8 @@ validateSnapshot(JSON.parse(snapshot));
 const destination = path.resolve(args[3] ?? path.join(root, 'dist/index.html'));
 const rawWaitlistUrl = (process.env.ATLAS_WAITLIST_URL ?? '').trim();
 const waitlistUrl = rawWaitlistUrl.startsWith('https://') ? rawWaitlistUrl : '';
+const rawWaitlistEndpoint = (process.env.ATLAS_WAITLIST_ENDPOINT ?? '').trim();
+const waitlistEndpoint = safeExternalUrl(rawWaitlistEndpoint) ? rawWaitlistEndpoint : '';
 
 function encodeDeltaVarint(ints) {
   const bytes = [];
@@ -92,6 +94,7 @@ const result = await build({
   define: {
     'process.env.NODE_ENV': '"production"',
     'process.env.ATLAS_WAITLIST_URL': JSON.stringify(waitlistUrl),
+    'process.env.ATLAS_WAITLIST_ENDPOINT': JSON.stringify(waitlistEndpoint),
   },
   plugins: [
     {

@@ -66,6 +66,11 @@ test('all 5 supported locales expose complete dictionaries, themes, kinds, and d
   }
 });
 
+test('Source Studio explains both connection modes in plain Chinese', () => {
+  assert.doesNotMatch(messages['zh-CN'].studio.companionOff, /本地伴侣/);
+  assert.doesNotMatch(messages['zh-CN'].studio.companionOn, /本地伴侣/);
+});
+
 test('browser locale detection and localized region/event formatting handle zh, en, ja, es, de cleanly', () => {
   assert.equal(messages['zh-CN'].reader.sources, '直达信源');
   assert.equal(detectBrowserLocale('ja-JP'), 'ja');

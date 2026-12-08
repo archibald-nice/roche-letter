@@ -73,7 +73,8 @@ function searchText(region: AnchorRegion): string {
 
 const searchIndex = new Map(ANCHOR_REGIONS.map(region => [region.id, searchText(region)]));
 
-export function RegionAnchor({ locale, selected, scope, onSelect, onBrowse, onExit }: {
+export function RegionAnchor({ className, locale, selected, scope, onSelect, onBrowse, onExit }: {
+  className?: string;
   locale: Locale;
   selected: AnchorRegion | null;
   scope: AnchorRegion | null;
@@ -152,7 +153,7 @@ export function RegionAnchor({ locale, selected, scope, onSelect, onBrowse, onEx
     options[next].focus();
   };
 
-  return <div ref={root} className="region-anchor" onKeyDown={handleKeyDown}>
+  return <div ref={root} className={`region-anchor${className ? ` ${className}` : ''}`} data-selected={selected ? 'true' : 'false'} onKeyDown={handleKeyDown}>
     <button
       ref={trigger}
       type="button"

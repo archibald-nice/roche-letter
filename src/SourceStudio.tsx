@@ -121,6 +121,7 @@ export function SourceStudio({
   const s = t.studio;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const focusEditInput = useRef(false);
   const requests = useRef<AbortController | null>(null);
   const opmlFileRef = useRef<HTMLInputElement>(null);
 
@@ -152,6 +153,13 @@ export function SourceStudio({
     node?.showModal();
     return () => { controller.abort(); if (node?.open) node.close(); };
   }, []);
+
+  useEffect(() => {
+    if (tab === 'add' && focusEditInput.current) {
+      focusEditInput.current = false;
+      formRef.current?.querySelector('input')?.focus();
+    }
+  }, [tab]);
 
   const buildConfig = (override?: Pick<Partial<CustomSourceConfig>, 'id' | 'maxEvents' | 'publisherLocation'>): CustomSourceConfig | null => {
     const cleanUrl = canonicalizeFeedUrl(url);
@@ -205,7 +213,12 @@ export function SourceStudio({
     setEditingId(cfg.id);
     setStatusMsg(null);
     setCorsConfig(null);
-    formRef.current?.querySelector('input')?.focus();
+    if (tab === 'add') {
+      formRef.current?.querySelector('input')?.focus();
+    } else {
+      focusEditInput.current = true;
+      setTab('add');
+    }
   };
 
   const editOverride = editingId ? {
@@ -215,6 +228,7 @@ export function SourceStudio({
 
   const connectConfig = async (cfg: CustomSourceConfig, resetOnSuccess: boolean) => {
     const signal = requests.current?.signal;
+    const inList = !resetOnSuccess;
     setBusy(true);
     setStatusMsg(null);
     setCorsConfig(null);
@@ -224,14 +238,14 @@ export function SourceStudio({
     if (result.ok) {
       onSaveFeed(result.config, result.source, result.events);
       if (resetOnSuccess) resetForm();
-      setStatusMsg({ kind: 'ok', text: s.addedOk(result.source.name, result.events.length) });
+      setStatusMsg({ kind: 'ok', text: s.addedOk(result.source.name, result.events.length), inList });
       return;
     }
     if (result.corsBlocked) {
       setCorsConfig(cfg);
-      setStatusMsg({ kind: 'err', text: `${s.corsTitle} (${result.message})` });
+      setStatusMsg({ kind: 'err', text: `${s.corsTitle} (${result.message})`, inList });
     } else {
-      setStatusMsg({ kind: 'err', text: result.message });
+      setStatusMsg({ kind: 'err', text: result.message, inList });
     }
   };
 
@@ -334,260 +348,278 @@ export function SourceStudio({
     });
   };
 
+  const corsCard = corsConfig && (
+    <div className="studio-cors-card">
+      <strong>{s.corsTitle}</strong>
+      <p>{s.corsBody}</p>
+      <p>{s.corsHint1}</p>
+      <p>{s.corsHint2}</p>
+      <div className="studio-actions">
+        {!customState.configs.some(cfg => cfg.id === corsConfig.id) && <button type="button" className="subtle-button" disabled={busy} onClick={() => {
+          onSaveConfigOnly(corsConfig);
+          setStatusMsg({ kind: 'ok', text: s.savedConfigOk(corsConfig.name || corsConfig.url) });
+          setCorsConfig(null);
+        }}>{s.saveConfigOnly}</button>}
+        <button type="button" className="subtle-button" onClick={() => handleCopySnippet(corsConfig)}>
+          {copied ? s.copied : s.copySnippet}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <dialog
       ref={dialogRef}
       className="modal modal--studio"
       aria-label={s.title}
       onCancel={e => { e.preventDefault(); onClose(); }}
-      onClick={e => { if (e.target === dialogRef.current) onClose(); }}
+      onClick={e => {
+        const target = e.target;
+        if (target === dialogRef.current || (target instanceof Element && target.matches('.studio-shell, .studio-layout'))) onClose();
+      }}
     >
-      <div className="modal-inner">
-        <header className="modal-heading">
-          <div>
-            <span className="eyebrow">{t.modal.eyebrow}</span>
-            <h2>{s.title}</h2>
+      <div className="studio-shell">
+        <div className="studio-exterior-notes">
+          <p className="modal-lede">{s.lede}</p>
+          <div className={`studio-mode-banner${companionAvailable ? ' is-companion' : ''}`}>
+            <i /><span>{companionAvailable ? s.companionOn : s.companionOff}</span>
           </div>
-          <button type="button" className="icon-button" aria-label={t.modal.close} data-tooltip={t.modal.close} onClick={onClose}>
-            <AnimatedIcon name="close" />
-          </button>
-        </header>
-
-        <p className="modal-lede">{s.lede}</p>
-        <div className={`studio-mode-banner${companionAvailable ? ' is-companion' : ''}`}>
-          <i /><span>{companionAvailable ? s.companionOn : s.companionOff}</span>
         </div>
+        <div className="studio-layout">
+          <div className="studio-main-card">
+            <div className="modal-inner">
+              <header className="modal-heading">
+                <div>
+                  <span className="eyebrow">{t.modal.eyebrow}</span>
+                  <h2>{s.title}</h2>
+                </div>
+                <button type="button" className="icon-button" aria-label={t.modal.close} data-tooltip={t.modal.close} onClick={onClose}>
+                  <AnimatedIcon name="close" />
+                </button>
+              </header>
 
-        <nav className="studio-tabs" role="tablist" aria-label={s.title}>
-          {(['add', 'opml', 'export'] as const).map(id => (
-            <button key={id} type="button" role="tab" disabled={busy} aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => { setTab(id); setStatusMsg(null); }}>
-              {s.tabs[id]}
-            </button>
-          ))}
-        </nav>
-
-        {tab === 'add' && (
-          <div className="studio-panel">
-            <div className="studio-standards">
-              <span>{s.standardsTitle}</span>
-              <div>{s.standards.map(std => <code key={std}>{std}</code>)}</div>
-            </div>
-
-            <div className="studio-presets">
-              <span>{s.presetsTitle}</span>
-              <div>
-                {PRESETS.map(p => (
-                  <button key={p.id} type="button" disabled={busy || editingId !== null} onClick={() => handlePreset(p)}>
-                    + {p.label}
+              <nav className="studio-tabs" role="tablist" aria-label={s.title}>
+                {(['add', 'opml', 'export'] as const).map(id => (
+                  <button key={id} type="button" role="tab" id={`studio-tab-${id}`} aria-controls={tab === id ? `studio-panel-${id}` : undefined} disabled={busy} aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => { setTab(id); setStatusMsg(status => status?.inList ? status : null); }}>
+                    {s.tabs[id]}
                   </button>
                 ))}
-              </div>
-            </div>
+              </nav>
 
-            <form ref={formRef} className="studio-form" onSubmit={handleSubmit}>
-              <fieldset disabled={busy}>
-                <label>
-                  <span>{s.urlLabel}</span>
-                  <input type="url" required value={url} onChange={e => setUrl(e.target.value)} placeholder={s.urlPlaceholder} />
-                </label>
-
-                <div className="studio-row">
-                  <div className="studio-field">
-                    <span>{s.formatLabel}</span>
-                    <AtlasSelect
-                      className="atlas-select--field"
-                      ariaLabel={s.formatLabel}
-                      value={format}
-                      options={(['auto', 'feed', 'json-feed', 'geojson', 'eonet'] as const).map(f => ({ value: f, label: s.formats[f] }))}
-                      onChange={setFormat}
-                    />
+              {tab === 'add' && (
+                <div className="studio-panel" role="tabpanel" id={`studio-panel-${tab}`} aria-labelledby={`studio-tab-${tab}`}>
+                  <div className="studio-standards">
+                    <span>{s.standardsTitle}</span>
+                    <div>{s.standards.map(std => <code key={std}>{std}</code>)}</div>
                   </div>
-                  <div className="studio-field">
-                    <span>{s.themeLabel}</span>
-                    <AtlasSelect
-                      className="atlas-select--field"
-                      ariaLabel={s.themeLabel}
-                      value={theme}
-                      options={(Object.keys(themes) as ThemeId[]).map(id => ({ value: id, label: themeLabel(id, locale) }))}
-                      onChange={setTheme}
-                    />
+
+                  <div className="studio-presets">
+                    <span>{s.presetsTitle}</span>
+                    <div>
+                      {PRESETS.map(p => (
+                        <button key={p.id} type="button" disabled={busy || editingId !== null} onClick={() => handlePreset(p)}>
+                          + {p.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
 
-                <div className="studio-row">
-                  <label>
-                    <span>{s.nameLabel}</span>
-                    <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder={s.namePlaceholder} />
-                  </label>
-                  <label>
-                    <span>{s.tagLabel}</span>
-                    <input type="text" value={tag} onChange={e => setTag(e.target.value)} placeholder={s.tagPlaceholder} maxLength={32} />
-                  </label>
-                </div>
+                  <div className="studio-form-card">
+                    <form ref={formRef} className="studio-form" onSubmit={handleSubmit}>
+                      <fieldset disabled={busy}>
+                        <label>
+                          <span>{s.urlLabel}</span>
+                          <input type="url" required value={url} onChange={e => setUrl(e.target.value)} placeholder={s.urlPlaceholder} />
+                        </label>
 
-                <label className="studio-checkbox">
-                  <input type="checkbox" checked={declareGeo} onChange={e => setDeclareGeo(e.target.checked)} />
-                  <span>{s.geoToggle}</span>
-                </label>
-
-                {declareGeo && (
-                  <div className="studio-row studio-row--3">
-                    <label>
-                      <span>{s.placeLabel}</span>
-                      <input type="text" value={placeLabel} onChange={e => setPlaceLabel(e.target.value)} placeholder={s.placePlaceholder} />
-                    </label>
-                    <label>
-                      <span>{s.latLabel}</span>
-                      <input type="number" step="any" min="-90" max="90" value={latText} onChange={e => setLatText(e.target.value)} placeholder="1.3521" />
-                    </label>
-                    <label>
-                      <span>{s.lonLabel}</span>
-                      <input type="number" step="any" min="-180" max="180" value={lonText} onChange={e => setLonText(e.target.value)} placeholder="103.8198" />
-                    </label>
-                  </div>
-                )}
-
-                <div className="studio-actions">
-                  <button type="submit" className="primary-button" disabled={busy}>
-                    {busy && !progress ? s.connecting : editingId ? s.saveRefresh : s.connect}
-                  </button>
-                  {editingId && <>
-                    <button type="button" className="subtle-button" onClick={saveMetadata}>{s.saveMetadata}</button>
-                    <button type="button" className="subtle-button" onClick={resetForm}>{s.cancelEdit}</button>
-                  </>}
-                </div>
-              </fieldset>
-            </form>
-
-            {statusMsg && !statusMsg.inList && <p className={`studio-status is-${statusMsg.kind}`} role="status">{statusMsg.text}</p>}
-
-            {corsConfig && (
-              <div className="studio-cors-card">
-                <strong>{s.corsTitle}</strong>
-                <p>{s.corsBody}</p>
-                <p>{s.corsHint1}</p>
-                <p>{s.corsHint2}</p>
-                <div className="studio-actions">
-                  {!customState.configs.some(cfg => cfg.id === corsConfig.id) && <button type="button" className="subtle-button" disabled={busy} onClick={() => {
-                    onSaveConfigOnly(corsConfig);
-                    setStatusMsg({ kind: 'ok', text: s.savedConfigOk(corsConfig.name || corsConfig.url) });
-                    setCorsConfig(null);
-                  }}>{s.saveConfigOnly}</button>}
-                  <button type="button" className="subtle-button" onClick={() => handleCopySnippet(corsConfig)}>
-                    {copied ? s.copied : s.copySnippet}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <section className="studio-custom-list">
-              <header>
-                <h3>{s.customListTitle(customState.configs.length)}</h3>
-                {customState.configs.length > 0 && <button type="button" className="subtle-button" disabled={busy} onClick={refreshAll}>{s.refreshAll}</button>}
-              </header>
-              {progress && <p className="studio-status" role="status">{s.refreshProgress(progress.current, progress.total)}</p>}
-              {statusMsg?.inList && <p className={`studio-status is-${statusMsg.kind}`} role="status">{statusMsg.text}</p>}
-              {customState.configs.length === 0 ? <p className="studio-empty">{s.customEmpty}</p> : (
-                <ul>
-                  {customState.configs.map(cfg => {
-                    const liveSource = customState.sources.find(src => src.id === cfg.id);
-                    return (
-                      <li key={cfg.id}>
-                        <div>
-                          <strong>{cfg.name || cfg.url}</strong>
-                          <small>{themeLabel(cfg.theme, locale)}{cfg.tag ? ` · #${cfg.tag}` : ''} · {liveSource ? t.sources.count(liveSource.count) : s.configOnlyBadge}</small>
+                        <div className="studio-row">
+                          <div className="studio-field">
+                            <span>{s.formatLabel}</span>
+                            <AtlasSelect
+                              className="atlas-select--field"
+                              ariaLabel={s.formatLabel}
+                              value={format}
+                              options={(['auto', 'feed', 'json-feed', 'geojson', 'eonet'] as const).map(f => ({ value: f, label: s.formats[f] }))}
+                              onChange={setFormat}
+                            />
+                          </div>
+                          <div className="studio-field">
+                            <span>{s.themeLabel}</span>
+                            <AtlasSelect
+                              className="atlas-select--field"
+                              ariaLabel={s.themeLabel}
+                              value={theme}
+                              options={(Object.keys(themes) as ThemeId[]).map(id => ({ value: id, label: themeLabel(id, locale) }))}
+                              onChange={setTheme}
+                            />
+                          </div>
                         </div>
-                        <div className="studio-item-actions">
-                          <button type="button" disabled={busy} onClick={() => editSource(cfg)}>{s.edit}</button>
-                          <button type="button" disabled={busy} onClick={() => connectConfig(cfg, false)}>{s.refreshOne}</button>
-                          <button type="button" disabled={busy} onClick={() => {
-                            if (editingId === cfg.id) resetForm();
-                            onRemoveCustom(cfg.id);
-                          }}>{s.removeOne}</button>
+
+                        <div className="studio-row">
+                          <label>
+                            <span>{s.nameLabel}</span>
+                            <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder={s.namePlaceholder} />
+                          </label>
+                          <label>
+                            <span>{s.tagLabel}</span>
+                            <input type="text" value={tag} onChange={e => setTag(e.target.value)} placeholder={s.tagPlaceholder} maxLength={32} />
+                          </label>
                         </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+
+                        <label className="studio-checkbox">
+                          <input type="checkbox" checked={declareGeo} onChange={e => setDeclareGeo(e.target.checked)} />
+                          <span>{s.geoToggle}</span>
+                        </label>
+
+                        {declareGeo && (
+                          <div className="studio-row studio-row--3">
+                            <label>
+                              <span>{s.placeLabel}</span>
+                              <input type="text" value={placeLabel} onChange={e => setPlaceLabel(e.target.value)} placeholder={s.placePlaceholder} />
+                            </label>
+                            <label>
+                              <span>{s.latLabel}</span>
+                              <input type="number" step="any" min="-90" max="90" value={latText} onChange={e => setLatText(e.target.value)} placeholder="1.3521" />
+                            </label>
+                            <label>
+                              <span>{s.lonLabel}</span>
+                              <input type="number" step="any" min="-180" max="180" value={lonText} onChange={e => setLonText(e.target.value)} placeholder="103.8198" />
+                            </label>
+                          </div>
+                        )}
+
+                        <div className="studio-actions">
+                          <button type="submit" className="primary-button" disabled={busy}>
+                            {busy && !progress ? s.connecting : editingId ? s.saveRefresh : s.connect}
+                          </button>
+                          {editingId && <>
+                            <button type="button" className="subtle-button" onClick={saveMetadata}>{s.saveMetadata}</button>
+                            <button type="button" className="subtle-button" onClick={resetForm}>{s.cancelEdit}</button>
+                          </>}
+                        </div>
+                      </fieldset>
+                    </form>
+                  </div>
+
+                  {statusMsg && !statusMsg.inList && <p className={`studio-status is-${statusMsg.kind}`} role="status">{statusMsg.text}</p>}
+
+                  {!statusMsg?.inList && corsCard}
+                </div>
               )}
-            </section>
-          </div>
-        )}
 
-        {tab === 'opml' && (
-          <div className="studio-panel">
-            <p className="studio-empty">{s.opmlHelp}</p>
-            <div className="studio-actions">
-              <button type="button" className="subtle-button" onClick={() => opmlFileRef.current?.click()}>{s.opmlFile}</button>
-              <input ref={opmlFileRef} type="file" accept=".opml,.xml,text/xml,application/xml" hidden onChange={handleOpmlFile} />
-            </div>
-            <textarea
-              className="studio-textarea"
-              rows={6}
-              value={opmlText}
-              onChange={e => setOpmlText(e.target.value)}
-              placeholder={s.opmlPlaceholder}
-            />
-            <div className="studio-actions">
-              <button type="button" className="subtle-button" onClick={() => handleParseOpml()}>{s.opmlParse}</button>
-            </div>
-            {statusMsg && <p className={`studio-status is-${statusMsg.kind}`} role="status">{statusMsg.text}</p>}
-            {opmlEntries.length > 0 && (
-              <div className="studio-opml-preview">
-                <strong>{s.opmlSummary(opmlEntries.length)}</strong>
-                <ul>
-                  {opmlEntries.map(item => (
-                    <li key={item.url}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={opmlSelected.has(item.url)}
-                          onChange={e => {
-                            const next = new Set(opmlSelected);
-                            if (e.target.checked) next.add(item.url); else next.delete(item.url);
-                            setOpmlSelected(next);
-                          }}
-                        />
-                        <span>{item.name}</span>
-                        {item.tag && <code>#{item.tag}</code>}
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-                <div className="studio-actions">
-                  <button type="button" className="subtle-button" disabled={busy} onClick={() => saveOpmlSelection(false)}>{s.opmlApply}</button>
-                  <button type="button" className="primary-button" disabled={busy} onClick={() => saveOpmlSelection(true)}>{s.opmlConnectAll}</button>
+              {tab === 'opml' && (
+                <div className="studio-panel" role="tabpanel" id={`studio-panel-${tab}`} aria-labelledby={`studio-tab-${tab}`}>
+                  <p className="studio-empty">{s.opmlHelp}</p>
+                  <div className="studio-actions">
+                    <button type="button" className="subtle-button" onClick={() => opmlFileRef.current?.click()}>{s.opmlFile}</button>
+                    <input ref={opmlFileRef} type="file" accept=".opml,.xml,text/xml,application/xml" hidden onChange={handleOpmlFile} />
+                  </div>
+                  <textarea
+                    className="studio-textarea"
+                    rows={6}
+                    value={opmlText}
+                    onChange={e => setOpmlText(e.target.value)}
+                    placeholder={s.opmlPlaceholder}
+                  />
+                  <div className="studio-actions">
+                    <button type="button" className="subtle-button" onClick={() => handleParseOpml()}>{s.opmlParse}</button>
+                  </div>
+                  {statusMsg && !statusMsg.inList && <p className={`studio-status is-${statusMsg.kind}`} role="status">{statusMsg.text}</p>}
+                  {opmlEntries.length > 0 && (
+                    <div className="studio-opml-preview">
+                      <strong>{s.opmlSummary(opmlEntries.length)}</strong>
+                      <ul>
+                        {opmlEntries.map(item => (
+                          <li key={item.url}>
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={opmlSelected.has(item.url)}
+                                onChange={e => {
+                                  const next = new Set(opmlSelected);
+                                  if (e.target.checked) next.add(item.url); else next.delete(item.url);
+                                  setOpmlSelected(next);
+                                }}
+                              />
+                              <span>{item.name}</span>
+                              {item.tag && <code>#{item.tag}</code>}
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="studio-actions">
+                        <button type="button" className="subtle-button" disabled={busy} onClick={() => saveOpmlSelection(false)}>{s.opmlApply}</button>
+                        <button type="button" className="primary-button" disabled={busy} onClick={() => saveOpmlSelection(true)}>{s.opmlConnectAll}</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
-          </div>
-        )}
+              )}
 
-        {tab === 'export' && (
-          <div className="studio-panel">
-            <h3>{s.exportTitle}</h3>
-            <p className="studio-empty">{s.exportBody}</p>
-            <div className="studio-actions">
-              <button
-                type="button"
-                className="primary-button"
-                onClick={() => downloadTextFile('sources.json', exportSourcesCatalog(allSources, customState.configs))}
-              >
-                {s.downloadSources}
-              </button>
-              <button
-                type="button"
-                className="subtle-button"
-                onClick={() => downloadTextFile('atlas-feeds.opml', exportOpml(allSources, customState.configs), 'text/xml;charset=utf-8')}
-              >
-                {s.downloadOpml}
-              </button>
+              {tab === 'export' && (
+                <div className="studio-panel" role="tabpanel" id={`studio-panel-${tab}`} aria-labelledby={`studio-tab-${tab}`}>
+                  <h3>{s.exportTitle}</h3>
+                  <p className="studio-empty">{s.exportBody}</p>
+                  <div className="studio-actions">
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={() => downloadTextFile('sources.json', exportSourcesCatalog(allSources, customState.configs))}
+                    >
+                      {s.downloadSources}
+                    </button>
+                    <button
+                      type="button"
+                      className="subtle-button"
+                      onClick={() => downloadTextFile('atlas-feeds.opml', exportOpml(allSources, customState.configs), 'text/xml;charset=utf-8')}
+                    >
+                      {s.downloadOpml}
+                    </button>
+                  </div>
+                  <ol className="studio-steps">
+                    {s.selfHostSteps.map(step => <li key={step}>{step}</li>)}
+                  </ol>
+                </div>
+              )}
             </div>
-            <ol className="studio-steps">
-              {s.selfHostSteps.map(step => <li key={step}>{step}</li>)}
-            </ol>
           </div>
-        )}
+          {(tab === 'add' || customState.configs.length > 0) && (
+            <div className="studio-side-card">
+              <section className="studio-custom-list">
+                <header>
+                  <h3>{s.customListTitle(customState.configs.length)}</h3>
+                  {customState.configs.length > 0 && <button type="button" className="subtle-button" disabled={busy} onClick={refreshAll}>{s.refreshAll}</button>}
+                </header>
+                {progress && <p className="studio-status" role="status">{s.refreshProgress(progress.current, progress.total)}</p>}
+                {statusMsg?.inList && <p className={`studio-status is-${statusMsg.kind}`} role="status">{statusMsg.text}</p>}
+                {statusMsg?.inList && corsCard}
+                {customState.configs.length === 0 ? <p className="studio-empty">{s.customEmpty}</p> : (
+                  <ul>
+                    {customState.configs.map(cfg => {
+                      const liveSource = customState.sources.find(src => src.id === cfg.id);
+                      return (
+                        <li key={cfg.id}>
+                          <div>
+                            <strong>{cfg.name || cfg.url}</strong>
+                            <small>{themeLabel(cfg.theme, locale)}{cfg.tag ? ` · #${cfg.tag}` : ''} · {liveSource ? t.sources.count(liveSource.count) : s.configOnlyBadge}</small>
+                          </div>
+                          <div className="studio-item-actions">
+                            <button type="button" disabled={busy} onClick={() => editSource(cfg)}>{s.edit}</button>
+                            <button type="button" disabled={busy} onClick={() => connectConfig(cfg, false)}>{s.refreshOne}</button>
+                            <button type="button" disabled={busy} onClick={() => {
+                              if (editingId === cfg.id) resetForm();
+                              onRemoveCustom(cfg.id);
+                            }}>{s.removeOne}</button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            </div>
+          )}
+        </div>
       </div>
     </dialog>
   );

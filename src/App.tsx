@@ -39,6 +39,8 @@ import { AtlasSelect } from './AtlasSelect';
 import { AnimatedIcon, useIconBurst } from './AnimatedIcon';
 import { NumberTicker } from './NumberTicker';
 import { TooltipLayer } from './TooltipLayer';
+import { WaitlistSatellite } from './WaitlistSatellite';
+import { sanitizeWaitlistEndpoint } from './waitlistState';
 import {
   QUICK_SOURCE_INITIAL,
   QUICK_SOURCE_STEP,
@@ -54,12 +56,13 @@ import type { Period, TechTrack, UrlViewState } from './urlState';
 import gemmaLicense from '../assets/gemma-docs-license.json';
 
 // Both entry points replace these expressions at build time.
-declare const process: { env: { NODE_ENV: string; ATLAS_WAITLIST_URL?: string } };
+declare const process: { env: { NODE_ENV: string; ATLAS_WAITLIST_URL?: string; ATLAS_WAITLIST_ENDPOINT?: string } };
 
 const DEFAULT_WAITLIST_URL = 'https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A';
 const waitlistUrl = process.env.ATLAS_WAITLIST_URL && process.env.ATLAS_WAITLIST_URL.startsWith('https://')
   ? process.env.ATLAS_WAITLIST_URL
   : DEFAULT_WAITLIST_URL;
+const waitlistEndpoint = sanitizeWaitlistEndpoint(process.env.ATLAS_WAITLIST_ENDPOINT);
 
 const readingFilters = ['all', 'unread', 'starred'] as const;
 
@@ -429,6 +432,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [companionAvailable, setCompanionAvailable] = useState(false);
   const [tagFilter, setTagFilter] = useState<string | null>(initialView.tag ?? null);
   const [anchoredRegion, setAnchoredRegion] = useState(initialRegion);
@@ -450,6 +454,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const searchToggle = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const rangeSelect = useRef<HTMLButtonElement>(null);
+  const waitlistTriggerRef = useRef<HTMLButtonElement>(null);
   const localeRef = useRef(locale);
   localeRef.current = locale;
   const t = messages[locale];
@@ -885,7 +890,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     }
   } : undefined;
 
-  const hasBlockingOverlay = Boolean(selectedEvent || railOpen || searchOpen || sourcesOpen || studioOpen || helpOpen);
+  const hasBlockingOverlay = Boolean(selectedEvent || railOpen || searchOpen || sourcesOpen || studioOpen || helpOpen || waitlistOpen);
   const mobileChromeHidden = mobileViewport && !hasBlockingOverlay && (
     chromeOverride === 'hidden' ? true : chromeOverride === 'shown' ? false : zoomSubdued
   );
@@ -894,31 +899,44 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     <div className="scene-layer" aria-hidden="true"><canvas ref={canvas} /></div>
     <div ref={overlay} className="atlas-overlay" aria-label={t.chrome.mapLabel} />
     <div className="scene-vignette" aria-hidden="true" />
+    {!mobileViewport && <RegionAnchor className="region-anchor--notch" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
     <header className="topbar" inert={mobileChromeHidden}>
       <button type="button" className="brand" onClick={reset} aria-label={t.brand.homeLabel} data-tooltip={t.brand.homeTip}><AtlasMark /><span className="brand-name">{t.brand.primary}<span>{t.brand.secondary}</span></span></button>
       <div className="board-cluster">
-        <RegionAnchor locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />
+        {mobileViewport && <RegionAnchor locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
         <nav className="board-nav" aria-label={t.chrome.boardNav}>{(['all', 'finance', 'tech'] as const).map(id => <button type="button" key={id} className={board === id ? 'active' : ''} aria-pressed={board === id} data-tooltip={t.chrome.boardTips[id]} onClick={() => changeScope(id)}>{t.chrome.boards[id]}</button>)}</nav>
       </div>
       <div className="topbar-tools">
         <span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span>
-        <a className="waitlist-link" href={waitlistUrl} target="_blank" rel="noopener noreferrer" data-tooltip={t.chrome.waitlistTip}>{t.chrome.waitlist}<span aria-hidden="true">↗</span></a>
         <button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><AnimatedIcon name="plus" /></button>
         <button ref={searchToggle} type="button" className="icon-button search-toggle" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><AnimatedIcon name="search" /></button>
         <button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><AnimatedIcon name="layers" /></button>
         <button type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><AnimatedIcon name="info" /></button>
-        <AtlasSelect className="locale-select" value={locale} options={LOCALE_OPTIONS} ariaLabel={t.locale.switchLabel} tooltip={t.locale.switchLabel} onChange={setLocale} footer={
-          <div className="content-lang-group">
-            <span className="content-lang-label">{t.locale.contentLangLabel}</span>
-            <div className="content-lang-options" role="group" aria-label={t.locale.contentLangLabel}>
-              {CONTENT_LANGUAGE_MODES.map(mode => (
-                <button key={mode} type="button" aria-pressed={contentLang === mode} data-content-lang={mode} onClick={() => setContentLang(mode)}>
-                  {t.locale.contentLangModes[mode]}
-                </button>
-              ))}
-            </div>
+        <div className="lang-control-stack">
+          <AtlasSelect className="locale-select" value={locale} options={LOCALE_OPTIONS} ariaLabel={t.locale.switchLabel} tooltip={t.locale.switchLabel} onChange={setLocale} />
+          <div
+            className="content-lang-slider"
+            role="radiogroup"
+            aria-label={t.locale.contentLangLabel}
+            data-active-index={CONTENT_LANGUAGE_MODES.indexOf(contentLang)}
+            data-tooltip={`${t.locale.contentLangLabel}：${t.locale.contentLangModes[contentLang]}`}
+          >
+            <span className="content-lang-track" aria-hidden="true">
+              <span className="content-lang-thumb" />
+            </span>
+            {CONTENT_LANGUAGE_MODES.map(mode => (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={contentLang === mode}
+                aria-label={`${t.locale.contentLangLabel}: ${t.locale.contentLangModes[mode]}`}
+                data-content-lang={mode}
+                onClick={() => setContentLang(mode)}
+              />
+            ))}
           </div>
-        } />
+        </div>
       </div>
     </header>
 
@@ -1046,14 +1064,19 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         </button>
       </div>
     )}
+    {!sceneError && <WaitlistSatellite locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} endpoint={waitlistEndpoint} fallbackUrl={waitlistUrl} triggerRef={waitlistTriggerRef} />}
     {!sceneReady && !sceneError && <div className="scene-loading" role="status"><span className="loading-orbit" />{t.scene.loading}</div>}
     {sceneError && <div className="gpu-notice" role="alert"><strong>{t.scene.errorTitle}</strong><span>{sceneError} {t.scene.errorSuffix}</span></div>}
 
     {searchOpen && <section className="search-panel" role="search" aria-label={t.search.aria}><AnimatedIcon name="search" /><input ref={searchInput} aria-label={t.search.inputAria} placeholder={t.search.placeholder} value={query} onChange={e => { setQuery(e.target.value); setEventGroup(null); openRail(); }} /><kbd>/</kbd>{(query || eventGroup) && <button type="button" className="clear-filter" data-tooltip={t.search.clearTip} onClick={() => { setQuery(''); setEventGroup(null); }}>{t.search.clear}</button>}<button type="button" className="icon-button" aria-label={t.search.close} data-tooltip={t.search.closeTip} onClick={closeSearch}><AnimatedIcon name="close" /></button></section>}
 
-    {sourcesOpen && <Modal title={t.sources.title} locale={locale} onClose={() => setSourcesOpen(false)}>
+    {sourcesOpen && <Modal title={t.sources.title} locale={locale} className="modal--sources" onClose={() => setSourcesOpen(false)}>
       <p className="modal-lede">{t.sources.lede}</p>
-      <div className="data-edition"><span>{t.sources.generated}</span><strong>{formatUtcStamp(activeSnapshot.generatedAt, locale, true)} UTC</strong><span>{t.sources.recordSummary(activeSnapshot.events.length, sourceOk)}</span></div>
+      <dl className="data-edition">
+        <div><dt>{t.sources.snapshotUtc}</dt><dd><time dateTime={activeSnapshot.generatedAt}>{formatUtcStamp(activeSnapshot.generatedAt, locale, true)}</time></dd></div>
+        <div><dt>{t.sources.totalDispatches}</dt><dd>{activeSnapshot.events.length.toLocaleString(locale)}</dd></div>
+        <div><dt>{t.sources.healthySources}</dt><dd>{sourceOk.toLocaleString(locale)}</dd></div>
+      </dl>
       <div className="studio-actions"><button type="button" className="subtle-button" onClick={() => { setSourcesOpen(false); setStudioOpen(true); }}>+ {t.chrome.addSource}</button></div>
       <div className="source-catalog">{activeSnapshot.sources.map(source => {
         const rights = sourceRights(source.rights, locale);
@@ -1074,7 +1097,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <p className="modal-legal">{t.sources.legal}</p>
     </Modal>}
     {studioOpen && <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState} onSaveFeed={saveCustomFeed} onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onClose={() => setStudioOpen(false)} />}
-    {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}><div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div><div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div><section className="cloud-waitlist-card"><div><h3>{t.help.cloudTitle}</h3><p>{t.help.cloudBody}</p></div><a className="subtle-button" href={waitlistUrl} target="_blank" rel="noopener noreferrer">{t.help.cloudAction} <span aria-hidden="true">↗</span></a></section><p className="modal-legal">{t.help.legal}</p></Modal>}
+    {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}><div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div><div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div><section className="cloud-waitlist-card"><div><h3>{t.help.cloudTitle}</h3><p>{t.help.cloudBody}</p></div><button type="button" className="subtle-button" onClick={() => { setHelpOpen(false); setWaitlistOpen(true); }}>{t.help.cloudAction}</button></section><p className="modal-legal">{t.help.legal}</p></Modal>}
     {process.env.NODE_ENV === 'development' && notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-button" aria-label={t.notice.close} data-tooltip={t.notice.close} onClick={() => setNotice('')}><AnimatedIcon name="close" size={15} /></button></div>}
     <TooltipLayer />
   </div>;

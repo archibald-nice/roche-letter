@@ -46,6 +46,7 @@ jobs:
       - run: npm run build
         env:
           ATLAS_WAITLIST_URL: ${{ vars.ATLAS_WAITLIST_URL }}
+          ATLAS_WAITLIST_ENDPOINT: ${{ vars.ATLAS_WAITLIST_ENDPOINT }}
       - name: Publish social preview cover image
         run: cp docs/images/hero-globe.png dist/og-cover.png
       - uses: actions/configure-pages@v5

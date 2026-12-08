@@ -237,6 +237,9 @@ const zh = {
     title: '每条线索，都有来处。',
     lede: '这里展示的是离线资讯，不是实时新闻服务。各信源的采集时间可能不同，打开页面不会联网采集。',
     generated: '本版资讯整理时间',
+    snapshotUtc: '快照时间（UTC）',
+    totalDispatches: '资讯总数',
+    healthySources: '采集成功的信源',
     recordSummary: (events: number, sources: number) => `${events} 条记录 · ${sources} 个信源最近采集成功`,
     count: (count: number) => `${count} 条`,
     retained: (count: number) => `保留 ${count} 条旧记录`,
@@ -387,8 +390,8 @@ const zh = {
   studio: {
     title: '接入你的信源，组装私人洛希来信。',
     lede: '支持标准开放订阅格式；有坐标的源自动落点，无坐标的源也可手动标注发布机构位置或留在「全球／未定位」。',
-    companionOn: '已连接本地伴侣服务：可直接嗅探网页 Feed 并绕过跨域限制',
-    companionOff: '纯前端模式：支持直连开放 CORS 的源；遇跨域拦截可导出配置或运行本地伴侣',
+    companionOn: '已启用本机直连通道：可直接嗅探网页订阅源并自动绕过跨域限制。',
+    companionOff: '可直接接入允许跨域的公开源；若遇到网站拦截，可导出配置用桌面脚本或 GitHub 自动更新接入。',
     tabs: {
       add: '接入单个信源',
       opml: '导入 OPML',
@@ -694,6 +697,9 @@ const en: Messages = {
     title: 'Every dispatch has a provenance.',
     lede: 'This offline edition is not a live news service. Collection times vary by source. Opening the page does not fetch news.',
     generated: 'Edition compiled',
+    snapshotUtc: 'Snapshot (UTC)',
+    totalDispatches: 'Total dispatches',
+    healthySources: 'Healthy sources',
     recordSummary: (events: number, sources: number) => `${events} ${events === 1 ? 'record' : 'records'} · ${sources} ${sources === 1 ? 'source' : 'sources'} last fetched successfully`,
     count: (count: number) => `${count} ${count === 1 ? 'record' : 'records'}`,
     retained: (count: number) => `Retained ${count} older ${count === 1 ? 'record' : 'records'}`,
@@ -844,8 +850,8 @@ const en: Messages = {
   studio: {
     title: 'Bring your own feeds. Build a personal Roche Letter.',
     lede: 'Supports open syndication standards. Geo-tagged feeds pin automatically; non-geo feeds stay global unless you declare a publisher location.',
-    companionOn: 'Local companion connected: auto-discovers site feeds without browser CORS limits',
-    companionOff: 'Browser-only mode: connects CORS-enabled feeds live, or exports sources.json for local/Pages refresh',
+    companionOn: 'Local direct channel active: auto-detects page feeds and bypasses browser CORS limits.',
+    companionOff: 'Connect open CORS-enabled feeds directly; if a site blocks browser access, export config for local scripts or GitHub Actions.',
     tabs: {
       add: 'Add Feed',
       opml: 'Import OPML',

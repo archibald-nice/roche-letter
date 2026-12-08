@@ -222,6 +222,9 @@ export const ja: Messages = {
     title: 'すべての記事に出典がある。',
     lede: 'これはオフライン版でありリアルタイム配信ではありません。ページを開いても自動通信は行いません。',
     generated: '版の作成日時',
+    snapshotUtc: 'スナップショット（UTC）',
+    totalDispatches: '記事総数',
+    healthySources: '取得に成功したソース',
     recordSummary: (events: number, sources: number) => `${events} 件 · ${sources} ソース取得済み`,
     count: (count: number) => `${count} 件`,
     retained: (count: number) => `旧記録 ${count} 件を保持`,
@@ -372,8 +375,8 @@ export const ja: Messages = {
   studio: {
     title: '自分のフィードを接続し、私設 Roche Letter を作る。',
     lede: 'オープン標準に対応。位置情報付きフィードは自動配置され、位置なしフィードは任意で発行元を指定しない限りグローバル扱いになります。',
-    companionOn: 'ローカルコンパニオン接続済み：ブラウザ CORS 制限なしで自動検出・取得可能',
-    companionOff: 'ブラウザ単体モード：CORS 対応ソースを直接取得、または sources.json を書き出し',
+    companionOn: 'ローカル直結チャネル有効：ページのフィードを自動検出しブラウザの CORS 制限を回避します。',
+    companionOff: 'CORS 対応の公開フィードを直接接続できます。制限時は設定を書き出しローカルや GitHub Actions で取得できます。',
     tabs: {
       add: 'フィード追加',
       opml: 'OPML 取込',
@@ -677,6 +680,9 @@ export const es: Messages = {
     title: 'Cada despacho tiene un origen.',
     lede: 'Edición offline, no un servicio en tiempo real. Abrir la página no hace peticiones externas.',
     generated: 'Edición compilada',
+    snapshotUtc: 'Instantánea (UTC)',
+    totalDispatches: 'Total de despachos',
+    healthySources: 'Fuentes sin errores',
     recordSummary: (events: number, sources: number) => `${events} registros · ${sources} fuentes OK`,
     count: (count: number) => `${count} reg.`,
     retained: (count: number) => `${count} previos`,
@@ -827,8 +833,8 @@ export const es: Messages = {
   studio: {
     title: 'Conecta tus fuentes. Crea tu Roche Letter.',
     lede: 'Compatible con estándares abiertos. Las fuentes con coordenadas se ubican solas; el resto queda global salvo que indiques sede.',
-    companionOn: 'Companion local conectado: descubre feeds sin límites CORS',
-    companionOff: 'Modo navegador: conecta feeds con CORS o exporta sources.json',
+    companionOn: 'Canal directo local activo: detecta feeds de páginas y evita límites CORS del navegador.',
+    companionOff: 'Conecta feeds abiertos con CORS directamente; si un sitio bloquea el acceso, exporta la configuración para scripts locales o GitHub Actions.',
     tabs: {
       add: 'Añadir feed',
       opml: 'Importar OPML',
@@ -1132,6 +1138,9 @@ export const de: Messages = {
     title: 'Jede Meldung hat eine Herkunft.',
     lede: 'Offline-Ausgabe, kein Live-Ticker. Beim Öffnen finden keine externen Abrufe statt.',
     generated: 'Ausgabe erstellt',
+    snapshotUtc: 'Snapshot (UTC)',
+    totalDispatches: 'Meldungen insgesamt',
+    healthySources: 'Erfolgreich abgerufene Quellen',
     recordSummary: (events: number, sources: number) => `${events} Einträge · ${sources} Quellen OK`,
     count: (count: number) => `${count} Eintr.`,
     retained: (count: number) => `${count} ältere`,
@@ -1282,8 +1291,8 @@ export const de: Messages = {
   studio: {
     title: 'Eigene Feeds verbinden. Persönlichen Roche Letter bauen.',
     lede: 'Unterstützt offene Standards. Geotagged Feeds landen direkt auf dem Globus; andere bleiben global, außer ein Sitz wird angegeben.',
-    companionOn: 'Lokaler Companion aktiv: erkennt Feeds ohne CORS-Limit',
-    companionOff: 'Browser-Modus: CORS-Feeds direkt laden oder sources.json exportieren',
+    companionOn: 'Lokaler Direktkanal aktiv: erkennt Seiten-Feeds automatisch und umgeht Browser-CORS-Limits.',
+    companionOff: 'Offene CORS-Feeds direkt verbinden; bei Blockaden Konfiguration für lokale Skripte oder GitHub Actions exportieren.',
     tabs: {
       add: 'Feed hinzufügen',
       opml: 'OPML importieren',

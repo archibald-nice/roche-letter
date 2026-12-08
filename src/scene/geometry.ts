@@ -8,8 +8,8 @@ import {
   LineBasicMaterial,
   ShaderMaterial,
 } from 'three';
-import type { ThemeId } from '../domain';
-import { themes } from '../domain';
+import type { ThemeId } from '../domain.ts';
+import { themes } from '../domain.ts';
 import {
   dustFragmentShader,
   dustVertexShader,
@@ -17,7 +17,7 @@ import {
   landVertexShader,
   starFragmentShader,
   starVertexShader,
-} from './shaders';
+} from './shaders.ts';
 
 export const TAU = Math.PI * 2;
 
@@ -36,7 +36,6 @@ export const THEME_EXTENT_Y = 0.78;
 
 export const ORBIT_RADIUS = 1.32;
 export const ORBIT_Z = 0;
-export const GLOBAL_ORBIT_ANGLE = 2.72;
 export const DEFAULT_TILT_X = -0.16;
 export const DEFAULT_YAW_Y = -2.75;
 
@@ -73,6 +72,32 @@ export function stableUnit(value: string, salt: number): number {
   x = Math.imul(x, 0x846ca68b);
   x ^= x >>> 16;
   return (x >>> 0) / 4294967296;
+}
+
+export function distributeOrbitAngles(keys: readonly string[], minGap = 0.22): Map<string, number> {
+  if (!keys.length) return new Map();
+
+  const entries = [...new Set(keys)].map(key => ({ key, initial: stableUnit(key, 23) * TAU }));
+  entries.sort((a, b) => a.initial - b.initial || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const gap = Math.min(minGap, (TAU / keys.length) * 0.82);
+  const angles = entries.map(entry => entry.initial);
+
+  // Push overlapping neighbors apart in circular order. The spare arc length
+  // guarantees that a push crossing the seam settles within the second sweep.
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < angles.length; i++) {
+      const next = (i + 1) % angles.length;
+      const turn = next === 0 ? TAU : 0;
+      angles[next] = Math.max(angles[next], angles[i] + gap - turn);
+    }
+  }
+
+  // Remove the common rotation introduced by pushing in one direction.
+  const shift = angles.reduce((total, angle, i) => total + (angle - entries[i].initial), 0) / angles.length;
+  return new Map(entries.map(({ key }, i) => {
+    const angle = (angles[i] - shift) % TAU;
+    return [key, angle < 0 ? (angle + TAU) % TAU : angle];
+  }));
 }
 
 export function pseudoRandom(index: number): number {
@@ -114,8 +139,18 @@ export function eventSeed(key: string): number {
   return stableUnit(key, 17);
 }
 
+const ORBIT_TILT_X = 0.86;
+const ORBIT_ROLL_Z = -0.18;
+
 export function globalOrbitPoint(angle: number): [number, number, number] {
-  return [Math.cos(angle) * ORBIT_RADIUS, Math.sin(angle) * ORBIT_RADIUS, ORBIT_Z];
+  const x0 = Math.cos(angle) * ORBIT_RADIUS;
+  const y0 = Math.sin(angle) * ORBIT_RADIUS;
+  const z0 = ORBIT_Z + Math.sin(angle * 2) * 0.025;
+  const y1 = y0 * Math.cos(ORBIT_TILT_X) - z0 * Math.sin(ORBIT_TILT_X);
+  const z1 = y0 * Math.sin(ORBIT_TILT_X) + z0 * Math.cos(ORBIT_TILT_X);
+  const cosRoll = Math.cos(ORBIT_ROLL_Z);
+  const sinRoll = Math.sin(ORBIT_ROLL_Z);
+  return [x0 * cosRoll - y1 * sinRoll, x0 * sinRoll + y1 * cosRoll, z1];
 }
 
 interface LandBuffers {
@@ -372,9 +407,10 @@ export function buildOrbit(): OrbitBuild {
   for (let i = 0; i <= segments; i++) {
     const angle = (i / segments) * TAU;
     const pi = i * 3;
-    positions[pi] = Math.cos(angle) * ORBIT_RADIUS;
-    positions[pi + 1] = Math.sin(angle) * ORBIT_RADIUS;
-    positions[pi + 2] = ORBIT_Z + Math.sin(angle * 2) * 0.025;
+    const [x, y, z] = globalOrbitPoint(angle);
+    positions[pi] = x;
+    positions[pi + 1] = y;
+    positions[pi + 2] = z;
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(positions, 3));

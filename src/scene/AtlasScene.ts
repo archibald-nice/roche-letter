@@ -34,7 +34,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type { ContentLanguageMode, GeoReference, Layout, NewsEvent, SceneOptions, SceneState, ThemeId } from '../domain';
 import { themes } from '../domain';
-import { eventTitle, messages, placeLabel, themeLabel } from '../i18n';
+import { eventTitle, messages, placeLabel, providerLabel, themeLabel } from '../i18n';
 import type { Locale } from '../i18n';
 import { decodeLandPoints } from '../geoCodec';
 import {
@@ -43,9 +43,9 @@ import {
   buildOrbit,
   buildStars,
   clusterScaleForAspect,
+  distributeOrbitAngles,
   disposeNode,
   eventSeed,
-  GLOBAL_ORBIT_ANGLE,
   globalOrbitPoint,
   latLonToVector,
   THEME_CLUSTERS,
@@ -101,7 +101,7 @@ const FLING_STALE_MS = 80;
 const INERTIA_DECAY = 2.8;
 const VELOCITY_STOP_EPSILON = 0.002;
 const MORPH_RATE = 2.25;
-const MOBILE_GLOBAL_ANGLES: Record<ThemeId, number> = { earth: 3.1, economy: 0.05, ai: 2.65, space: 0.5 };
+const MAX_ORBIT_NODES = 14;
 const MOBILE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.44, focusX: 0.5, focusY: 0.44 };
 const NARROW_COMPOSITION: CameraComposition = { cx: 0.605, cy: 0.5, focusX: 0.59, focusY: 0.47 };
 const DESKTOP_COMPOSITION: CameraComposition = { cx: 0.575, cy: 0.5, focusX: 0.555, focusY: 0.47 };
@@ -120,6 +120,7 @@ interface MarkerAccumulator {
   lat: number;
   lon: number;
   global: boolean;
+  globalSourceId?: string;
 }
 
 interface MarkerRecord {
@@ -131,6 +132,7 @@ interface MarkerRecord {
   eventIds: string[];
   latestEvent: NewsEvent;
   isGlobal: boolean;
+  globalSourceId?: string;
   seed: number;
   baseX: number;
   baseY: number;
@@ -754,7 +756,7 @@ export class AtlasScene {
     this.orbit = buildOrbit();
     this.orbitMaterial = this.orbit.material;
     this.orbit.line.renderOrder = 1;
-    this.globeGroup.add(this.orbit.line);
+    this.scene.add(this.orbit.line);
 
     this.eventUniforms = {
       uProgress: { value: 0 },
@@ -1069,6 +1071,7 @@ export class AtlasScene {
     this.labelForced.length = 0;
 
     const accumulators = new Map<string, MarkerAccumulator>();
+    const globalAccumulators = new Map<string, MarkerAccumulator>();
     const publishedTimes = new Map<string, number>();
 
     for (const event of events) {
@@ -1107,8 +1110,8 @@ export class AtlasScene {
         }
       }
       if (!eventHasLocation) {
-        const key = `global:${event.theme}`;
-        let group = accumulators.get(key);
+        const key = `global:${event.sourceId}:${event.theme}`;
+        let group = globalAccumulators.get(key);
         if (!group) {
           group = {
             key,
@@ -1122,14 +1125,38 @@ export class AtlasScene {
             lat: 0,
             lon: 0,
             global: true,
+            globalSourceId: event.sourceId,
           };
-          accumulators.set(key, group);
+          globalAccumulators.set(key, group);
         }
         group.eventIds.push(event.id);
+        if (publishedTime > group.latestTime || (publishedTime === group.latestTime && event.id < group.latestEvent.id)) {
+          group.latestTime = publishedTime;
+          group.latestEvent = event;
+        }
       }
     }
 
-    const groups = [...accumulators.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    const byKey = (a: MarkerAccumulator, b: MarkerAccumulator) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+    const byRecency = (a: MarkerAccumulator, b: MarkerAccumulator) => b.latestTime - a.latestTime || byKey(a, b);
+    const globalGroups = [...globalAccumulators.values()];
+    if (globalGroups.length > MAX_ORBIT_NODES) {
+      globalGroups.sort((a, b) => b.eventIds.length - a.eventIds.length || byRecency(a, b));
+      const overflow = globalGroups.splice(MAX_ORBIT_NODES - 1).sort(byRecency);
+      const latest = overflow[0];
+      const themeKey = `global:overflow:${latest.theme}`;
+      const singleTheme = overflow.every(group => group.theme === latest.theme);
+      globalGroups.push({
+        ...latest,
+        key: singleTheme && !globalGroups.some(group => group.key === themeKey) ? themeKey : 'global:overflow',
+        globalSourceId: undefined,
+        eventIds: overflow.flatMap(group => group.eventIds),
+      });
+    }
+
+    const globalCount = globalGroups.length;
+    const orbitAngles = distributeOrbitAngles(globalGroups.map(group => group.key), 0.22);
+    const groups = [...accumulators.values(), ...globalGroups].sort(byKey);
 
     const positions = new Float32Array(groups.length * 3);
     const themePositions = new Float32Array(groups.length * 3);
@@ -1141,10 +1168,8 @@ export class AtlasScene {
     for (let index = 0; index < groups.length; index++) {
       const group = groups[index];
       group.eventIds.sort((a, b) => (publishedTimes.get(b) ?? 0) - (publishedTimes.get(a) ?? 0));
-      const globalAngle = this.mobile
-        ? MOBILE_GLOBAL_ANGLES[group.theme]
-        : GLOBAL_ORBIT_ANGLE + (THEME_ORDER.indexOf(group.theme) - 2.5) * 0.24;
-      const base = group.global
+      const globalAngle = orbitAngles.get(group.key);
+      const base = globalAngle !== undefined
         ? globalOrbitPoint(globalAngle).map(value => value * this.orbitScale)
         : latLonToVector(group.lat, group.lon).map(value => value * EVENT_RADIUS);
       const localTheme = themeAnchor(group.theme, group.key, 1);
@@ -1173,6 +1198,7 @@ export class AtlasScene {
         eventIds: group.eventIds,
         latestEvent: group.latestEvent,
         isGlobal: group.global,
+        globalSourceId: group.globalSourceId,
         seed,
         baseX: base[0],
         baseY: base[1],
@@ -1255,6 +1281,7 @@ export class AtlasScene {
     }
 
     this.canvas.dataset.markers = String(this.markers.length);
+    this.canvas.dataset.globalNodes = String(globalCount);
     if (this.selectedId && this.detachedDistanceScale === null) {
       const selectedRecord = this.markerForEvent.get(this.selectedId);
       if (selectedRecord) this.focusRecord = selectedRecord;
@@ -1333,13 +1360,16 @@ export class AtlasScene {
     const theme = themeLabel(record.theme, locale);
     const global = t.footer.global;
     const place = record.label ? placeLabel(record.label, locale) : '';
-    const name = record.isGlobal ? `${theme} · ${t.marker.unlocated}` : place || t.marker.unnamedPlace;
+    const orbitLabel = record.globalSourceId
+      ? providerLabel(record.latestEvent.sources[0]?.name || record.globalSourceId, locale)
+      : theme;
+    const name = record.isGlobal ? `${orbitLabel} · ${t.marker.unlocated}` : place || t.marker.unnamedPlace;
     const count = record.eventIds.length;
     const group = count > 1;
     const relation = record.relation === 'global' ? global : t.reader.relations[record.relation];
     const title = eventTitle(record.latestEvent, locale, this.contentLang);
     const detail = record.isGlobal
-      ? t.marker.detailUnlocated(global, theme, count)
+      ? t.marker.detailUnlocated(global, orbitLabel, count)
       : group
         ? t.marker.detailGroup(name, count, relation)
         : t.marker.detailSingle(name, title, relation);
@@ -1511,7 +1541,7 @@ export class AtlasScene {
     const wasMobile = this.mobile;
     this.mobile = this.width <= 760;
     this.themeScale = clusterScaleForAspect(aspect);
-    this.orbitScale = this.mobile ? 0.9 : 1;
+    this.orbitScale = this.mobile ? 0.88 : 0.90;
 
     const radiusPixels = this.mobile
       ? clamp(Math.min(this.width * 0.41, this.height * 0.235), 108, 220)
@@ -1677,7 +1707,7 @@ export class AtlasScene {
       this.markerPosition(record, tmpVector);
       let presence: number;
       if (record.isGlobal) {
-        presence = smoothstep(0.25, 0.68, this.progress);
+        presence = this.intro;
       } else {
         tmpVectorB.copy(tmpVector).normalize();
         tmpVectorC.copy(cameraView).sub(tmpVector).normalize();

@@ -316,8 +316,9 @@ async function verifyTopbarNoOverlap(page, label) {
       '.brand',
       '.region-anchor-trigger',
       '.board-nav button',
-      '.topbar-tools > :not(.locale-select)',
-      '.locale-select .atlas-select-trigger',
+      '.topbar-tools > :not(.lang-control-stack)',
+      '.lang-control-stack .locale-select .atlas-select-trigger',
+      '.lang-control-stack .content-lang-slider',
     ];
     const rects = [];
     for (const selector of selectors) {
@@ -429,6 +430,48 @@ async function run() {
     assert.equal(await page.locator('.texture-note').count(), 0, 'Removed .texture-note should not render on desktop');
     assert.equal(await page.locator('.chrome-bookmark').count(), 0, 'Mobile edge bookmark should not render on desktop');
     await verifyTopbarNoOverlap(page, 'desktop-zh-CN');
+    assert.equal(await page.locator('.waitlist-link').count(), 0, 'Old topbar .waitlist-link should be replaced by WaitlistSatellite');
+
+    // Desktop macOS Notch RegionAnchor + 2:1 content-lang slider + 360° global orbit + WaitlistSatellite
+    const notchBox = await page.locator('.region-anchor--notch .region-anchor-trigger').boundingBox();
+    assert.ok(notchBox && notchBox.y <= 2 && Math.abs((notchBox.x + notchBox.width / 2) - 720) < 40, 'Desktop region anchor notch should be centered at top edge');
+    await page.locator('.region-anchor--notch .region-anchor-trigger').click();
+    await page.waitForSelector('.region-anchor--notch .region-anchor-panel');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.region-anchor--notch .region-anchor-panel').count(), 0, 'Escape should close desktop region anchor panel');
+
+    const sliderRadios = page.locator('.content-lang-slider [role="radio"]');
+    assert.equal(await sliderRadios.count(), 3, 'Expected 3-stop content language slider');
+    await sliderRadios.nth(1).click();
+    assert.equal(await page.locator('.content-lang-slider').getAttribute('data-active-index'), '1');
+    assert.equal(await sliderRadios.nth(1).getAttribute('aria-checked'), 'true');
+    await sliderRadios.nth(2).click();
+    assert.equal(await page.locator('.content-lang-slider').getAttribute('data-active-index'), '2');
+    await sliderRadios.nth(0).click();
+    assert.equal(await page.locator('.content-lang-slider').getAttribute('data-active-index'), '0');
+
+    const globalNodesCount = Number(await page.locator('canvas[data-ready="true"]').getAttribute('data-global-nodes'));
+    if (globalNodesCount >= 2) {
+      const globalSpread = await page.evaluate(async () => {
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        const xs = new Set();
+        const ys = new Set();
+        for (const el of document.querySelectorAll('.atlas-marker[data-relation="global"]')) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) continue;
+          xs.add(Math.round(rect.left / 12));
+          ys.add(Math.round(rect.top / 12));
+        }
+        return xs.size + ys.size;
+      });
+      assert.ok(globalSpread >= 2, 'Global orbital nodes should spread around the 360° orbit');
+    }
+
+    const satelliteTrigger = page.locator('.waitlist-satellite-trigger');
+    await satelliteTrigger.waitFor();
+    const satBox = await satelliteTrigger.boundingBox();
+    assert.ok(satBox && satBox.width >= 36 && satBox.height >= 36, 'Waitlist satellite trigger must meet >= 36px tap target');
+
     await verifyGlobeDrag(page);
     await verifyDesktopSourceFilter(page);
 
@@ -529,7 +572,10 @@ async function run() {
     // Clicking a multi-event globe marker replaces the open Reader with its dispatch list.
     await page.locator('.event-row').first().click();
     await page.waitForSelector('.reader');
-    const multiEventMarker = page.locator('.atlas-marker[data-count]:not([data-count="0"], [data-count="1"]):visible').first();
+    await page.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    });
+    const multiEventMarker = page.locator('.atlas-marker:not(.is-global)[data-count]:not([data-count="0"], [data-count="1"]):visible').first();
     await multiEventMarker.click();
     assert.equal(await page.locator('.reader').count(), 0, 'Picking a multi-event marker should close Reader');
     const placeRail = page.locator('.dispatch-rail.is-open');
@@ -540,9 +586,10 @@ async function run() {
     await returnLink.click();
     assert.equal(await returnLink.count(), 0, 'Returning should clear the place group');
 
-    // Sources & Help modal smoke checks
+    // Sources & Help modal smoke checks + Help -> WaitlistSatellite linkage
     await page.locator('.topbar-tools .icon-button').nth(2).click();
-    await page.waitForSelector('.modal');
+    await page.waitForSelector('.modal--sources');
+    assert.equal(await page.locator('.modal--sources dl.data-edition > div').count(), 3, 'Expected 3-column summary metrics in Sources modal');
     await verifyModalNoOverflow(page, 'desktop-sources');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.modal').count(), 0, 'Escape should close Sources modal');
@@ -550,13 +597,35 @@ async function run() {
     await page.locator('.help-trigger').click();
     await page.waitForSelector('.modal');
     await verifyModalNoOverflow(page, 'desktop-help');
+    await page.locator('.cloud-waitlist-card button').click();
+    assert.equal(await page.locator('.modal').count(), 0, 'Clicking Help waitlist action should close Help modal');
+    await page.waitForSelector('.waitlist-popover');
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.modal').count(), 0, 'Escape should close Help modal');
+    assert.equal(await page.locator('.waitlist-popover').count(), 0, 'Escape should close Waitlist popover');
 
-    // Source Studio: 6 built-in presets, plus offline metadata edit & Refresh All on seeded custom source
+    // Seed waitlist receipt state -> reopen -> verify receipt -> clear
+    await page.evaluate(() => {
+      localStorage.setItem('roche-waitlist-submitted-v1', JSON.stringify({ email: 'orbit@example.com', submittedAt: '2026-12-08T00:00:00Z' }));
+    });
+    const pageWaitlist = await desktop.openPage('desktop-waitlist');
+    await pageWaitlist.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+    await pageWaitlist.waitForSelector('.waitlist-satellite-trigger');
+    await pageWaitlist.locator('.waitlist-satellite-trigger').click();
+    await pageWaitlist.waitForSelector('.waitlist-receipt');
+    assert.match(await pageWaitlist.locator('.waitlist-receipt').textContent(), /哔哔哔|Beep beep/);
+    await pageWaitlist.locator('.waitlist-change-email').click();
+    await pageWaitlist.waitForSelector('.waitlist-form input[type="email"]');
+    await pageWaitlist.keyboard.press('Escape');
+    await pageWaitlist.close();
+
+    // Source Studio: 6 built-in presets, dual-card layout, fanned tabs, plus offline metadata edit & Refresh All on seeded custom source
     await page.locator('.add-source-trigger').click();
     await page.waitForSelector('.modal--studio');
+    assert.equal(await page.locator('.studio-main-card').count(), 1, 'Expected Source Studio main card');
+    assert.equal(await page.locator('.studio-side-card').count(), 1, 'Expected independent right-side custom list card');
+    assert.equal(await page.locator('.studio-tabs button').count(), 3, 'Expected 3 studio tabs');
     assert.equal(await page.locator('.studio-presets button').count(), 6, 'Expected 6 built-in presets');
+    await verifyModalNoOverflow(page, 'desktop-studio');
 
     await page.evaluate(() => {
       localStorage.setItem('atlas-custom-sources-v1', JSON.stringify({
@@ -600,6 +669,13 @@ async function run() {
     await mobilePage.waitForSelector('.rail-toggle');
     await mobilePage.waitForSelector('canvas[data-ready="true"]');
     assert.equal(await mobilePage.locator('.gpu-notice').count(), 0, 'Mobile WebGL2 scene should initialize cleanly');
+    assert.equal(await mobilePage.locator('.region-anchor--notch').count(), 0, 'Desktop top notch must not render on mobile');
+    assert.equal(await mobilePage.locator('.board-cluster .region-anchor').count(), 1, 'Mobile region anchor must stay inside .board-cluster');
+    const mobileSliderBox = await mobilePage.locator('.content-lang-slider').boundingBox();
+    assert.ok(mobileSliderBox && mobileSliderBox.height >= 28, `Mobile content-lang slider tap height must be >= 28px, got ${mobileSliderBox?.height}`);
+    await mobilePage.locator('.content-lang-slider [role="radio"]').nth(1).click();
+    assert.equal(await mobilePage.locator('.content-lang-slider').getAttribute('data-active-index'), '1');
+    await mobilePage.locator('.content-lang-slider [role="radio"]').nth(0).click();
     await verifyTopbarNoOverlap(mobilePage, 'mobile-en');
     if ((await mobilePage.locator('.rail-dock').getAttribute('data-open')) !== 'true') {
       await mobilePage.locator('.rail-toggle').click();
@@ -768,6 +844,18 @@ async function run() {
     assert.equal(resetZoomValue, 1, 'Double-clicking/tapping the globe should reset zoom to 1');
     assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible', 'Double-tap globe reset should restore mobile chrome');
 
+    // Mobile WaitlistSatellite tap target + popover no-overflow
+    const mobileSat = mobilePage.locator('.waitlist-satellite-trigger');
+    const mobileSatBox = await mobileSat.boundingBox();
+    assert.ok(mobileSatBox && mobileSatBox.width >= 36 && mobileSatBox.height >= 36 && mobileSatBox.x + mobileSatBox.width <= 390, 'Mobile waitlist satellite must fit cleanly inside 390px');
+    await mobileSat.click();
+    const mobilePopover = mobilePage.locator('.waitlist-popover');
+    await mobilePopover.waitFor();
+    const mobilePopBox = await mobilePopover.boundingBox();
+    assert.ok(mobilePopBox && mobilePopBox.x >= 0 && mobilePopBox.x + mobilePopBox.width <= 390, 'Mobile waitlist popover must fit cleanly inside 390px');
+    await mobilePage.keyboard.press('Escape');
+    assert.equal(await mobilePopover.count(), 0, 'Escape should close mobile waitlist popover');
+
     for (const loc of ['zh-CN', 'ja', 'es', 'de']) {
       await mobilePage.locator('.locale-select .atlas-select-trigger').click();
       await mobilePage.locator(`.locale-select [role="option"][data-value="${loc}"]`).click();
@@ -827,6 +915,8 @@ async function run() {
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Small iPhone 375x667 horizontal overflow');
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), false, 'Small iPhone 375x667 vertical overflow');
     await verifyTopbarNoOverlap(smallPage, 'small-iphone-zh-CN');
+    const smallSatBox = await smallPage.locator('.waitlist-satellite-trigger').boundingBox();
+    assert.ok(smallSatBox && smallSatBox.width >= 36 && smallSatBox.height >= 36 && smallSatBox.x + smallSatBox.width <= 375, 'Small iPhone waitlist satellite should fit inside 375px');
     const smallBookmarkBox = await smallPage.locator('.chrome-bookmark').boundingBox();
     assert.ok(smallBookmarkBox && smallBookmarkBox.width >= 36 && smallBookmarkBox.height >= 36 && smallBookmarkBox.x + smallBookmarkBox.width <= 375, 'Small iPhone edge bookmark should fit cleanly inside 375px');
     await smallPage.locator('.search-toggle').click();
