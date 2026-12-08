@@ -19,6 +19,8 @@ export interface CustomSourceConfig {
   tag: string;
   publisherLocation?: CustomPublisherLocation;
   maxEvents: number;
+  lastError?: string;
+  lastAttemptedAt?: string;
 }
 
 export interface CustomFeedState {
@@ -33,9 +35,11 @@ export interface OpmlEntry {
   tag: string;
 }
 
+export type FetchCustomErrorCode = 'invalid-url' | 'mixed-content' | 'timeout' | 'cors' | 'http' | 'parse' | 'companion';
+
 export type FetchCustomResult =
   | { ok: true; source: SourceStatus; events: NewsEvent[]; config: CustomSourceConfig; discoveredUrl?: string }
-  | { ok: false; corsBlocked: boolean; message: string };
+  | { ok: false; corsBlocked: boolean; message: string; errorCode?: FetchCustomErrorCode };
 
 export const CUSTOM_STORAGE_KEY = 'atlas-custom-sources-v1';
 const MAX_FETCH_BYTES = 4 * 1024 * 1024;
@@ -52,6 +56,34 @@ function hashId(prefix: string, basis: string): string {
   return `${prefix}-${(h >>> 0).toString(16).padStart(8, '0')}`;
 }
 
+export function isPrivateOrLanHost(rawHost: string): boolean {
+  const host = rawHost.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1');
+  if (!host) return false;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.lan') || host.endsWith('.internal')) {
+    return true;
+  }
+  if (host === '::1' || host === '::' || host.startsWith('fc') || host.startsWith('fd') || /^fe[89ab]/i.test(host)) {
+    return true;
+  }
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!v4) return false;
+  const parts = v4.slice(1).map(Number);
+  if (parts.some(n => n < 0 || n > 255)) return false;
+  const [a, b] = parts;
+  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127)
+    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+function safeCustomEventUrl(value: string): boolean {
+  if (safeExternalUrl(value)) return true;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' && !parsed.username && !parsed.password && isPrivateOrLanHost(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function canonicalizeFeedUrl(raw: string, baseUrl?: string): string | null {
   if (typeof raw !== 'string' || !raw.trim()) return null;
   let parsed: URL;
@@ -60,8 +92,10 @@ export function canonicalizeFeedUrl(raw: string, baseUrl?: string): string | nul
   } catch {
     return null;
   }
-  if (parsed.protocol === 'http:') parsed.protocol = 'https:';
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.href.length > 2048) return null;
+  const privateHost = isPrivateOrLanHost(parsed.hostname);
+  if (parsed.protocol === 'http:' && !privateHost) parsed.protocol = 'https:';
+  const allowedProtocol = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && privateHost);
+  if (!allowedProtocol || parsed.username || parsed.password || parsed.href.length > 2048) return null;
   parsed.hash = '';
   for (const key of [...parsed.searchParams.keys()]) {
     const lower = key.toLowerCase();
@@ -245,7 +279,7 @@ export function parseBrowserFeed(
         if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180 || !publishedAt) continue;
         const srcList = Array.isArray(raw.sources) ? (raw.sources as Array<Record<string, unknown>>) : [];
         const url = canonicalizeFeedUrl(String(srcList[0]?.url ?? raw.link ?? config.url)) ?? config.url;
-        if (!safeExternalUrl(url)) continue;
+        if (!safeCustomEventUrl(url)) continue;
         const summary = clip(String(raw.description ?? ''), 700);
         const event: NewsEvent = {
           id: hashId(config.id, `${raw.id ?? url}`),
@@ -286,7 +320,7 @@ export function parseBrowserFeed(
         const rawTime = props.time;
         const publishedAt = validDateIso(typeof rawTime === 'number' ? new Date(rawTime).toISOString() : String(props.publishedAt ?? props.date ?? rawTime ?? ''));
         const url = canonicalizeFeedUrl(String(props.url ?? props.link ?? ''), config.url) ?? config.url;
-        if (!title || !publishedAt || !safeExternalUrl(url) || !Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) continue;
+        if (!title || !publishedAt || !safeCustomEventUrl(url) || !Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180) continue;
         const place = stripTags(String(props.place ?? '')) || title;
         const summary = clip(String(props.summary ?? props.description ?? ''), 700);
         events.push({
@@ -321,7 +355,7 @@ export function parseBrowserFeed(
         const url = canonicalizeFeedUrl(String(item.url ?? item.external_url ?? ''), config.url);
         const title = clip(String(item.title ?? item.content_text ?? item.summary ?? ''), 400);
         const publishedAt = validDateIso(String(item.date_published ?? item.date_modified ?? ''));
-        if (!url || !title || !publishedAt || !safeExternalUrl(url)) continue;
+        if (!url || !title || !publishedAt || !safeCustomEventUrl(url)) continue;
         const summary = clip(String(item.summary ?? item.content_text ?? item.content_html ?? ''), 700);
         const rawGeo = item._geo as Record<string, unknown> | undefined;
         const lat = coordinateNumber(rawGeo?.lat ?? rawGeo?.latitude);
@@ -372,7 +406,7 @@ export function parseBrowserFeed(
       ? extractAtomLink(block, config.url)
       : canonicalizeFeedUrl(stripTags(readTagText(block, 'link', 'guid')), config.url);
     const publishedAt = validDateIso(readTagText(block, 'published', 'pubDate', 'date', 'updated'));
-    if (!title || !url || !publishedAt || !safeExternalUrl(url)) continue;
+    if (!title || !url || !publishedAt || !safeCustomEventUrl(url)) continue;
     const guid = stripTags(readTagText(block, 'id', 'guid')) || url;
     const id = hashId(config.id, guid);
     if (seen.has(id) || seen.has(url)) continue;
@@ -509,10 +543,36 @@ export function exportSourcesCatalog(sources: readonly SourceStatus[], customCon
   return `${JSON.stringify(catalog, null, 2)}\n`;
 }
 
-export async function tryFetchCustomFeed(config: CustomSourceConfig, companionAvailable: boolean, signal?: AbortSignal): Promise<FetchCustomResult> {
+export async function runWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  if (!items.length) return [];
+  const cap = Math.max(1, Math.min(limit, items.length));
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: cap }, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await worker(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+export async function tryFetchCustomFeed(
+  config: CustomSourceConfig,
+  companionAvailable: boolean,
+  signal?: AbortSignal,
+  options?: { timeoutMs?: number },
+): Promise<FetchCustomResult> {
   const cleanUrl = canonicalizeFeedUrl(config.url);
-  if (!cleanUrl) return { ok: false, corsBlocked: false, message: 'URL must use HTTPS.' };
-  const normalized: CustomSourceConfig = { ...config, url: cleanUrl };
+  if (!cleanUrl) return { ok: false, corsBlocked: false, errorCode: 'invalid-url', message: 'URL must use HTTPS or a private LAN HTTP address.' };
+  const isLanHttp = cleanUrl.startsWith('http://') && isPrivateOrLanHost(new URL(cleanUrl).hostname);
+  const timeoutMs = options?.timeoutMs ?? (isLanHttp ? 4_000 : 8_000);
+  const normalized: CustomSourceConfig = { ...config, url: cleanUrl, lastError: undefined };
 
   const requestSignal = (timeout: number) => {
     const deadline = AbortSignal.timeout(timeout);
@@ -529,40 +589,49 @@ export async function tryFetchCustomFeed(config: CustomSourceConfig, companionAv
       });
       const data = await res.json() as { ok?: boolean; error?: string; source?: SourceStatus; events?: NewsEvent[]; discoveredUrl?: string };
       if (!res.ok || !data.ok || !data.source || !Array.isArray(data.events)) {
-        return { ok: false, corsBlocked: false, message: data.error || `Companion HTTP ${res.status}` };
+        return { ok: false, corsBlocked: false, errorCode: 'companion', message: data.error || `Companion HTTP ${res.status}` };
       }
       return {
         ok: true,
         source: data.source,
         events: data.events,
-        config: { ...normalized, name: data.source.name, url: data.discoveredUrl || normalized.url },
+        config: { ...normalized, name: data.source.name, url: data.discoveredUrl || normalized.url, lastError: undefined, lastAttemptedAt: new Date().toISOString() },
         discoveredUrl: data.discoveredUrl,
       };
     } catch (error) {
-      return { ok: false, corsBlocked: false, message: error instanceof Error ? error.message : 'Companion fetch failed.' };
+      return { ok: false, corsBlocked: false, errorCode: 'companion', message: error instanceof Error ? error.message : 'Companion fetch failed.' };
     }
   }
 
+  let phase: 'fetch' | 'parse' = 'fetch';
   try {
     const res = await fetch(cleanUrl, {
       redirect: 'follow',
-      signal: requestSignal(15_000),
+      signal: requestSignal(timeoutMs),
       headers: { accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/json, application/xml, text/xml;q=0.8' },
     });
-    if (!res.ok) return { ok: false, corsBlocked: false, message: `HTTP ${res.status}` };
+    if (!res.ok) return { ok: false, corsBlocked: false, errorCode: 'http', message: `HTTP ${res.status}` };
     const text = await res.text();
-    if (text.length > MAX_FETCH_BYTES) return { ok: false, corsBlocked: false, message: 'Feed exceeds 4 MiB limit.' };
+    if (text.length > MAX_FETCH_BYTES) return { ok: false, corsBlocked: false, errorCode: 'http', message: 'Feed exceeds 4 MiB limit.' };
+    phase = 'parse';
     const parsed = parseBrowserFeed(text, normalized, res.headers.get('content-type') || '');
     return {
       ok: true,
       source: parsed.sourceStatus,
       events: parsed.events,
-      config: { ...normalized, name: normalized.name || parsed.feedTitle, format: parsed.detectedFormat },
+      config: { ...normalized, name: normalized.name || parsed.feedTitle, format: parsed.detectedFormat, lastError: undefined, lastAttemptedAt: new Date().toISOString() },
     };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
+    if (phase === 'parse') return { ok: false, corsBlocked: false, errorCode: 'parse', message: msg };
+    const isTimeout = !signal?.aborted && ((error instanceof DOMException && error.name === 'TimeoutError') || /timed? ?out|abort/i.test(msg));
+    if (isTimeout) return { ok: false, corsBlocked: false, errorCode: 'timeout', message: msg || 'Connection timed out.' };
+    const mixedContent = isLanHttp && typeof location !== 'undefined' && location.protocol === 'https:';
+    if (mixedContent) {
+      return { ok: false, corsBlocked: true, errorCode: 'mixed-content', message: msg || 'Mixed content blocked by HTTPS origin.' };
+    }
     const corsBlocked = error instanceof TypeError || /cors|failed to fetch|networkerror/i.test(msg);
-    return { ok: false, corsBlocked, message: msg };
+    return { ok: false, corsBlocked, errorCode: corsBlocked ? 'cors' : 'http', message: msg };
   }
 }
 

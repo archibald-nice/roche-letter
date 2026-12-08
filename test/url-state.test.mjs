@@ -21,9 +21,11 @@ test('URL state omits defaults, inactive track and area, and empty tokens', () =
 });
 
 test('URL state ignores invalid enums, malformed encoding, empty values, and unknown keys', () => {
-  const hash = '#board=TECH&track=other&layout=flat&period=month&theme=toString&region=+&area=1&tag=%00&view=read&event=%ZZ&unknown=1';
+  const hash = '#board=TECH&track=other&layout=flat&period=month&theme=toString&region=+&area=1&tag=%00&view=archived&event=%ZZ&unknown=1';
   assert.deepEqual(parseUrlHash(hash), {});
   assert.deepEqual(parseUrlHash('#region=bad/region&event=%C3&tag=AI&view=unread'), { tag: 'AI', view: 'unread' });
+  assert.deepEqual(parseUrlHash('#view=read'), { view: 'read' });
+  assert.equal(serializeUrlHash({ view: 'read' }), '#view=read');
 });
 
 test('share URLs retain the base path and query and replace an existing fragment', () => {

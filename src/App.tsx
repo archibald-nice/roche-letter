@@ -6,8 +6,8 @@ import type { Board, ContentLanguageMode, GeoReference, Layout, NewsEvent, Snaps
 import { clearCustomSource, loadCustomState, saveCustomState, updateCustomSourceMetadata } from './customFeeds';
 import type { CustomFeedState, CustomSourceConfig } from './customFeeds';
 import { downloadTextFile, SourceStudio } from './SourceStudio';
+import { LanguageHub } from './LanguageHub';
 import {
-  CONTENT_LANGUAGE_MODES,
   containsCjk,
   eventFacts,
   eventSummary,
@@ -20,7 +20,6 @@ import {
   isOfficialModelRelease,
   isResearchPreprint,
   kindLabel,
-  LOCALE_OPTIONS,
   messages,
   placeEvidence,
   placeLabel,
@@ -64,7 +63,7 @@ const waitlistUrl = process.env.ATLAS_WAITLIST_URL && process.env.ATLAS_WAITLIST
   : DEFAULT_WAITLIST_URL;
 const waitlistEndpoint = sanitizeWaitlistEndpoint(process.env.ATLAS_WAITLIST_ENDPOINT);
 
-const readingFilters = ['all', 'unread', 'starred'] as const;
+const readingFilters = ['all', 'unread', 'read', 'starred'] as const;
 
 function findAnchorRegion(token: string | undefined): AnchorRegion | null {
   if (!token) return null;
@@ -433,6 +432,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [studioOpen, setStudioOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [waitlistOpen, setWaitlistOpen] = useState(false);
+  const [langHubOpen, setLangHubOpen] = useState(false);
   const [companionAvailable, setCompanionAvailable] = useState(false);
   const [tagFilter, setTagFilter] = useState<string | null>(initialView.tag ?? null);
   const [anchoredRegion, setAnchoredRegion] = useState(initialRegion);
@@ -501,13 +501,6 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const selectedRef = useRef(selectedEvent);
   selectedRef.current = selectedEvent;
   const scopeEvents = useMemo(() => activeSnapshot.events.filter(event => matchesScope(event, board, techTrack)), [activeSnapshot.events, board, techTrack]);
-  const availableTags = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const event of scopeEvents) {
-      for (const tag of event.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [scopeEvents]);
   const areaPlaces = useMemo(() => areaScope ? indexRegionLocations(activeSnapshot.events, areaScope) : null, [areaScope, activeSnapshot.events]);
   const editionEnd = useMemo(() => Math.max(Date.parse(activeSnapshot.generatedAt), ...customState.events.map(e => Date.parse(e.publishedAt)).filter(Number.isFinite)), [activeSnapshot.generatedAt, customState.events]);
   const matchingEvents = useMemo(() => {
@@ -549,10 +542,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const readingCounts = useMemo(() => ({
     all: themeMatched.length,
     unread: themeMatched.filter(event => !readIds.has(event.id)).length,
+    read: themeMatched.filter(event => readIds.has(event.id)).length,
     starred: themeMatched.filter(event => starredIds.has(event.id)).length,
   }), [themeMatched, readIds, starredIds]);
   const applyReadingFilter = useCallback((events: NewsEvent[]) => {
     if (readingFilter === 'unread') return events.filter(event => !readIds.has(event.id));
+    if (readingFilter === 'read') return events.filter(event => readIds.has(event.id));
     if (readingFilter === 'starred') return events.filter(event => starredIds.has(event.id));
     return events;
   }, [readingFilter, readIds, starredIds]);
@@ -762,7 +757,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         else if (!railDefaultOpen() && railOpen) setRailOpen(false);
         return;
       }
-      if (target?.closest('input, select, textarea, [role="listbox"], .atlas-select, .region-anchor, .source-scope-body, [contenteditable]')) return;
+      if (target?.closest('input, select, textarea, [role="listbox"], .atlas-select, .region-anchor, .source-scope-body, .lang-hub, [contenteditable]')) return;
       if (event.key === '/') { event.preventDefault(); setSearchOpen(true); return; }
       if (event.key === 's' && selectedId && !event.repeat) {
         event.preventDefault();
@@ -813,14 +808,15 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   };
   const saveCustomFeed = (config: CustomSourceConfig, source: SourceStatus, events: NewsEvent[]) => {
     setPinnedEvent(current => current ?? selectedRef.current);
+    const cleaned: CustomSourceConfig = { ...config, lastError: undefined, lastAttemptedAt: new Date().toISOString() };
     setCustomState(current => {
-      const existing = current.configs.some(item => item.id === config.id);
+      const existing = current.configs.some(item => item.id === cleaned.id);
       const next: CustomFeedState = {
-        configs: existing ? current.configs.map(item => item.id === config.id ? config : item) : [...current.configs, config],
+        configs: existing ? current.configs.map(item => item.id === cleaned.id ? cleaned : item) : [...current.configs, cleaned],
         sources: current.sources.some(item => item.id === source.id)
           ? current.sources.map(item => item.id === source.id ? source : item)
           : [...current.sources, source],
-        events: [...current.events.filter(event => event.sourceId !== config.id), ...events],
+        events: [...current.events.filter(event => event.sourceId !== cleaned.id), ...events],
       };
       saveCustomState(next);
       return next;
@@ -828,8 +824,13 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   };
   const saveCustomConfigOnly = (config: CustomSourceConfig) => {
     setCustomState(current => {
-      if (current.configs.some(item => item.id === config.id)) return current;
-      const next = { ...current, configs: [...current.configs, config] };
+      const existing = current.configs.some(item => item.id === config.id);
+      const next = {
+        ...current,
+        configs: existing
+          ? current.configs.map(item => item.id === config.id ? config : item)
+          : [...current.configs, config],
+      };
       saveCustomState(next);
       return next;
     });
@@ -890,7 +891,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     }
   } : undefined;
 
-  const hasBlockingOverlay = Boolean(selectedEvent || railOpen || searchOpen || sourcesOpen || studioOpen || helpOpen || waitlistOpen);
+  const hasBlockingOverlay = Boolean(selectedEvent || railOpen || searchOpen || sourcesOpen || studioOpen || helpOpen || waitlistOpen || langHubOpen);
   const mobileChromeHidden = mobileViewport && !hasBlockingOverlay && (
     chromeOverride === 'hidden' ? true : chromeOverride === 'shown' ? false : zoomSubdued
   );
@@ -899,44 +900,27 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     <div className="scene-layer" aria-hidden="true"><canvas ref={canvas} /></div>
     <div ref={overlay} className="atlas-overlay" aria-label={t.chrome.mapLabel} />
     <div className="scene-vignette" aria-hidden="true" />
-    {!mobileViewport && <RegionAnchor className="region-anchor--notch" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
     <header className="topbar" inert={mobileChromeHidden}>
       <button type="button" className="brand" onClick={reset} aria-label={t.brand.homeLabel} data-tooltip={t.brand.homeTip}><AtlasMark /><span className="brand-name">{t.brand.primary}<span>{t.brand.secondary}</span></span></button>
       <div className="board-cluster">
         {mobileViewport && <RegionAnchor locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
         <nav className="board-nav" aria-label={t.chrome.boardNav}>{(['all', 'finance', 'tech'] as const).map(id => <button type="button" key={id} className={board === id ? 'active' : ''} aria-pressed={board === id} data-tooltip={t.chrome.boardTips[id]} onClick={() => changeScope(id)}>{t.chrome.boards[id]}</button>)}</nav>
       </div>
+      {!mobileViewport && <RegionAnchor className="region-anchor--divider" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
       <div className="topbar-tools">
-        <span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span>
+        {!mobileViewport && !sceneError && <WaitlistSatellite variant="topbar" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} endpoint={waitlistEndpoint} fallbackUrl={waitlistUrl} triggerRef={waitlistTriggerRef} />}
         <button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><AnimatedIcon name="plus" /></button>
         <button ref={searchToggle} type="button" className="icon-button search-toggle" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><AnimatedIcon name="search" /></button>
         <button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><AnimatedIcon name="layers" /></button>
         <button type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><AnimatedIcon name="info" /></button>
-        <div className="lang-control-stack">
-          <AtlasSelect className="locale-select" value={locale} options={LOCALE_OPTIONS} ariaLabel={t.locale.switchLabel} tooltip={t.locale.switchLabel} onChange={setLocale} />
-          <div
-            className="content-lang-slider"
-            role="radiogroup"
-            aria-label={t.locale.contentLangLabel}
-            data-active-index={CONTENT_LANGUAGE_MODES.indexOf(contentLang)}
-            data-tooltip={`${t.locale.contentLangLabel}：${t.locale.contentLangModes[contentLang]}`}
-          >
-            <span className="content-lang-track" aria-hidden="true">
-              <span className="content-lang-thumb" />
-            </span>
-            {CONTENT_LANGUAGE_MODES.map(mode => (
-              <button
-                key={mode}
-                type="button"
-                role="radio"
-                aria-checked={contentLang === mode}
-                aria-label={`${t.locale.contentLangLabel}: ${t.locale.contentLangModes[mode]}`}
-                data-content-lang={mode}
-                onClick={() => setContentLang(mode)}
-              />
-            ))}
-          </div>
-        </div>
+        <LanguageHub
+          locale={locale}
+          contentLang={contentLang}
+          open={langHubOpen}
+          onOpenChange={setLangHubOpen}
+          onLocaleChange={setLocale}
+          onContentLangChange={setContentLang}
+        />
       </div>
     </header>
 
@@ -972,14 +956,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
             {techTracks.map(track => <button key={track} type="button" aria-pressed={techTrack === track} onClick={() => changeScope('tech', track)}>{t.rail.techTracks[track]}</button>)}
           </div>}
           <div className="rail-options"><AtlasSelect triggerRef={rangeSelect} className="rail-range-select" ariaLabel={t.rail.rangeAria} tooltip={t.rail.rangeTip} value={activePeriod} options={[{ value: 'day', label: t.rail.ranges.day }, { value: 'week', label: t.rail.ranges.week }, { value: 'all', label: isReleaseTrack ? t.rail.releaseHistory : t.rail.ranges.all }]} onChange={changePeriod} /><SourceFilter variant="rail" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} /><span>{t.rail.rangeNote}</span></div>
-          {availableTags.length > 0 && <div className="tag-filter-bar" role="group" aria-label={t.tagFilter.aria}>
-            <button type="button" aria-pressed={tagFilter === null} onClick={() => setTagFilter(null)}>{t.tagFilter.all}</button>
-            {availableTags.map(([tagName, count]) => (
-              <button key={tagName} type="button" aria-pressed={tagFilter === tagName} onClick={() => setTagFilter(current => (current === tagName ? null : tagName))}>
-                {t.tagFilter.prefix}{tagName}<b>{count}</b>
-              </button>
-            ))}
-          </div>}
+          <div className="tag-filter-bar is-placeholder" aria-disabled="true">
+            <span className="tag-placeholder-pill">
+              <span aria-hidden="true">{t.tagFilter.prefix}</span>
+              {t.tagFilter.comingSoon}
+            </span>
+          </div>
           <div className="reading-filter-bar">
             <div role="group" aria-label={t.reading.aria}>
               {readingFilters.map(filter => <button key={filter} type="button" aria-pressed={readingFilter === filter} onClick={() => changeReadingFilter(filter)}>
@@ -1038,7 +1020,10 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <span><span className="footnote-legend">● {t.footer.eventPlace} <i>◇ {t.footer.subjectLink}</i></span>{layout === 'globe' && unlocatedEvents.length > 0
         ? <button type="button" className="unlocated-entry" aria-controls="dispatch-rail" data-tooltip={t.footer.unlocatedTip} onClick={() => { setEventGroup({ kind: 'unlocated' }); openRail(); }}>◌ {t.footer.global} {unlocatedEvents.length}</button>
         : <i className="footnote-legend">◌ {t.footer.global} {unlocatedEvents.length}</i>}</span>
-      <button type="button" data-tooltip={t.footer.sourcesTip} onClick={() => setSourcesOpen(true)}>{t.footer.snapshot} {formatLocaleDate(activeSnapshot.generatedAt, locale, true)} UTC <span>↗</span></button>
+      <div className="footnote-meta">
+        <span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span>
+        <button type="button" data-tooltip={t.footer.sourcesTip} onClick={() => setSourcesOpen(true)}>{t.footer.snapshot} {formatLocaleDate(activeSnapshot.generatedAt, locale, true)} UTC <span>↗</span></button>
+      </div>
     </footer>
     {mobileViewport && !hasBlockingOverlay && !sceneError && (
       <button
@@ -1064,7 +1049,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         </button>
       </div>
     )}
-    {!sceneError && <WaitlistSatellite locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} endpoint={waitlistEndpoint} fallbackUrl={waitlistUrl} triggerRef={waitlistTriggerRef} />}
+    {mobileViewport && !sceneError && <WaitlistSatellite variant="floating" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} endpoint={waitlistEndpoint} fallbackUrl={waitlistUrl} triggerRef={waitlistTriggerRef} />}
     {!sceneReady && !sceneError && <div className="scene-loading" role="status"><span className="loading-orbit" />{t.scene.loading}</div>}
     {sceneError && <div className="gpu-notice" role="alert"><strong>{t.scene.errorTitle}</strong><span>{sceneError} {t.scene.errorSuffix}</span></div>}
 
@@ -1096,8 +1081,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </details>}
       <p className="modal-legal">{t.sources.legal}</p>
     </Modal>}
-    {studioOpen && <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState} onSaveFeed={saveCustomFeed} onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onClose={() => setStudioOpen(false)} />}
-    {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}><div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div><div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div><section className="cloud-waitlist-card"><div><h3>{t.help.cloudTitle}</h3><p>{t.help.cloudBody}</p></div><button type="button" className="subtle-button" onClick={() => { setHelpOpen(false); setWaitlistOpen(true); }}>{t.help.cloudAction}</button></section><p className="modal-legal">{t.help.legal}</p></Modal>}
+    {studioOpen && <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState} onSaveFeed={saveCustomFeed} onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onOpenWaitlist={() => { setStudioOpen(false); setWaitlistOpen(true); }} onClose={() => setStudioOpen(false)} />}
+    {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}><div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div><div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div><p className="modal-legal">{t.help.legal}</p></Modal>}
     {process.env.NODE_ENV === 'development' && notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-button" aria-label={t.notice.close} data-tooltip={t.notice.close} onClick={() => setNotice('')}><AnimatedIcon name="close" size={15} /></button></div>}
     <TooltipLayer />
   </div>;

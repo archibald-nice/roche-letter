@@ -2,7 +2,7 @@ import type { ContentLanguageMode, NewsEvent } from './domain.ts';
 import { eventSummary, eventTitle, kindLabel, messages, placeEvidence, placeLabel, providerLabel, themeLabel } from './i18n.ts';
 import type { Locale } from './i18n.ts';
 
-export type ReadingFilter = 'all' | 'unread' | 'starred';
+export type ReadingFilter = 'all' | 'unread' | 'read' | 'starred';
 
 export interface ReadingState {
   readIds: string[];

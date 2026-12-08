@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateSnapshot } from '../src/domain.ts';
 import {
+  canonicalizeFeedUrl,
   exportOpml,
   exportSourcesCatalog,
+  isPrivateOrLanHost,
   parseBrowserFeed,
   parseOpml,
+  runWithConcurrency,
   updateCustomSourceMetadata,
 } from '../src/customFeeds.ts';
 
@@ -154,4 +157,49 @@ test('an absent structured coordinate does not become a zero-degree event locati
   assert.deepEqual(parsed.events[0].locations, []);
   assert.equal(parsed.events[1].locations[0].lat, 0);
   assert.equal(parsed.events[1].locations[0].relation, 'event');
+});
+
+test('isPrivateOrLanHost and canonicalizeFeedUrl preserve local LAN HTTP while upgrading public HTTP', () => {
+  for (const host of ['192.168.5.2', '10.0.0.1', '172.16.0.1', '127.0.0.1', 'localhost', 'feed.local', '[::1]']) {
+    assert.equal(isPrivateOrLanHost(host), true, host);
+  }
+  for (const host of ['duanyytop.github.io', 'example.org', '8.8.8.8', '172.32.0.1']) {
+    assert.equal(isPrivateOrLanHost(host), false, host);
+  }
+  assert.equal(canonicalizeFeedUrl('http://192.168.5.2:1200/techcrunch.xml?utm_source=test'), 'http://192.168.5.2:1200/techcrunch.xml');
+  assert.equal(canonicalizeFeedUrl('http://duanyytop.github.io/agents-radar/feed.xml'), 'https://duanyytop.github.io/agents-radar/feed.xml');
+
+  const lanOpml = `<?xml version='1.0' encoding='utf-8'?>
+<opml version="2.0">
+  <head><title>Mac mini</title></head>
+  <body>
+    <outline text="TechCrunch" title="TechCrunch" type="rss" xmlUrl="http://192.168.5.2:1200/techcrunch.xml" />
+    <outline text="Wired" title="Wired" type="rss" xmlUrl="http://192.168.5.2:1200/wired.xml" />
+    <outline text="Google DeepMind" title="Google DeepMind" type="rss" xmlUrl="http://192.168.5.2:1200/deepmind.xml" />
+    <outline text="Hugging Face 博客" title="Hugging Face 博客" type="rss" xmlUrl="http://192.168.5.2:1200/huggingface.xml" />
+  </body>
+</opml>`;
+  const entries = parseOpml(lanOpml);
+  assert.equal(entries.length, 4);
+  assert.deepEqual(entries.map(e => e.url), [
+    'http://192.168.5.2:1200/techcrunch.xml',
+    'http://192.168.5.2:1200/wired.xml',
+    'http://192.168.5.2:1200/deepmind.xml',
+    'http://192.168.5.2:1200/huggingface.xml',
+  ]);
+});
+
+test('runWithConcurrency bounds active workers and preserves result order', async () => {
+  let active = 0;
+  let peak = 0;
+  const items = [10, 20, 30, 40, 50, 60];
+  const results = await runWithConcurrency(items, 3, async (item, index) => {
+    active++;
+    peak = Math.max(peak, active);
+    await new Promise(resolve => setTimeout(resolve, (items.length - index) * 4));
+    active--;
+    return item * 2 + index;
+  });
+  assert.ok(peak <= 3 && peak >= 2, `expected bounded concurrency <= 3, saw peak=${peak}`);
+  assert.deepEqual(results, [20, 41, 62, 83, 104, 125]);
 });

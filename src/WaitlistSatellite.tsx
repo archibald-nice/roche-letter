@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent, RefObject } from 'react';
+import { AnimatedIcon } from './AnimatedIcon.tsx';
 import type { Locale } from './i18n.ts';
 import { WAITLIST_COPY } from './waitlistCopy.ts';
 import { clearWaitlistRecord, isValidWaitlistEmail, loadWaitlistRecord, sanitizeWaitlistEndpoint, saveWaitlistRecord } from './waitlistState.ts';
@@ -15,6 +16,7 @@ export function WaitlistSatellite({
   endpoint,
   fallbackUrl,
   triggerRef,
+  variant = 'floating',
 }: {
   locale: Locale;
   reducedMotion: boolean;
@@ -23,6 +25,7 @@ export function WaitlistSatellite({
   endpoint?: string;
   fallbackUrl: string;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  variant?: 'floating' | 'topbar';
 }) {
   const copy = WAITLIST_COPY[locale];
   const id = useId();
@@ -142,7 +145,7 @@ export function WaitlistSatellite({
 
   return <div
     ref={root}
-    className="waitlist-satellite"
+    className={`waitlist-satellite waitlist-satellite--${variant}`}
     data-open={open}
     data-reduced-motion={reducedMotion}
     onPointerDown={event => event.stopPropagation()}
@@ -159,12 +162,7 @@ export function WaitlistSatellite({
       aria-controls={open ? `${id}-popover` : undefined}
       onClick={() => open ? dismiss(true) : onOpenChange(true)}
     >
-      <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" aria-hidden="true">
-        <g transform="rotate(-35 12 12)">
-          <path d="M9 8h6v8H9zM2 9h5v6H2zM17 9h5v6h-5zM7 12h2m6 0h2M12 8V5m-2 0h4m-2 11v3" />
-          <path d="M4.5 9v6m15-6v6" />
-        </g>
-      </svg>
+      <AnimatedIcon name="satellite" size={21} />
       <span className="waitlist-signal-dot" aria-hidden="true" />
     </button>
     <div className="waitlist-telegraph" id={`${id}-telegraph`} role="tooltip" aria-label={copy.triggerTip}>
@@ -185,7 +183,10 @@ export function WaitlistSatellite({
       onKeyDown={event => event.stopPropagation()}
     >
       <header className="waitlist-popover-heading">
-        <h2 id={`${id}-title`}>{copy.title}</h2>
+        <div>
+          <span className="waitlist-radar-kicker"><i aria-hidden="true" />ROCHE CLOUD // UPLINK</span>
+          <h2 id={`${id}-title`}>{copy.title}</h2>
+        </div>
         <button ref={closeButton} type="button" className="waitlist-close" aria-label={copy.closeAria} onClick={() => dismiss(true)}>
           <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
             <path d="m4 4 8 8m0-8-8 8" />
@@ -199,29 +200,31 @@ export function WaitlistSatellite({
       </> : <>
         <p>{copy.subtitle}</p>
         <form className="waitlist-form" noValidate onSubmit={submit}>
-          <label htmlFor={`${id}-email`}>{copy.emailLabel}</label>
-          <input
-            ref={input}
-            id={`${id}-email`}
-            type="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            required
-            maxLength={254}
-            readOnly={busy}
-            placeholder={copy.emailPlaceholder}
-            aria-invalid={status === 'invalid' || undefined}
-            aria-describedby={status === 'invalid' ? `${id}-feedback` : undefined}
-            value={email}
-            onChange={event => { setEmail(event.target.value); setStatus('idle'); }}
-          />
-          <button type="submit" className="waitlist-send" disabled={busy}>
-            <span>{status === 'submitting' ? copy.submitting : copy.submit}</span>
-            <svg className="waitlist-ufo" viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
-              <path d="M8 11a6 6 0 0 1 12 0M2 13c0-2 5.4-3.5 12-3.5S26 11 26 13s-5.4 3.5-12 3.5S2 15 2 13Zm6 6-2 2m8-3v3m6-2 2 2" />
-            </svg>
-          </button>
+          <div className="waitlist-input-row">
+            <input
+              ref={input}
+              id={`${id}-email`}
+              type="email"
+              aria-label={copy.emailLabel}
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              maxLength={254}
+              readOnly={busy}
+              placeholder={copy.emailPlaceholder}
+              aria-invalid={status === 'invalid' || undefined}
+              aria-describedby={status === 'invalid' ? `${id}-feedback` : undefined}
+              value={email}
+              onChange={event => { setEmail(event.target.value); setStatus('idle'); }}
+            />
+            <button type="submit" className="waitlist-send" disabled={busy}>
+              <span>{status === 'submitting' ? copy.submitting : copy.submit}</span>
+              <svg className="waitlist-ufo" viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true">
+                <path d="M8 11a6 6 0 0 1 12 0M2 13c0-2 5.4-3.5 12-3.5S26 11 26 13s-5.4 3.5-12 3.5S2 15 2 13Zm6 6-2 2m8-3v3m6-2 2 2" />
+              </svg>
+            </button>
+          </div>
           <p className="waitlist-privacy">{copy.privacyNote}</p>
           {(status === 'invalid' || status === 'error') && <p id={`${id}-feedback`} className="waitlist-feedback" role="alert">
             {status === 'invalid' ? copy.invalidEmail : copy.errorPrefix}

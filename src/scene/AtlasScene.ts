@@ -882,6 +882,7 @@ export class AtlasScene {
     this.contentLang = contentLang;
     for (const marker of this.markers) this.updateMarkerText(marker);
     for (const label of this.themeLabels) label.element.textContent = themeLabel(label.theme, locale);
+    this.lastDraw = 0;
     this.lastDeclutter = -Infinity;
     this.wake();
   }
@@ -1069,6 +1070,8 @@ export class AtlasScene {
     this.markerRoot.replaceChildren();
     this.labelRects.length = 0;
     this.labelForced.length = 0;
+    this.lastDraw = 0;
+    this.lastDeclutter = -Infinity;
 
     const accumulators = new Map<string, MarkerAccumulator>();
     const globalAccumulators = new Map<string, MarkerAccumulator>();
@@ -1306,10 +1309,30 @@ export class AtlasScene {
     button.dataset.count = String(record.eventIds.length);
     button.style.setProperty('--marker-color', record.color);
     button.style.setProperty('--event-color', record.color);
+    button.style.setProperty('--marker-seed', record.seed.toFixed(3));
 
     const dot = document.createElement('span');
     dot.className = 'marker-dot';
     dot.setAttribute('aria-hidden', 'true');
+    if (record.isGlobal) {
+      const svgNs = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(svgNs, 'svg');
+      svg.setAttribute('class', 'orbit-diamond');
+      svg.setAttribute('viewBox', '0 0 18 18');
+      svg.setAttribute('width', '16');
+      svg.setAttribute('height', '16');
+      svg.setAttribute('aria-hidden', 'true');
+      const d = 'M16.5 9 L9 4 L2.5 9 L9 14 Z';
+      const basePath = document.createElementNS(svgNs, 'path');
+      basePath.setAttribute('class', 'orbit-diamond-shape');
+      basePath.setAttribute('d', d);
+      const flowPath = document.createElementNS(svgNs, 'path');
+      flowPath.setAttribute('class', 'orbit-diamond-flow');
+      flowPath.setAttribute('d', d);
+      flowPath.setAttribute('pathLength', '100');
+      svg.append(basePath, flowPath);
+      dot.appendChild(svg);
+    }
     const label = record.labelElement;
     label.className = 'marker-label';
     const count = record.countElement;
@@ -1541,7 +1564,7 @@ export class AtlasScene {
     const wasMobile = this.mobile;
     this.mobile = this.width <= 760;
     this.themeScale = clusterScaleForAspect(aspect);
-    this.orbitScale = this.mobile ? 0.88 : 0.90;
+    this.orbitScale = this.mobile ? 0.90 : 0.91;
 
     const radiusPixels = this.mobile
       ? clamp(Math.min(this.width * 0.41, this.height * 0.235), 108, 220)
@@ -1703,6 +1726,9 @@ export class AtlasScene {
     const w = this.width;
     const h = this.height;
     const cameraView = this.camera.position;
+    tmpVector.set(0, 0, 0).project(this.camera);
+    const globeCenterX = this.overlayOffsetX + (tmpVector.x * 0.5 + 0.5) * w;
+    const globeCenterY = this.overlayOffsetY + (-tmpVector.y * 0.5 + 0.5) * h;
     for (const record of this.markers) {
       this.markerPosition(record, tmpVector);
       let presence: number;
@@ -1744,6 +1770,10 @@ export class AtlasScene {
         const flipped = x > w - 185;
         record.button.style.flexDirection = flipped ? 'row-reverse' : '';
         record.button.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(${flipped ? 'calc(-100% + 12px)' : '-12px'}, -50%)`;
+        if (record.isGlobal) {
+          const aimDeg = Math.atan2(globeCenterY - y, globeCenterX - x) * (180 / Math.PI);
+          record.button.style.setProperty('--orbit-aim', `${aimDeg.toFixed(1)}deg`);
+        }
       }
     }
     if (now - this.lastDeclutter > 190) {
@@ -1768,11 +1798,11 @@ export class AtlasScene {
 
     let budget = this.mobile ? 4 : 9;
     for (const record of this.markers) {
-      if (!record.visible || this.labelForced.includes(record) || record.eventIds.length <= 1) continue;
+      if (record.isGlobal || !record.visible || this.labelForced.includes(record) || record.eventIds.length <= 1) continue;
       if (this.reserveLabel(record, false)) budget--;
     }
     for (const record of this.markers) {
-      if (!record.visible || this.labelForced.includes(record) || record.labelDefault || record.eventIds.length > 1) continue;
+      if (record.isGlobal || !record.visible || this.labelForced.includes(record) || record.labelDefault || record.eventIds.length > 1) continue;
       if (budget <= 0) break;
       if (this.reserveLabel(record, false)) budget--;
     }
@@ -1831,7 +1861,7 @@ export class AtlasScene {
 
   private updateOrbit(): void {
     const opacity = this.orbitMaterial.opacity;
-    const target = (1 - smoothstep(0, 0.25, this.progress)) * 0.2 * this.intro;
+    const target = (1 - smoothstep(0, 0.25, this.progress)) * 0.13 * this.intro;
     this.orbitMaterial.opacity = opacity + (target - opacity) * 0.16;
     this.orbit.line.visible = this.orbitMaterial.opacity > 0.002;
   }

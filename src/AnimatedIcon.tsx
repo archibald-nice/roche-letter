@@ -76,6 +76,48 @@ const iconPaths = {
       <path className="icon-part icon-link-upper" d="M13 16a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1" />
     </>
   ),
+  satellite: (
+    <g transform="rotate(-35 12 12)">
+      <g className="icon-part icon-sat-body">
+        <rect x="9" y="8" width="6" height="8" rx=".6" />
+        <path d="M7 12h2m6 0h2" />
+        <path className="icon-part icon-sat-wing-l" d="M2 9h5v6H2zM4.5 9v6" />
+        <path className="icon-part icon-sat-wing-r" d="M17 9h5v6h-5zM19.5 9v6" />
+        <path className="icon-part icon-sat-dish" d="M12 8V5m-2 0h4m-2 11v3" />
+      </g>
+    </g>
+  ),
+  translateZh: (
+    <>
+      <g className="icon-part icon-tr-left">
+        <path d="m5.5 5 1.8 1.7" />
+        <path d="M4 10.2h3.5v7.6l2.4-2.1" />
+      </g>
+      <g className="icon-part icon-tr-right">
+        <path d="M11.6 5.6h6.6c-.7 2.8-2.8 5.2-6.6 6.7" />
+        <path d="M12.3 7.1c1.3 2.2 3.4 4.1 6.9 5.2" />
+        <path d="M11.1 15.2h8.4" />
+        <path d="M15.3 12.2v7.2" />
+      </g>
+    </>
+  ),
+  translate: (
+    <>
+      <g className="icon-part icon-tr-left">
+        <path d="M4 7h6M7 5v2c0 3.2-1.4 5.8-3.6 7.4" />
+        <path d="M5.4 9.5c.8 1.6 2 3 3.6 4" />
+      </g>
+      <g className="icon-part icon-tr-right">
+        <path d="m12.8 19 3.6-8.5L20 19m-6.1-2.5h5" />
+      </g>
+    </>
+  ),
+  pin: (
+    <g className="icon-part icon-pin-body">
+      <path d="M12 21s6.5-5.4 6.5-11.5a6.5 6.5 0 0 0-13 0C5.5 15.6 12 21 12 21Z" />
+      <circle className="icon-part icon-pin-dot" cx="12" cy="9.5" r="2.4" />
+    </g>
+  ),
 };
 
 export type IconName = keyof typeof iconPaths;

@@ -316,9 +316,7 @@ async function verifyTopbarNoOverlap(page, label) {
       '.brand',
       '.region-anchor-trigger',
       '.board-nav button',
-      '.topbar-tools > :not(.lang-control-stack)',
-      '.lang-control-stack .locale-select .atlas-select-trigger',
-      '.lang-control-stack .content-lang-slider',
+      '.topbar-tools > *',
     ];
     const rects = [];
     for (const selector of selectors) {
@@ -432,23 +430,46 @@ async function run() {
     await verifyTopbarNoOverlap(page, 'desktop-zh-CN');
     assert.equal(await page.locator('.waitlist-link').count(), 0, 'Old topbar .waitlist-link should be replaced by WaitlistSatellite');
 
-    // Desktop macOS Notch RegionAnchor + 2:1 content-lang slider + 360° global orbit + WaitlistSatellite
-    const notchBox = await page.locator('.region-anchor--notch .region-anchor-trigger').boundingBox();
-    assert.ok(notchBox && notchBox.y <= 2 && Math.abs((notchBox.x + notchBox.width / 2) - 720) < 40, 'Desktop region anchor notch should be centered at top edge');
-    await page.locator('.region-anchor--notch .region-anchor-trigger').click();
-    await page.waitForSelector('.region-anchor--notch .region-anchor-panel');
+    // Desktop divider-centered RegionAnchor orb ("锚定国家") + animated SVG micro-icons
+    const orbTrigger = page.locator('.region-anchor--divider .region-anchor-trigger');
+    const orbBox = await orbTrigger.boundingBox();
+    const topbarBox = await page.locator('.topbar').boundingBox();
+    assert.ok(orbBox && topbarBox, 'Desktop divider anchor orb and topbar must be measurable');
+    assert.ok(Math.abs((orbBox.x + orbBox.width / 2) - 720) < 40, 'Desktop country anchor orb should be horizontally centered');
+    assert.ok(Math.abs((orbBox.y + orbBox.height / 2) - (topbarBox.y + topbarBox.height)) <= 4, 'Desktop country anchor orb should sit on topbar bottom divider');
+    assert.ok(Math.abs(orbBox.width - orbBox.height) <= 2, 'Desktop country anchor orb should be compact circular at rest');
+    assert.equal((await orbTrigger.locator('.region-anchor-label').textContent())?.trim(), '锚定国家');
+    await orbTrigger.hover();
+    const expandedBox = await orbTrigger.boundingBox();
+    assert.ok(expandedBox && expandedBox.width > orbBox.width + 20, 'Hovering anchor orb should expand to show label');
+    await orbTrigger.click();
+    await page.waitForSelector('.region-anchor--divider .region-anchor-panel');
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.region-anchor--notch .region-anchor-panel').count(), 0, 'Escape should close desktop region anchor panel');
+    assert.equal(await page.locator('.region-anchor--divider .region-anchor-panel').count(), 0, 'Escape should close desktop region anchor panel');
+    assert.equal(await page.locator('.topbar-tools .waitlist-satellite-trigger .atlas-icon--satellite').count(), 1, 'Waitlist satellite trigger should render animated satellite SVG');
+    assert.equal(await page.locator('.lang-hub-trigger .atlas-icon--translateZh').count(), 1, 'LanguageHub trigger should render animated Chinese translate SVG');
+    assert.equal(await orbTrigger.locator('.atlas-icon--pin').count(), 1, 'RegionAnchor trigger should render animated pin SVG');
 
-    const sliderRadios = page.locator('.content-lang-slider [role="radio"]');
-    assert.equal(await sliderRadios.count(), 3, 'Expected 3-stop content language slider');
-    await sliderRadios.nth(1).click();
-    assert.equal(await page.locator('.content-lang-slider').getAttribute('data-active-index'), '1');
-    assert.equal(await sliderRadios.nth(1).getAttribute('aria-checked'), 'true');
-    await sliderRadios.nth(2).click();
-    assert.equal(await page.locator('.content-lang-slider').getAttribute('data-active-index'), '2');
-    await sliderRadios.nth(0).click();
-    assert.equal(await page.locator('.content-lang-slider').getAttribute('data-active-index'), '0');
+    const langHubTrigger = page.locator('.lang-hub-trigger');
+    await langHubTrigger.waitFor();
+    await langHubTrigger.click();
+    const langHubPopover = page.locator('.lang-hub-popover');
+    await langHubPopover.waitFor();
+    assert.equal(await langHubPopover.locator('.lang-hub-col').count(), 2, 'Expected 2-column LanguageHub popover');
+    const langRadios = langHubPopover.locator('[role="radio"]');
+    assert.equal(await langRadios.count(), 3, 'Expected 3 dispatch language radios inside LanguageHub');
+    await langRadios.nth(1).click();
+    assert.equal(await langRadios.nth(1).getAttribute('aria-checked'), 'true');
+    await langRadios.nth(2).click();
+    assert.equal(await langRadios.nth(2).getAttribute('aria-checked'), 'true');
+    await langRadios.nth(0).click();
+    assert.equal(await langRadios.nth(0).getAttribute('aria-checked'), 'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await langHubPopover.count(), 0, 'Escape should close LanguageHub popover');
+
+    assert.equal(await page.locator('.topbar-tools .snapshot-badge').count(), 0, 'Snapshot badge should move out of .topbar-tools');
+    assert.equal(await page.locator('.footnote .snapshot-badge').count(), 1, 'Snapshot badge should render in .footnote');
+    assert.equal(await page.locator('.tag-filter-bar.is-placeholder').count(), 1, 'Dormant tag placeholder bar should render in dispatch rail');
 
     const globalNodesCount = Number(await page.locator('canvas[data-ready="true"]').getAttribute('data-global-nodes'));
     if (globalNodesCount >= 2) {
@@ -456,21 +477,26 @@ async function run() {
         for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
         const xs = new Set();
         const ys = new Set();
+        let diamonds = 0;
+        let aimed = 0;
         for (const el of document.querySelectorAll('.atlas-marker[data-relation="global"]')) {
           const rect = el.getBoundingClientRect();
           if (rect.width <= 0 || rect.height <= 0) continue;
+          if (el.querySelector('svg.orbit-diamond')) diamonds++;
+          if (el.style.getPropertyValue('--orbit-aim')) aimed++;
           xs.add(Math.round(rect.left / 12));
           ys.add(Math.round(rect.top / 12));
         }
-        return xs.size + ys.size;
+        return { spread: xs.size + ys.size, diamonds, aimed };
       });
-      assert.ok(globalSpread >= 2, 'Global orbital nodes should spread around the 360° orbit');
+      assert.ok(globalSpread.spread >= 2, 'Global orbital nodes should spread around the 360° orbit');
+      assert.ok(globalSpread.diamonds >= 1 && globalSpread.aimed === globalSpread.diamonds, 'Visible global orbital nodes should render aimed SVG diamonds');
     }
 
-    const satelliteTrigger = page.locator('.waitlist-satellite-trigger');
+    const satelliteTrigger = page.locator('.topbar-tools .waitlist-satellite-trigger');
     await satelliteTrigger.waitFor();
     const satBox = await satelliteTrigger.boundingBox();
-    assert.ok(satBox && satBox.width >= 36 && satBox.height >= 36, 'Waitlist satellite trigger must meet >= 36px tap target');
+    assert.ok(satBox && satBox.width >= 36 && satBox.height >= 36, 'Desktop Waitlist satellite trigger inside .topbar-tools must meet >= 36px tap target');
 
     await verifyGlobeDrag(page);
     await verifyDesktopSourceFilter(page);
@@ -544,8 +570,11 @@ async function run() {
     assert.equal(await page.locator('.event-row .event-star').count(), 1, 'Starred row should render star indicator');
 
     const readingPills = page.locator('.reading-filter-bar > div button');
-    assert.equal(await readingPills.count(), 3, 'Expected All / Unread / Starred pills');
+    assert.equal(await readingPills.count(), 4, 'Expected All / Unread / Read / Starred pills');
     await readingPills.nth(2).click();
+    assert.match(await page.evaluate(() => location.hash), /view=read/);
+    assert.ok((await page.locator('.event-row').count()) >= 1, 'Read filter should show read dispatches');
+    await readingPills.nth(3).click();
     assert.equal(await page.locator('.event-row').count(), 1, 'Starred filter should show 1 starred dispatch');
     assert.match(await page.evaluate(() => location.hash), /view=starred/);
 
@@ -596,10 +625,23 @@ async function run() {
 
     await page.locator('.help-trigger').click();
     await page.waitForSelector('.modal');
+    assert.equal(await page.locator('.cloud-waitlist-card').count(), 0, 'Help modal should no longer render Waitlist card');
     await verifyModalNoOverflow(page, 'desktop-help');
-    await page.locator('.cloud-waitlist-card button').click();
-    assert.equal(await page.locator('.modal').count(), 0, 'Clicking Help waitlist action should close Help modal');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.modal').count(), 0, 'Escape should close Help modal');
+
+    await satelliteTrigger.click();
     await page.waitForSelector('.waitlist-popover');
+    assert.equal(await page.locator('.waitlist-form label').count(), 0, 'Waitlist form should omit visible email label');
+    const waitlistRowMetrics = await page.evaluate(() => {
+      const input = document.querySelector('.waitlist-form input')?.getBoundingClientRect();
+      const send = document.querySelector('.waitlist-send')?.getBoundingClientRect();
+      if (!input || !send) return null;
+      return {
+        sameRow: Math.abs(input.top - send.top) <= 2 && input.right <= send.left + 1,
+      };
+    });
+    assert.equal(waitlistRowMetrics?.sameRow, true, 'Waitlist input and send button should sit cleanly on a single row');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.waitlist-popover').count(), 0, 'Escape should close Waitlist popover');
 
@@ -618,13 +660,23 @@ async function run() {
     await pageWaitlist.keyboard.press('Escape');
     await pageWaitlist.close();
 
-    // Source Studio: 6 built-in presets, dual-card layout, fanned tabs, plus offline metadata edit & Refresh All on seeded custom source
+    // Source Studio: 6 built-in presets, persistent right-side deck & invariant width across all 3 tabs
     await page.locator('.add-source-trigger').click();
     await page.waitForSelector('.modal--studio');
     assert.equal(await page.locator('.studio-main-card').count(), 1, 'Expected Source Studio main card');
     assert.equal(await page.locator('.studio-side-card').count(), 1, 'Expected independent right-side custom list card');
     assert.equal(await page.locator('.studio-tabs button').count(), 3, 'Expected 3 studio tabs');
     assert.equal(await page.locator('.studio-presets button').count(), 6, 'Expected 6 built-in presets');
+    const studioWidths = [];
+    for (let tabIdx = 0; tabIdx < 3; tabIdx += 1) {
+      await page.locator('.studio-tabs button').nth(tabIdx).click();
+      assert.equal(await page.locator('.studio-side-card').count(), 1, `Right-side deck should remain visible on studio tab ${tabIdx}`);
+      const box = await page.locator('.studio-main-card').boundingBox();
+      assert.ok(box, `Studio main card measurable on tab ${tabIdx}`);
+      studioWidths.push(box.width);
+    }
+    assert.ok(Math.max(...studioWidths) - Math.min(...studioWidths) <= 1, `Source Studio main width drifted across tabs: ${studioWidths.join(', ')}`);
+    await page.locator('.studio-tabs button').nth(0).click();
     await verifyModalNoOverflow(page, 'desktop-studio');
 
     await page.evaluate(() => {
@@ -649,8 +701,9 @@ async function run() {
     assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Desktop 1440x900 horizontal overflow');
     await page2.keyboard.press('Escape');
     for (const loc of ['en', 'ja', 'es', 'de']) {
-      await page2.locator('.locale-select .atlas-select-trigger').click();
-      await page2.locator(`.locale-select [role="option"][data-value="${loc}"]`).click();
+      await page2.locator('.lang-hub-trigger').click();
+      await page2.locator(`.lang-hub-popover [role="option"][data-value="${loc}"]`).click();
+      await page2.keyboard.press('Escape');
       assert.equal(await page2.evaluate(() => document.documentElement.lang), loc, `Desktop should switch lang to ${loc}`);
       assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Desktop 1440x900 horizontal overflow in ${loc}`);
       await verifyTopbarNoOverlap(page2, `desktop-${loc}`);
@@ -669,13 +722,21 @@ async function run() {
     await mobilePage.waitForSelector('.rail-toggle');
     await mobilePage.waitForSelector('canvas[data-ready="true"]');
     assert.equal(await mobilePage.locator('.gpu-notice').count(), 0, 'Mobile WebGL2 scene should initialize cleanly');
-    assert.equal(await mobilePage.locator('.region-anchor--notch').count(), 0, 'Desktop top notch must not render on mobile');
+    assert.equal(await mobilePage.locator('.region-anchor--divider').count(), 0, 'Desktop divider anchor must not render on mobile');
     assert.equal(await mobilePage.locator('.board-cluster .region-anchor').count(), 1, 'Mobile region anchor must stay inside .board-cluster');
-    const mobileSliderBox = await mobilePage.locator('.content-lang-slider').boundingBox();
-    assert.ok(mobileSliderBox && mobileSliderBox.height >= 28, `Mobile content-lang slider tap height must be >= 28px, got ${mobileSliderBox?.height}`);
-    await mobilePage.locator('.content-lang-slider [role="radio"]').nth(1).click();
-    assert.equal(await mobilePage.locator('.content-lang-slider').getAttribute('data-active-index'), '1');
-    await mobilePage.locator('.content-lang-slider [role="radio"]').nth(0).click();
+    const mobileLangTrigger = mobilePage.locator('.lang-hub-trigger');
+    const mobileLangBox = await mobileLangTrigger.boundingBox();
+    assert.ok(mobileLangBox && mobileLangBox.width >= 32 && mobileLangBox.height >= 32, 'Mobile LanguageHub trigger should be >= 32px');
+    await mobileLangTrigger.click();
+    const mobileLangPop = mobilePage.locator('.lang-hub-popover');
+    await mobileLangPop.waitFor();
+    const mobileLangPopBox = await mobileLangPop.boundingBox();
+    assert.ok(mobileLangPopBox && mobileLangPopBox.x >= 0 && mobileLangPopBox.x + mobileLangPopBox.width <= 390, 'Mobile LanguageHub popover must fit cleanly inside 390px');
+    await mobileLangPop.locator('[role="radio"]').nth(1).click();
+    assert.equal(await mobileLangPop.locator('[role="radio"]').nth(1).getAttribute('aria-checked'), 'true');
+    await mobileLangPop.locator('[role="radio"]').nth(0).click();
+    await mobilePage.keyboard.press('Escape');
+    assert.equal(await mobileLangPop.count(), 0, 'Escape should close mobile LanguageHub popover');
     await verifyTopbarNoOverlap(mobilePage, 'mobile-en');
     if ((await mobilePage.locator('.rail-dock').getAttribute('data-open')) !== 'true') {
       await mobilePage.locator('.rail-toggle').click();
@@ -702,9 +763,17 @@ async function run() {
     assert.equal(await railTrigger.evaluate(button => button === document.activeElement), true, 'Escape should return focus to mobile source trigger');
     assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Mobile 390x844 horizontal overflow');
 
-    // Mobile Reader scroll reachability
+    // Mobile Reader scroll reachability + compact reading typography
+    const mobileListTitleFont = await mobilePage.locator('.dispatch-list .event-title').first().evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+    assert.ok(mobileListTitleFont <= 13, `Mobile event list title should be <= 13px, got ${mobileListTitleFont}`);
     await mobilePage.locator('.dispatch-list .event-row').first().click();
     await mobilePage.waitForSelector('.reader');
+    const mobileReaderFonts = await mobilePage.evaluate(() => ({
+      title: Number.parseFloat(getComputedStyle(document.querySelector('#reader-title')).fontSize),
+      summary: Number.parseFloat(getComputedStyle(document.querySelector('.reader-summary')).fontSize),
+    }));
+    assert.ok(mobileReaderFonts.title <= 18, `Mobile Reader title should be <= 18px, got ${mobileReaderFonts.title}`);
+    assert.ok(mobileReaderFonts.summary <= 12.5, `Mobile Reader summary should be <= 12.5px, got ${mobileReaderFonts.summary}`);
     assert.ok((await mobilePage.locator('#reader-title').textContent())?.trim(), 'Mobile Reader title should be non-empty');
     assert.ok(await mobilePage.locator('.reader-summary').count(), 'Mobile Reader should display summary');
     assert.ok(await mobilePage.locator('.geo-card').count(), 'Mobile Reader should display geo card');
@@ -844,8 +913,9 @@ async function run() {
     assert.equal(resetZoomValue, 1, 'Double-clicking/tapping the globe should reset zoom to 1');
     assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible', 'Double-tap globe reset should restore mobile chrome');
 
-    // Mobile WaitlistSatellite tap target + popover no-overflow
-    const mobileSat = mobilePage.locator('.waitlist-satellite-trigger');
+    // Mobile WaitlistSatellite tap target + popover no-overflow (remains floating on mobile)
+    assert.equal(await mobilePage.locator('.topbar .waitlist-satellite-trigger').count(), 0, 'Mobile waitlist satellite should stay outside .topbar');
+    const mobileSat = mobilePage.locator('.waitlist-satellite--floating .waitlist-satellite-trigger');
     const mobileSatBox = await mobileSat.boundingBox();
     assert.ok(mobileSatBox && mobileSatBox.width >= 36 && mobileSatBox.height >= 36 && mobileSatBox.x + mobileSatBox.width <= 390, 'Mobile waitlist satellite must fit cleanly inside 390px');
     await mobileSat.click();
@@ -857,8 +927,9 @@ async function run() {
     assert.equal(await mobilePopover.count(), 0, 'Escape should close mobile waitlist popover');
 
     for (const loc of ['zh-CN', 'ja', 'es', 'de']) {
-      await mobilePage.locator('.locale-select .atlas-select-trigger').click();
-      await mobilePage.locator(`.locale-select [role="option"][data-value="${loc}"]`).click();
+      await mobilePage.locator('.lang-hub-trigger').click();
+      await mobilePage.locator(`.lang-hub-popover [role="option"][data-value="${loc}"]`).click();
+      await mobilePage.keyboard.press('Escape');
       assert.equal(await mobilePage.evaluate(() => document.documentElement.lang), loc, `Mobile should switch lang to ${loc}`);
       assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Mobile 390x844 horizontal overflow in ${loc}`);
       await verifyTopbarNoOverlap(mobilePage, `mobile-${loc}`);
@@ -877,6 +948,7 @@ async function run() {
           theme: 'ai',
           tag: 'mobile-qa',
           maxEvents: 10,
+          lastError: 'Connection timed out while checking the feed.',
         }],
         sources: [],
         events: [],
@@ -886,12 +958,16 @@ async function run() {
     await mobileStudioPage.waitForSelector('.add-source-trigger');
     await mobileStudioPage.locator('.add-source-trigger').click();
     await mobileStudioPage.waitForSelector('.modal--studio');
+    const mobileHeadingFont = await mobileStudioPage.locator('.modal--studio .modal-heading h2').evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+    assert.ok(mobileHeadingFont <= 18, `Mobile modal heading should stay compact <= 18px, got ${mobileHeadingFont}`);
+    assert.equal((await mobileStudioPage.locator('.studio-error-badge').first().textContent())?.trim(), '!', 'Failed custom source should render red ! badge');
     await mobileStudioPage.locator('.studio-form input[type="url"]').fill('https://feeds.example.org/another/extremely/long/feed/endpoint/with/query?token=abcdef1234567890');
     await mobileStudioPage.locator('.studio-checkbox input[type="checkbox"]').check();
     for (let tabIdx = 0; tabIdx < 3; tabIdx += 1) {
       await mobileStudioPage.locator('.studio-tabs button').nth(tabIdx).click();
       await verifyModalNoOverflow(mobileStudioPage, `mobile-studio-tab-${tabIdx}`);
     }
+    assert.equal(await mobileStudioPage.locator('.studio-dev-details').getAttribute('open'), null, 'Developer self-host details should start collapsed');
     await mobileStudioPage.keyboard.press('Escape');
     assert.equal(await mobileStudioPage.locator('.modal--studio').count(), 0, 'Escape should close mobile Source Studio');
     await mobile.context.close();

@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
+import { AnimatedIcon } from './AnimatedIcon';
 import countryBoundaries from '../assets/country-boundaries.json';
 import { decodeRegions } from './geoCodec';
 import { messages } from './i18n';
@@ -172,7 +173,7 @@ export function RegionAnchor({ className, locale, selected, scope, onSelect, onB
         }
       }}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 21s6.5-5.4 6.5-11.5a6.5 6.5 0 0 0-13 0C5.5 15.6 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.4" /></svg>
+      <AnimatedIcon name="pin" size={15} />
       <span className="region-anchor-label">{selected ? currentName : t.regionAnchor.trigger}</span>
     </button>
     {open && <div className="region-anchor-panel" id={panelId} role="dialog" aria-modal="false" aria-labelledby={titleId}>

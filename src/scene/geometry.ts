@@ -34,14 +34,14 @@ export const THEME_LABEL_Y = 0.46;
 export const THEME_EXTENT_X = 1;
 export const THEME_EXTENT_Y = 0.78;
 
-export const ORBIT_RADIUS = 1.32;
+export const ORBIT_RADIUS = 1.38;
 export const ORBIT_Z = 0;
 export const DEFAULT_TILT_X = -0.16;
 export const DEFAULT_YAW_Y = -2.75;
 
 const LAND_COLOR = new Color('#efe5d2');
 const DUST_COLOR = new Color('#6f9b96');
-const ORBIT_COLOR = '#587f77';
+const ORBIT_COLOR = '#4c6260';
 const STAR_WARM = new Color('#e6dbc3');
 const STAR_COOL = new Color('#a9c8cd');
 

@@ -36,7 +36,7 @@ export function parseUrlHash(hash: string): UrlViewState {
   const theme = choice('theme', ['earth', 'economy', 'ai', 'space'] as const);
   const region = token(params.get('region'));
   const tag = token(params.get('tag'));
-  const view = choice('view', ['all', 'unread', 'starred'] as const);
+  const view = choice('view', ['all', 'unread', 'read', 'starred'] as const);
   const event = token(params.get('event'));
   if (board) state.board = board;
   if (track) state.track = track;
