@@ -128,8 +128,12 @@ async function createOfflineContext(browser, options, errors, blockedRequests) {
 
 async function findCanvasPoint(page, x, y) {
   const point = await page.evaluate(({ x, y }) => {
-    for (let offset = 0; offset <= 100; offset += 10) {
-      if (document.elementFromPoint(x, y + offset)?.matches('canvas[data-ready="true"]')) return { x, y: y + offset };
+    for (const dx of [0, -40, 40, -80, 80]) {
+      for (let dy = 0; dy <= 140; dy += 10) {
+        if (document.elementFromPoint(x + dx, y + dy)?.matches('canvas[data-ready="true"]')) {
+          return { x: x + dx, y: y + dy };
+        }
+      }
     }
     return null;
   }, { x, y });
@@ -422,6 +426,8 @@ async function run() {
     const canvasBox = await page.locator('canvas[data-ready="true"]').boundingBox();
     assert.ok(canvasBox && canvasBox.width > 100 && canvasBox.height > 100, 'WebGL2 canvas should render with non-zero size under reduced motion');
     assert.equal(await page.evaluate(() => document.getAnimations().filter(anim => anim.playState === 'running').length), 0, 'Reduced motion should keep zero running CSS animations at rest');
+    assert.equal(await page.locator('.texture-note').count(), 0, 'Removed .texture-note should not render on desktop');
+    assert.equal(await page.locator('.chrome-bookmark').count(), 0, 'Mobile edge bookmark should not render on desktop');
     await verifyTopbarNoOverlap(page, 'desktop-zh-CN');
     await verifyGlobeDrag(page);
     await verifyDesktopSourceFilter(page);
@@ -643,6 +649,125 @@ async function run() {
     await mobilePage.locator('.reader-toolbar .icon-button').last().click();
     assert.equal(await mobilePage.locator('.reader').count(), 0, 'Close button should dismiss mobile Reader');
 
+    // Mobile Sprint 3.1.1: gesture isolation, fixed search bar, marker 6px drag proxy, immersive bookmark & double-tap reset
+    if ((await mobilePage.locator('.rail-dock').getAttribute('data-open')) === 'true') {
+      await mobilePage.locator('.rail-toggle').click();
+      assert.equal(await mobilePage.locator('.rail-dock').getAttribute('data-open'), 'false');
+    }
+    const mobileGestureCss = await mobilePage.evaluate(() => {
+      const htmlStyle = getComputedStyle(document.documentElement);
+      const appStyle = getComputedStyle(document.querySelector('.app'));
+      const topbarStyle = getComputedStyle(document.querySelector('.topbar'));
+      const bottomStyle = getComputedStyle(document.querySelector('.bottom-interface'));
+      const marker = [...document.querySelectorAll('.atlas-marker')].find(el => getComputedStyle(el).display !== 'none');
+      return {
+        htmlOverscroll: htmlStyle.overscrollBehavior,
+        appOverscroll: appStyle.overscrollBehavior,
+        topbarTouch: topbarStyle.touchAction,
+        bottomTouch: bottomStyle.touchAction,
+        markerTouch: marker ? getComputedStyle(marker).touchAction : null,
+      };
+    });
+    assert.equal(mobileGestureCss.htmlOverscroll, 'none', 'html overscroll-behavior must block pull-to-refresh');
+    assert.equal(mobileGestureCss.appOverscroll, 'none', '.app overscroll-behavior must block pull-to-refresh');
+    assert.equal(mobileGestureCss.topbarTouch, 'none', 'Mobile topbar must isolate touch-action');
+    assert.equal(mobileGestureCss.bottomTouch, 'none', 'Mobile bottom-interface must isolate touch-action');
+    assert.equal(mobileGestureCss.markerTouch, 'none', 'Mobile .atlas-marker must set touch-action: none');
+
+    // Mobile search bar fixed layout + 16px input + no rail collision
+    await mobilePage.locator('.search-toggle').click();
+    const mobileSearch = mobilePage.locator('.search-panel');
+    await mobileSearch.waitFor();
+    const searchInitMetrics = await mobileSearch.evaluate(panel => {
+      const input = panel.querySelector('input');
+      const rect = panel.getBoundingClientRect();
+      return {
+        position: getComputedStyle(panel).position,
+        left: rect.left,
+        right: rect.right,
+        fontSize: input ? Number.parseFloat(getComputedStyle(input).fontSize) : 0,
+      };
+    });
+    assert.equal(searchInitMetrics.position, 'fixed', 'Mobile search bar should use fixed positioning');
+    assert.ok(searchInitMetrics.left >= 0 && searchInitMetrics.right <= 390, 'Mobile search bar must fit inside 390px');
+    assert.ok(searchInitMetrics.fontSize >= 16, `Mobile search input must be >= 16px to prevent iOS Safari auto-zoom, got ${searchInitMetrics.fontSize}`);
+    await mobileSearch.locator('input').fill('USGS');
+    const searchRect = await mobileSearch.boundingBox();
+    const clearRect = await mobileSearch.locator('.clear-filter').boundingBox();
+    const closeRect = await mobileSearch.locator('.icon-button').boundingBox();
+    const railDockRect = await mobilePage.locator('.rail-dock').boundingBox();
+    assert.ok(searchRect && clearRect && closeRect && railDockRect, 'Search controls and rail dock should be measurable');
+    assert.ok(clearRect.height >= 36 && closeRect.height >= 36, 'Mobile search action buttons must meet >= 36px tap targets');
+    assert.ok(clearRect.x + clearRect.width <= closeRect.x + 1 && closeRect.x + closeRect.width <= 390, 'Mobile search clear and close buttons must sit cleanly in row order');
+    assert.ok(searchRect.y + searchRect.height <= railDockRect.y + 1, 'Fixed mobile search bar must not collide with opened rail dock');
+    await mobileSearch.locator('.clear-filter').click();
+    assert.equal(await mobileSearch.locator('input').inputValue(), '', 'Clear button should clear mobile search query');
+    await mobileSearch.locator('.icon-button').click();
+    assert.equal(await mobileSearch.count(), 0, 'Close button should dismiss mobile search bar');
+    if ((await mobilePage.locator('.rail-dock').getAttribute('data-open')) === 'true') {
+      await mobilePage.locator('.rail-toggle').click();
+    }
+
+    // 6px drag proxy on visible .atlas-marker rotates globe without triggering click
+    const markerDragCheck = await mobilePage.evaluate(() => {
+      for (const el of document.querySelectorAll('.atlas-marker')) {
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        if (cx > 20 && cx < 350 && cy > 120 && cy < 620) {
+          return { x: cx, y: cy };
+        }
+      }
+      return null;
+    });
+    assert.ok(markerDragCheck, 'Expected a visible .atlas-marker in the mobile scene area');
+    const beforeMarkerDrag = await mobilePage.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      return [...document.querySelectorAll('.atlas-marker')].map(marker => marker.style.transform);
+    });
+    await mobilePage.mouse.move(markerDragCheck.x, markerDragCheck.y);
+    await mobilePage.mouse.down();
+    await mobilePage.mouse.move(markerDragCheck.x + 60, markerDragCheck.y + 40, { steps: 6 });
+    await mobilePage.mouse.up();
+    const afterMarkerDrag = await mobilePage.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+      return [...document.querySelectorAll('.atlas-marker')].map(marker => marker.style.transform);
+    });
+    assert.notDeepEqual(afterMarkerDrag, beforeMarkerDrag, 'Dragging starting on a marker past 6px should rotate the globe');
+    assert.equal(await mobilePage.locator('.reader').count(), 0, 'Dragging from a marker must not open Reader');
+
+    // Edge Bookmark Tab + Zoom-triggered immersive fade + Double-tap globe reset
+    const bookmark = mobilePage.locator('.chrome-bookmark');
+    await bookmark.waitFor();
+    const bookmarkBox = await bookmark.boundingBox();
+    assert.ok(bookmarkBox && bookmarkBox.width >= 36 && bookmarkBox.height >= 36 && bookmarkBox.x + bookmarkBox.width <= 390, 'Edge bookmark tap target must be >= 36px inside 390px viewport');
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible');
+    await bookmark.click();
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'hidden', 'Clicking bookmark should hide mobile chrome');
+    await bookmark.click();
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible', 'Clicking bookmark again should restore mobile chrome');
+
+    const canvasPt = await findCanvasPoint(mobilePage, 195, 360);
+    await mobilePage.mouse.move(canvasPt.x, canvasPt.y);
+    for (let i = 0; i < 5; i += 1) {
+      await mobilePage.mouse.wheel(0, -120);
+    }
+    const zoomedValue = Number(await mobilePage.locator('canvas[data-ready="true"]').getAttribute('data-zoom'));
+    assert.ok(zoomedValue <= 0.86, `Expected wheel zoom-in <= 0.86, got ${zoomedValue}`);
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'hidden', 'Zooming past 1.2x should auto-hide mobile chrome');
+    await bookmark.click();
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible', 'Bookmark should restore chrome while zoomed in');
+    await bookmark.click();
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'hidden', 'Bookmark should re-hide chrome while zoomed in');
+    const resetPt = await findCanvasPoint(mobilePage, 195, 360);
+    await mobilePage.mouse.dblclick(resetPt.x, resetPt.y);
+    const resetZoomValue = Number(await mobilePage.locator('canvas[data-ready="true"]').getAttribute('data-zoom'));
+    assert.equal(resetZoomValue, 1, 'Double-clicking/tapping the globe should reset zoom to 1');
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible', 'Double-tap globe reset should restore mobile chrome');
+
     for (const loc of ['zh-CN', 'ja', 'es', 'de']) {
       await mobilePage.locator('.locale-select .atlas-select-trigger').click();
       await mobilePage.locator(`.locale-select [role="option"][data-value="${loc}"]`).click();
@@ -702,6 +827,13 @@ async function run() {
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Small iPhone 375x667 horizontal overflow');
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), false, 'Small iPhone 375x667 vertical overflow');
     await verifyTopbarNoOverlap(smallPage, 'small-iphone-zh-CN');
+    const smallBookmarkBox = await smallPage.locator('.chrome-bookmark').boundingBox();
+    assert.ok(smallBookmarkBox && smallBookmarkBox.width >= 36 && smallBookmarkBox.height >= 36 && smallBookmarkBox.x + smallBookmarkBox.width <= 375, 'Small iPhone edge bookmark should fit cleanly inside 375px');
+    await smallPage.locator('.search-toggle').click();
+    const smallSearchBox = await smallPage.locator('.search-panel').boundingBox();
+    assert.ok(smallSearchBox && smallSearchBox.x >= 0 && smallSearchBox.x + smallSearchBox.width <= 375, 'Small iPhone fixed search bar should fit inside 375px');
+    assert.equal(await smallPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Small iPhone search bar must not cause horizontal overflow');
+    await smallPage.locator('.search-panel > .icon-button').click();
     await smallPage.locator('.rail-toggle').click();
     assert.equal(await smallPage.locator('.rail-dock').getAttribute('data-open'), 'true', 'Clicking .rail-toggle on small iPhone should open drawer');
     await smallIphone.context.close();

@@ -56,6 +56,10 @@ test('all 5 supported locales expose complete dictionaries, themes, kinds, and d
     assert.ok(t.chrome.boards.all.length > 0);
     assert.ok(t.marker.unlocated.length > 0);
     assert.ok(t.help.cloudAction.length > 0);
+    assert.ok(t.scene.hideChrome.length > 0);
+    assert.ok(t.scene.showChrome.length > 0);
+    assert.ok(t.studio.selfHostSteps.every(step => !/^\d+\.\s/.test(step)), `Duplicate step prefix in ${locale}`);
+    assert.equal('texture' in t.footer, false, `Removed texture note should not remain in ${locale}`);
     assert.ok(themeLabel('ai', locale).length > 0);
     assert.ok(kindLabel('地震', locale).length > 0);
     assert.ok(formatLocaleDate('2026-11-24T12:00:00Z', locale).length > 0);
@@ -63,6 +67,7 @@ test('all 5 supported locales expose complete dictionaries, themes, kinds, and d
 });
 
 test('browser locale detection and localized region/event formatting handle zh, en, ja, es, de cleanly', () => {
+  assert.equal(messages['zh-CN'].reader.sources, '直达信源');
   assert.equal(detectBrowserLocale('ja-JP'), 'ja');
   assert.equal(detectBrowserLocale('es-419'), 'es');
   assert.equal(detectBrowserLocale('de-AT'), 'de');

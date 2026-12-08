@@ -80,6 +80,8 @@ export interface SceneOptions {
   onPick: (id: string, groupIds: string[]) => void;
   onReady: () => void;
   onError: (message: string) => void;
+  onZoomChange?: (zoomTarget: number) => void;
+  onViewReset?: () => void;
 }
 
 export const themes: Record<ThemeId, { color: string }> = {

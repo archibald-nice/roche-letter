@@ -204,6 +204,8 @@ export class AtlasScene {
   private readonly onPick: SceneOptions['onPick'];
   private readonly onReady: SceneOptions['onReady'];
   private readonly onError: SceneOptions['onError'];
+  private readonly onZoomChange?: SceneOptions['onZoomChange'];
+  private readonly onViewReset?: SceneOptions['onViewReset'];
 
   private readonly renderer!: WebGLRenderer;
   private readonly scene = new Scene();
@@ -308,6 +310,14 @@ export class AtlasScene {
   private pinchStartDistance = 0;
   private pinchStartZoom = 1;
   private suppressClickUntil = 0;
+  private lastReportedZoom = 1;
+  private markerPress: { id: number; startX: number; startY: number; timeStamp: number; pointerType: string } | null = null;
+  private readonly fallbackPointerIds = new Set<number>();
+  private markerWindowListenersActive = false;
+  private hadMultiTouch = false;
+  private lastTapTime = 0;
+  private lastTapX = 0;
+  private lastTapY = 0;
 
   private readonly labelRects: number[] = [];
   private labelForced: MarkerRecord[] = [];
@@ -332,24 +342,38 @@ export class AtlasScene {
     event.preventDefault();
     const delta = event.deltaY;
     const factor = Math.exp(clamp(delta, -240, 240) * 0.00135);
-    this.zoomTarget = clamp(this.zoomTarget * factor, 0.72, 1.56);
+    this.setZoomTarget(this.zoomTarget * factor);
     this.lastInteraction = performance.now();
     this.velocityX = 0;
     this.velocityY = 0;
     this.wake();
   };
 
-  private readonly onPointerDown = (event: PointerEvent): void => {
-    if (this.disposed || this.failed || this.contextLost) return;
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    // The mouse may press again before a move reports its missed release.
-    this.endPointer(event);
-    if (this.pointers.length >= 2) return;
-    this.canvas.setPointerCapture(event.pointerId);
-    this.pointers.push({ id: event.pointerId, x: event.clientX, y: event.clientY });
-    this.pointerLastTime = event.timeStamp;
+  private setZoomTarget(next: number): void {
+    const clamped = clamp(next, 0.72, 1.56);
+    this.zoomTarget = clamped;
+    this.canvas.dataset.zoom = clamped.toFixed(2);
+    if (Math.abs(clamped - this.lastReportedZoom) >= 0.015 || (clamped <= 0.86) !== (this.lastReportedZoom <= 0.86)) {
+      this.lastReportedZoom = clamped;
+      this.onZoomChange?.(clamped);
+    }
+  }
+
+  private trySetPointerCapture(pointerId: number): boolean {
+    try {
+      this.canvas.setPointerCapture(pointerId);
+      return this.canvas.hasPointerCapture(pointerId);
+    } catch {
+      return false;
+    }
+  }
+
+  private beginTrackedPointer(id: number, x: number, y: number, timeStamp: number): void {
+    this.pointers.push({ id, x, y });
+    this.pointerLastTime = timeStamp;
     this.lastInteraction = performance.now();
     if (this.pointers.length === 1) {
+      this.hadMultiTouch = false;
       this.dragDistance = 0;
       this.velocityX = 0;
       this.velocityY = 0;
@@ -361,11 +385,117 @@ export class AtlasScene {
     } else {
       const first = this.pointers[0];
       const second = this.pointers[1];
+      this.hadMultiTouch = true;
       this.pinchStartDistance = Math.hypot(second.x - first.x, second.y - first.y);
       this.pinchStartZoom = this.zoomTarget;
       this.dragDistance = 10;
     }
     this.wake();
+  }
+
+  private attachMarkerWindowListeners(): void {
+    if (this.markerWindowListenersActive) return;
+    this.markerWindowListenersActive = true;
+    window.addEventListener('pointermove', this.onMarkerWindowMove);
+    window.addEventListener('pointerup', this.onMarkerWindowEnd);
+    window.addEventListener('pointercancel', this.onMarkerWindowEnd);
+  }
+
+  private detachMarkerWindowListenersIfIdle(): void {
+    if (!this.markerWindowListenersActive || this.markerPress || this.fallbackPointerIds.size > 0) return;
+    this.markerWindowListenersActive = false;
+    window.removeEventListener('pointermove', this.onMarkerWindowMove);
+    window.removeEventListener('pointerup', this.onMarkerWindowEnd);
+    window.removeEventListener('pointercancel', this.onMarkerWindowEnd);
+  }
+
+  private promoteMarkerPress(): void {
+    const press = this.markerPress;
+    if (!press) return;
+    this.markerPress = null;
+    const captured = this.trySetPointerCapture(press.id);
+    if (!captured) {
+      this.fallbackPointerIds.add(press.id);
+    } else {
+      this.detachMarkerWindowListenersIfIdle();
+    }
+    this.beginTrackedPointer(press.id, press.startX, press.startY, press.timeStamp);
+  }
+
+  private readonly onMarkerPointerDown = (event: PointerEvent): void => {
+    if (this.disposed || this.failed || this.contextLost) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (this.pointers.length === 1) {
+      this.onPointerDown(event);
+      return;
+    }
+    if (this.markerPress && this.markerPress.id !== event.pointerId) {
+      this.suppressClickUntil = performance.now() + 260;
+      this.promoteMarkerPress();
+      this.onPointerDown(event);
+      return;
+    }
+    this.markerPress = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      timeStamp: event.timeStamp,
+      pointerType: event.pointerType,
+    };
+    this.attachMarkerWindowListeners();
+  };
+
+  private readonly onMarkerWindowMove = (event: PointerEvent): void => {
+    if (this.disposed || this.failed || this.contextLost) return;
+    if (this.markerPress && event.pointerId === this.markerPress.id) {
+      if (event.pointerType === 'mouse' && (event.buttons & 1) === 0) {
+        this.markerPress = null;
+        this.detachMarkerWindowListenersIfIdle();
+        return;
+      }
+      if (Math.hypot(event.clientX - this.markerPress.startX, event.clientY - this.markerPress.startY) > 6) {
+        this.suppressClickUntil = performance.now() + 260;
+        this.promoteMarkerPress();
+        this.onPointerMove(event);
+      }
+      return;
+    }
+    if (this.fallbackPointerIds.has(event.pointerId) && event.target !== this.canvas) {
+      this.onPointerMove(event);
+    }
+  };
+
+  private readonly onMarkerWindowEnd = (event: PointerEvent): void => {
+    if (this.markerPress && event.pointerId === this.markerPress.id) {
+      this.markerPress = null;
+      this.detachMarkerWindowListenersIfIdle();
+      return;
+    }
+    if (this.fallbackPointerIds.has(event.pointerId)) {
+      this.fallbackPointerIds.delete(event.pointerId);
+      this.detachMarkerWindowListenersIfIdle();
+      if (event.target !== this.canvas) {
+        this.endPointer(event);
+      }
+    }
+  };
+
+  private readonly onPointerDown = (event: PointerEvent): void => {
+    if (this.disposed || this.failed || this.contextLost) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (this.markerPress && event.pointerId !== this.markerPress.id) {
+      this.suppressClickUntil = performance.now() + 260;
+      this.promoteMarkerPress();
+    }
+    // The mouse may press again before a move reports its missed release.
+    this.endPointer(event);
+    if (this.pointers.length >= 2) return;
+    const captured = this.trySetPointerCapture(event.pointerId);
+    if (!captured) {
+      this.fallbackPointerIds.add(event.pointerId);
+      this.attachMarkerWindowListeners();
+    }
+    this.beginTrackedPointer(event.pointerId, event.clientX, event.clientY, event.timeStamp);
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
@@ -390,7 +520,7 @@ export class AtlasScene {
       const second = this.pointers[1];
       const distance = Math.hypot(second.x - first.x, second.y - first.y);
       if (this.pinchStartDistance > 4 && distance > 4) {
-        this.zoomTarget = clamp(this.pinchStartZoom * (this.pinchStartDistance / distance), 0.72, 1.56);
+        this.setZoomTarget(this.pinchStartZoom * (this.pinchStartDistance / distance));
       }
       this.dragDistance = 12;
       this.velocityX = 0;
@@ -433,6 +563,8 @@ export class AtlasScene {
   };
 
   private readonly endPointer = (event: PointerEvent): void => {
+    this.fallbackPointerIds.delete(event.pointerId);
+    this.detachMarkerWindowListenersIfIdle();
     const index = this.pointers.findIndex(item => item.id === event.pointerId);
     if (index < 0) return;
     const released = event.type === 'pointerup';
@@ -452,6 +584,22 @@ export class AtlasScene {
     this.velocityY *= carry;
     this.inertiaSince = event.timeStamp;
     this.lastInteraction = performance.now();
+    if (this.pointers.length === 0) {
+      if (released && !this.hadMultiTouch && this.dragDistance <= 6 && this.layoutTarget === 'globe') {
+        const now = performance.now();
+        if (this.lastTapTime > 0 && now - this.lastTapTime <= 320 && Math.hypot(event.clientX - this.lastTapX, event.clientY - this.lastTapY) <= 28) {
+          this.lastTapTime = 0;
+          this.resetView();
+          this.onViewReset?.();
+          return;
+        }
+        this.lastTapTime = now;
+        this.lastTapX = event.clientX;
+        this.lastTapY = event.clientY;
+      } else if (this.dragDistance > 6 || this.hadMultiTouch) {
+        this.lastTapTime = 0;
+      }
+    }
     this.wake();
   };
 
@@ -481,10 +629,13 @@ export class AtlasScene {
     this.onPick = options.onPick;
     this.onReady = options.onReady;
     this.onError = options.onError;
+    this.onZoomChange = options.onZoomChange;
+    this.onViewReset = options.onViewReset;
     this.canvas.dataset.ready = 'false';
     this.canvas.dataset.layout = 'globe';
     this.canvas.dataset.quality = 'full';
     this.canvas.dataset.anchor = '';
+    this.canvas.dataset.zoom = '1.00';
     this.markerRoot.style.position = 'absolute';
     this.markerRoot.style.inset = '0';
     this.markerRoot.style.overflow = 'hidden';
@@ -649,6 +800,7 @@ export class AtlasScene {
     this.canvas.addEventListener('webglcontextlost', this.onContextLost, false);
     this.canvas.addEventListener('webglcontextrestored', this.onContextRestored, false);
     this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    this.markerRoot.addEventListener('wheel', this.onWheel, { passive: false });
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerup', this.endPointer);
@@ -743,7 +895,7 @@ export class AtlasScene {
     this.focusRecord = null;
     this.detachedDistanceScale = null;
     this.pendingFocusId = null;
-    this.zoomTarget = 1;
+    this.setZoomTarget(1);
     this.velocityX = 0;
     this.velocityY = 0;
     this.themeTiltX = 0;
@@ -797,11 +949,15 @@ export class AtlasScene {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.canvas.removeEventListener('wheel', this.onWheel);
+    this.markerRoot.removeEventListener('wheel', this.onWheel);
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerup', this.endPointer);
     this.canvas.removeEventListener('pointercancel', this.endPointer);
     this.canvas.removeEventListener('lostpointercapture', this.endPointer);
+    this.markerPress = null;
+    this.fallbackPointerIds.clear();
+    this.detachMarkerWindowListenersIfIdle();
 
     this.disposePost();
     this.clearAnchor();
@@ -1142,7 +1298,7 @@ export class AtlasScene {
     this.updateMarkerText(record);
     button.setAttribute('aria-pressed', 'false');
 
-    button.addEventListener('pointerdown', event => event.stopPropagation());
+    button.addEventListener('pointerdown', this.onMarkerPointerDown);
     button.addEventListener('click', event => {
       event.stopPropagation();
       if (performance.now() < this.suppressClickUntil) return;

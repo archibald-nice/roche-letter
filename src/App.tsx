@@ -439,6 +439,9 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const [mobileViewport, setMobileViewport] = useState(() => matchMedia('(max-width: 760px)').matches);
+  const [zoomSubdued, setZoomSubdued] = useState(false);
+  const [chromeOverride, setChromeOverride] = useState<'shown' | 'hidden' | null>(null);
   const restoreSceneView = useRef(!!(initialRegion || selectedId));
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
@@ -657,6 +660,23 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     try {
       scene.current = new AtlasScene({ canvas: canvas.current, overlay: overlay.current,
         onReady: () => setSceneReady(true), onError: message => setSceneError(message),
+        onZoomChange: zoom => {
+          if (zoom <= 0.86) {
+            setZoomSubdued(prev => {
+              if (!prev) setChromeOverride(null);
+              return true;
+            });
+          } else if (zoom >= 0.90) {
+            setZoomSubdued(prev => {
+              if (prev) setChromeOverride(null);
+              return false;
+            });
+          }
+        },
+        onViewReset: () => {
+          setZoomSubdued(false);
+          setChromeOverride(null);
+        },
         onPick: (id, groupIds) => {
           if (groupIds.length > 1) {
             setSelectedId(null);
@@ -697,6 +717,15 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     const change = () => setReducedMotion(media.matches);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, []);
+  useEffect(() => {
+    const media = matchMedia('(max-width: 760px)');
+    const change = () => {
+      setMobileViewport(media.matches);
+      if (!media.matches) setChromeOverride(null);
+    };
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
   }, []);
@@ -762,6 +791,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const reset = () => {
     setSelectedId(null); setPinnedEvent(null); setEventGroup(null); setRailOpen(railDefaultOpen());
     setAreaScope(null); setThemeFilter(null); setReadingFilter('all');
+    setZoomSubdued(false); setChromeOverride(null);
     setLayout('globe'); scene.current?.resetView();
   };
   const changeScope = (next: Board, track = techTrack) => {
@@ -855,11 +885,16 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     }
   } : undefined;
 
-  return <div className={`app${selectedEvent ? ' has-reader' : ''}`} data-layout={layout} data-board={board} data-reduced-motion={reducedMotion}>
+  const hasBlockingOverlay = Boolean(selectedEvent || railOpen || searchOpen || sourcesOpen || studioOpen || helpOpen);
+  const mobileChromeHidden = mobileViewport && !hasBlockingOverlay && (
+    chromeOverride === 'hidden' ? true : chromeOverride === 'shown' ? false : zoomSubdued
+  );
+
+  return <div className={`app${selectedEvent ? ' has-reader' : ''}`} data-layout={layout} data-board={board} data-reduced-motion={reducedMotion} data-mobile-chrome={mobileViewport ? (mobileChromeHidden ? 'hidden' : 'visible') : undefined}>
     <div className="scene-layer" aria-hidden="true"><canvas ref={canvas} /></div>
     <div ref={overlay} className="atlas-overlay" aria-label={t.chrome.mapLabel} />
     <div className="scene-vignette" aria-hidden="true" />
-    <header className="topbar">
+    <header className="topbar" inert={mobileChromeHidden}>
       <button type="button" className="brand" onClick={reset} aria-label={t.brand.homeLabel} data-tooltip={t.brand.homeTip}><AtlasMark /><span className="brand-name">{t.brand.primary}<span>{t.brand.secondary}</span></span></button>
       <div className="board-cluster">
         <RegionAnchor locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />
@@ -869,7 +904,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         <span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span>
         <a className="waitlist-link" href={waitlistUrl} target="_blank" rel="noopener noreferrer" data-tooltip={t.chrome.waitlistTip}>{t.chrome.waitlist}<span aria-hidden="true">↗</span></a>
         <button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><AnimatedIcon name="plus" /></button>
-        <button ref={searchToggle} type="button" className="icon-button" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><AnimatedIcon name="search" /></button>
+        <button ref={searchToggle} type="button" className="icon-button search-toggle" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><AnimatedIcon name="search" /></button>
         <button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><AnimatedIcon name="layers" /></button>
         <button type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><AnimatedIcon name="info" /></button>
         <AtlasSelect className="locale-select" value={locale} options={LOCALE_OPTIONS} ariaLabel={t.locale.switchLabel} tooltip={t.locale.switchLabel} onChange={setLocale} footer={
@@ -903,7 +938,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
     <SourceFilter variant="desktop" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} />
 
-    <div className={`rail-dock${selectedEvent ? ' behind-reader' : ''}`} data-open={railOpen} data-reduced-motion={reducedMotion} inert={!!selectedEvent}>
+    <div className={`rail-dock${selectedEvent ? ' behind-reader' : ''}`} data-open={railOpen} data-reduced-motion={reducedMotion} inert={!!selectedEvent || mobileChromeHidden}>
       <button type="button" className="rail-toggle" aria-label={railOpen ? t.rail.collapse : t.rail.expand} aria-expanded={railOpen} aria-controls="dispatch-rail" data-tooltip={railOpen ? t.rail.collapseTip : t.rail.expandTip} onClick={() => setRailOpen(value => !value)}>
         <AnimatedIcon name="fold" size={20} />
         <AnimatedIcon name="globe" size={21} />
@@ -970,7 +1005,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       onMarkUnread={() => updateReading(state => markUnread(state, selectedEvent.id))}
     />}
 
-    <div className="bottom-interface">
+    <div className="bottom-interface" inert={mobileChromeHidden}>
       <div className="theme-legend" role="group" aria-label={t.themeFilter.aria}>{(Object.keys(themes) as ThemeId[]).map(id => {
         const active = themeFilter === id;
         const label = themeLabel(id, locale);
@@ -981,12 +1016,25 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <nav className="layout-toggle" aria-label={t.layout.aria}><button type="button" onClick={() => setLayout('globe')} className={layout === 'globe' ? 'active' : ''} aria-pressed={layout === 'globe'} data-tooltip={t.layout.globeTip}><AnimatedIcon name="globe" size={16} />{t.layout.globe}</button><button type="button" onClick={() => setLayout('themes')} className={layout === 'themes' ? 'active' : ''} aria-pressed={layout === 'themes'} data-tooltip={t.layout.themesTip}><AnimatedIcon name="clusters" size={16} />{t.layout.themes}</button></nav>
       <div className="scene-tools"><button type="button" className="subtle-button" onClick={() => setQuality(value => value === 'full' ? 'light' : 'full')} aria-pressed={quality === 'light'} data-tooltip={quality === 'full' ? t.scene.qualityTipFull : t.scene.qualityTipLight}>{quality === 'full' ? t.scene.qualityFull : t.scene.qualityLight}</button><button type="button" className="icon-button" aria-label={reducedMotion ? t.scene.enableMotion : t.scene.reduceMotion} aria-pressed={reducedMotion} data-tooltip={reducedMotion ? t.scene.enableMotionTip : t.scene.reduceMotionTip} onClick={() => setReducedMotion(value => !value)}><AnimatedIcon name="motion" size={17} /></button><button type="button" className="icon-button" aria-label={t.scene.reset} data-tooltip={t.scene.resetTip} onClick={reset}><AnimatedIcon name="back" size={17} /></button></div>
     </div>
-    <footer className="footnote">
+    <footer className="footnote" inert={mobileChromeHidden}>
       <span><span className="footnote-legend">● {t.footer.eventPlace} <i>◇ {t.footer.subjectLink}</i></span>{layout === 'globe' && unlocatedEvents.length > 0
         ? <button type="button" className="unlocated-entry" aria-controls="dispatch-rail" data-tooltip={t.footer.unlocatedTip} onClick={() => { setEventGroup({ kind: 'unlocated' }); openRail(); }}>◌ {t.footer.global} {unlocatedEvents.length}</button>
         : <i className="footnote-legend">◌ {t.footer.global} {unlocatedEvents.length}</i>}</span>
-      <span className="texture-note">{t.footer.texture}</span><button type="button" data-tooltip={t.footer.sourcesTip} onClick={() => setSourcesOpen(true)}>{t.footer.snapshot} {formatLocaleDate(activeSnapshot.generatedAt, locale, true)} UTC <span>↗</span></button>
+      <button type="button" data-tooltip={t.footer.sourcesTip} onClick={() => setSourcesOpen(true)}>{t.footer.snapshot} {formatLocaleDate(activeSnapshot.generatedAt, locale, true)} UTC <span>↗</span></button>
     </footer>
+    {mobileViewport && !hasBlockingOverlay && !sceneError && (
+      <button
+        type="button"
+        className="chrome-bookmark"
+        aria-pressed={mobileChromeHidden}
+        aria-label={mobileChromeHidden ? t.scene.showChrome : t.scene.hideChrome}
+        data-tooltip={mobileChromeHidden ? t.scene.showChrome : t.scene.hideChrome}
+        onClick={() => setChromeOverride(mobileChromeHidden ? 'shown' : 'hidden')}
+      >
+        <span className="chrome-bookmark-dot" aria-hidden="true" />
+        <AnimatedIcon name="chevron" size={14} />
+      </button>
+    )}
     <div className="gesture-hint"><span>{t.gesture.drag}</span><i />{t.gesture.zoom}<i />{t.gesture.click}</div>
     {layout === 'globe' && filtered.length > 0 && placeCount === 0 && !selectedEvent && !sceneError && (
       <div className="globe-unlocated-banner" role="status">
@@ -1001,7 +1049,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     {!sceneReady && !sceneError && <div className="scene-loading" role="status"><span className="loading-orbit" />{t.scene.loading}</div>}
     {sceneError && <div className="gpu-notice" role="alert"><strong>{t.scene.errorTitle}</strong><span>{sceneError} {t.scene.errorSuffix}</span></div>}
 
-    {searchOpen && <section className="search-panel" role="search" aria-label={t.search.aria}><AnimatedIcon name="search" /><input ref={searchInput} aria-label={t.search.inputAria} placeholder={t.search.placeholder} value={query} onChange={e => { setQuery(e.target.value); setEventGroup(null); openRail(); }} /><kbd>/</kbd><button type="button" className="icon-button" aria-label={t.search.close} data-tooltip={t.search.closeTip} onClick={closeSearch}><AnimatedIcon name="close" /></button>{(query || eventGroup) && <button type="button" className="clear-filter" data-tooltip={t.search.clearTip} onClick={() => { setQuery(''); setEventGroup(null); }}>{t.search.clear}</button>}</section>}
+    {searchOpen && <section className="search-panel" role="search" aria-label={t.search.aria}><AnimatedIcon name="search" /><input ref={searchInput} aria-label={t.search.inputAria} placeholder={t.search.placeholder} value={query} onChange={e => { setQuery(e.target.value); setEventGroup(null); openRail(); }} /><kbd>/</kbd>{(query || eventGroup) && <button type="button" className="clear-filter" data-tooltip={t.search.clearTip} onClick={() => { setQuery(''); setEventGroup(null); }}>{t.search.clear}</button>}<button type="button" className="icon-button" aria-label={t.search.close} data-tooltip={t.search.closeTip} onClick={closeSearch}><AnimatedIcon name="close" /></button></section>}
 
     {sourcesOpen && <Modal title={t.sources.title} locale={locale} onClose={() => setSourcesOpen(false)}>
       <p className="modal-lede">{t.sources.lede}</p>
