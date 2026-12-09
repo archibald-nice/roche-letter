@@ -159,9 +159,9 @@ npm test
 
 ### 可选 AI 简报与多语翻译
 
-构建时可通过 LLM 为离线快照生成双语（默认 `zh-CN,en`，设 `LLM_LOCALES=all` 可启用 `zh-CN`、`en`、`ja`、`es`、`de` 全部五语）摘要与译文，并内置防过量扣费保护：默认跳过已自带本地模板的结构化灾害源（`usgs,eonet,gdacs`，设 `LLM_SKIP_SOURCES=none` 可恢复）、自动关闭 DeepSeek 思考模式（`LLM_THINKING=auto`）、限制单条 `max_tokens` 并对失败条目做 24 小时负缓存冷却；普通代码 `push` 默认只读已有缓存（`--cache-only`）零新增扣费。在语言菜单中，选 **原语** 查看默认资讯文本，选 **同步界面** 跟随界面语言，或选 **英语** 优先显示英文；译文缺失时回退到默认文本。
+构建时 LLM 增强默认以 `LLM_MODE=backfill` 模式运行：仅对**缺少正文的增量元数据条目**补齐简洁的单语（默认 `zh-CN`）事实简介，已有原文摘要的信源不调用 API；如需多语种翻译，可设为 `LLM_MODE=translate`（搭配 `LLM_LOCALES=zh-CN,en` 或 `all` 覆盖全部五语）。内置防过量扣费保护：默认跳过结构化灾害源（`usgs,eonet,gdacs`，设 `LLM_SKIP_SOURCES=none` 可恢复）、自动关闭 DeepSeek 思考模式（`LLM_THINKING=auto`）、限制单条 `max_tokens` 并对失败条目做 24 小时负缓存冷却；普通代码 `push` 默认只读已有缓存（`--cache-only`）零新增扣费。在语言菜单中，选 **原语** 查看默认资讯文本，选 **同步界面** 跟随界面语言，或选 **英语** 优先显示英文；译文缺失时回退到默认文本。
 
-- **GitHub Actions** — 在 **Settings → Secrets and variables → Actions** 中，将 `LLM_API_KEY` 添加为仓库 Secret，将 `LLM_BASE_URL`、`LLM_MODEL`、`LLM_MAX_ITEMS` 等（以及可选的 `LLM_LOCALES`、`LLM_ENABLED=false` 暂停调用、`LLM_SKIP_SOURCES`、`LLM_THINKING`、`LLM_MAX_TOKENS`）设为仓库 Variables。`actions/cache` 恢复已有译文，未配置密钥或处于暂停状态时，脚本正常退出，构建继续。
+- **GitHub Actions** — 在 **Settings → Secrets and variables → Actions** 中，将 `LLM_API_KEY` 添加为仓库 Secret，将 `LLM_BASE_URL`、`LLM_MODEL`、`LLM_MAX_ITEMS` 等（以及可选的 `LLM_MODE`、`LLM_LOCALES`、`LLM_ENABLED=false` 暂停调用、`LLM_SKIP_SOURCES`、`LLM_THINKING`、`LLM_MAX_TOKENS`）设为仓库 Variables。`actions/cache` 恢复已有译文，未配置密钥或处于暂停状态时，脚本正常退出，构建继续。
 - **本地 CLI** — 执行 `cp .env.example .env.local`，在 `.env.local` 中填写 `LLM_API_KEY` 和供应商配置。在 `npm run build` 前运行 `npm run enrich:llm`，即可将译文打包进快照。
 
 ---

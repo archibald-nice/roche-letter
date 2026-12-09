@@ -12,6 +12,7 @@ import {
   enrichSnapshot,
   isEnrichableEvent,
   isLlmEnabled,
+  parseLlmMode,
   parseLocalesOption,
   parseModelJson,
   parseSkipSourcesOption,
@@ -160,22 +161,34 @@ test('parseModelJson cleans locales, caps content and ignores unknown keys', () 
   assert.deepEqual(parsed.entities, [`${'e'.repeat(79)}…`, 'NVIDIA', 'SpaceX']);
 });
 
-test('isEnrichableEvent respects locales, editorial mode, and structured source skips', () => {
+test('isEnrichableEvent respects mode, locales, editorial mode, and structured source skips', () => {
   const events = sampleSnapshot().events;
   assert.equal(isEnrichableEvent(events[0]), true);
-  assert.equal(isEnrichableEvent(events[1]), true);
+  assert.equal(isEnrichableEvent(events[1]), false);
+  assert.equal(isEnrichableEvent(events[1], { mode: 'translate' }), true);
   assert.equal(isEnrichableEvent(events[2]), false);
-  assert.equal(isEnrichableEvent({ ...events[0], summary: '已提炼', summaryMode: 'ai' }), true);
-  assert.equal(isEnrichableEvent({ ...events[1], summary: '已有中文原文摘要。' }), true);
+  assert.equal(isEnrichableEvent(events[2], { mode: 'translate' }), false);
+  assert.equal(isEnrichableEvent({ ...events[0], summary: '已提炼', summaryMode: 'ai' }), false);
+  assert.equal(isEnrichableEvent({ ...events[0], summary: '已提炼', summaryMode: 'ai' }, { mode: 'translate' }), true);
+  assert.equal(isEnrichableEvent({ ...events[1], summary: '已有中文原文摘要。' }, { mode: 'translate' }), true);
 
   const bilingual = { 'zh-CN': { title: '中文' }, en: { title: 'English' } };
-  assert.equal(isEnrichableEvent({ ...events[1], i18n: bilingual }), false);
-  assert.equal(isEnrichableEvent({ ...events[1], i18n: bilingual }, { locales: SUPPORTED_LOCALES }), true);
+  assert.equal(isEnrichableEvent({ ...events[1], i18n: bilingual }, { mode: 'translate' }), false);
+  assert.equal(
+    isEnrichableEvent({ ...events[1], i18n: bilingual }, { mode: 'translate', locales: SUPPORTED_LOCALES }),
+    true,
+  );
 
   const i18n = Object.fromEntries(SUPPORTED_LOCALES.map(locale => [locale, { title: locale }]));
-  assert.equal(isEnrichableEvent({ ...events[1], i18n }, { locales: SUPPORTED_LOCALES }), false);
   assert.equal(
-    isEnrichableEvent({ ...events[1], i18n: { ...i18n, de: { facts: ['Fakt'] } } }, { locales: SUPPORTED_LOCALES }),
+    isEnrichableEvent({ ...events[1], i18n }, { mode: 'translate', locales: SUPPORTED_LOCALES }),
+    false,
+  );
+  assert.equal(
+    isEnrichableEvent(
+      { ...events[1], i18n: { ...i18n, de: { facts: ['Fakt'] } } },
+      { mode: 'translate', locales: SUPPORTED_LOCALES },
+    ),
     true,
   );
 
@@ -183,9 +196,12 @@ test('isEnrichableEvent respects locales, editorial mode, and structured source 
     assert.equal(isEnrichableEvent({ ...events[0], sourceId: structuredId }), false);
     assert.equal(isEnrichableEvent({ ...events[0], sourceId: structuredId }, { skipSources: [] }), true);
   }
+  assert.equal(parseLlmMode(''), 'backfill');
+  assert.equal(parseLlmMode('translate'), 'translate');
   assert.deepEqual(parseSkipSourcesOption('none'), []);
   assert.deepEqual(parseSkipSourcesOption(''), ['usgs', 'eonet', 'gdacs']);
-  assert.deepEqual(parseLocalesOption(''), ['zh-CN', 'en']);
+  assert.deepEqual(parseLocalesOption('', 'backfill'), ['zh-CN']);
+  assert.deepEqual(parseLocalesOption('', 'translate'), ['zh-CN', 'en']);
   assert.deepEqual(parseLocalesOption('all'), SUPPORTED_LOCALES);
   assert.equal(isLlmEnabled('false'), false);
   assert.equal(isLlmEnabled(''), true);
@@ -253,6 +269,7 @@ test('enrichSnapshot requests all five locales once per event, preserves source 
     apiKey: 'test-key-not-secret',
     baseUrl: 'https://example.invalid/v1',
     model: 'mock-model',
+    mode: 'translate',
     maxItems: 10,
     locales: 'all',
     fetchImpl: async (url, init) => {
@@ -295,6 +312,7 @@ test('enrichSnapshot requests all five locales once per event, preserves source 
     snapshot,
     cache: firstRun.cache,
     apiKey: 'test-key-not-secret',
+    mode: 'translate',
     locales: 'all',
     fetchImpl: async () => {
       secondCalls++;
@@ -361,6 +379,7 @@ test('enrichSnapshot fails soft on HTTP errors or bad JSON and respects maxItems
   const result = await enrichSnapshot({
     snapshot,
     apiKey: 'test-key',
+    mode: 'translate',
     maxItems: 2,
     fetchImpl: async () => {
       calls++;
@@ -379,7 +398,7 @@ test('enrichSnapshot fails soft on HTTP errors or bad JSON and respects maxItems
   assert.equal(Object.keys(result.cache.failures).length, 2);
 });
 
-test('default bilingual mode trims prompt locales, upgrades cache on all, and hits legacy cache', async () => {
+test('translate mode defaults to bilingual prompt, upgrades cache on all, and hits legacy cache', async () => {
   const snapshot = sampleSnapshot();
   const requests = [];
   const bilingualRun = await enrichSnapshot({
@@ -387,6 +406,7 @@ test('default bilingual mode trims prompt locales, upgrades cache on all, and hi
     apiKey: 'test-key',
     baseUrl: 'https://example.invalid/v1',
     model: 'mock-model',
+    mode: 'translate',
     fetchImpl: async (_url, init) => {
       const body = JSON.parse(init.body);
       const input = JSON.parse(body.messages[1].content);
@@ -431,6 +451,7 @@ test('default bilingual mode trims prompt locales, upgrades cache on all, and hi
     snapshot,
     cache: bilingualRun.cache,
     apiKey: 'test-key',
+    mode: 'translate',
     locales: 'all',
     fetchImpl: async () => {
       allCalls++;
@@ -455,6 +476,7 @@ test('default bilingual mode trims prompt locales, upgrades cache on all, and hi
     snapshot,
     cache: legacyCache,
     apiKey: 'test-key',
+    mode: 'translate',
     maxItems: 10,
     fetchImpl: async () => {
       legacyCalls++;
@@ -559,6 +581,7 @@ test('negative failure cache cools down repeated errors per model and aborts cle
     snapshot,
     apiKey: 'test-key',
     model: 'model-a',
+    mode: 'translate',
     concurrency: 1,
     now,
     fetchImpl: async (_url, init) => {
@@ -582,6 +605,7 @@ test('negative failure cache cools down repeated errors per model and aborts cle
     cache: run1.cache,
     apiKey: 'test-key',
     model: 'model-a',
+    mode: 'translate',
     now: now + 60 * 60 * 1000,
     fetchImpl: async () => {
       run2Calls++;
@@ -598,6 +622,7 @@ test('negative failure cache cools down repeated errors per model and aborts cle
     cache: run1.cache,
     apiKey: 'test-key',
     model: 'model-b',
+    mode: 'translate',
     now: now + 60 * 60 * 1000,
     fetchImpl: async () => {
       run3Calls++;
@@ -613,6 +638,7 @@ test('negative failure cache cools down repeated errors per model and aborts cle
     snapshot,
     apiKey: 'bad-key',
     model: 'model-a',
+    mode: 'translate',
     concurrency: 1,
     now,
     fetchImpl: async () => {
@@ -630,6 +656,7 @@ test('negative failure cache cools down repeated errors per model and aborts cle
     snapshot,
     apiKey: 'test-key',
     model: 'model-a',
+    mode: 'translate',
     concurrency: 1,
     now,
     fetchImpl: async () => {
@@ -705,4 +732,51 @@ test('CLI --cache-only and LLM_ENABLED=false apply cached entries without API ca
   });
   assert.equal(disabledRes.code, 0, disabledRes.stderr);
   assert.match(disabledRes.stdout, /skipped: LLM_ENABLED=false/);
+});
+
+test('default backfill mode queries only empty-summary items in zh-CN with max_tokens=600 and reuses cached translations', async () => {
+  const snapshot = sampleSnapshot();
+  const cachedKeyForAi = cacheKeyForEvent(snapshot.events[1]);
+  const cache = {
+    entries: {
+      [cachedKeyForAi]: {
+        locales: { 'zh-CN': { title: '缓存中文标题', summary: '缓存中文摘要。' } },
+        entities: [],
+        updatedAt: '2026-12-09T10:00:00.000Z',
+      },
+    },
+  };
+
+  const requests = [];
+  const result = await enrichSnapshot({
+    snapshot,
+    cache,
+    apiKey: 'test-key',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-flash',
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      const id = JSON.parse(body.messages[1].content).id;
+      requests.push({ id, body });
+      return modelResponse({
+        locales: { 'zh-CN': { title: 'TDesign Vue 1.17.1', summary: 'TDesign Vue 发布 1.17.1。' } },
+        entities: [],
+      });
+    },
+  });
+
+  // Only tdesign-1 has an empty summary; ai-english (cached) and nasa-1 (uncached, has summary) must not call API.
+  assert.deepEqual(requests.map(r => r.id), ['tdesign-1']);
+  assert.equal(requests[0].body.max_tokens, 600);
+  assert.deepEqual(requests[0].body.thinking, { type: 'disabled' });
+  assert.ok(requests[0].body.messages[0].content.includes('"zh-CN"'));
+  assert.equal(requests[0].body.messages[0].content.includes('"en"'), false);
+
+  assert.equal(result.stats.eligible, 1);
+  assert.equal(result.stats.skippedHasSummary, 1);
+  assert.equal(result.stats.cacheHits, 1);
+  assert.equal(result.stats.enriched, 1);
+  assert.equal(result.snapshot.events[0].summary, 'TDesign Vue 发布 1.17.1。');
+  assert.equal(result.snapshot.events[0].summaryMode, 'ai');
+  assert.equal(result.snapshot.events[1].i18n['zh-CN'].title, '缓存中文标题');
 });
