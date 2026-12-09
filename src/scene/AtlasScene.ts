@@ -105,6 +105,8 @@ const INERTIA_DECAY = 2.8;
 const VELOCITY_STOP_EPSILON = 0.002;
 const MORPH_RATE = 2.25;
 const MAX_ORBIT_NODES = 14;
+const AXIAL_TILT_Z = -0.32;
+const Z_AXIS = new Vector3(0, 0, 1);
 const MOBILE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.44, focusX: 0.5, focusY: 0.44 };
 const NARROW_COMPOSITION: CameraComposition = { cx: 0.605, cy: 0.5, focusX: 0.59, focusY: 0.47 };
 const DESKTOP_COMPOSITION: CameraComposition = { cx: 0.575, cy: 0.5, focusX: 0.555, focusY: 0.47 };
@@ -216,6 +218,8 @@ export class AtlasScene {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(FOV, 1, 0.1, 100);
   private readonly globeGroup = new Group();
+  private readonly axialTiltGroup = new Group();
+  private readonly axialTiltQuat = new Quaternion();
   private readonly earthCore = new Group();
   private readonly markerRoot = document.createElement('div');
   private readonly labelRoot = document.createElement('div');
@@ -560,8 +564,13 @@ export class AtlasScene {
       this.velocityX = 0;
       this.velocityY = 0;
     } else {
-      const pitchDelta = dy * DRAG_RADIANS_PER_PIXEL;
-      const yawDelta = dx * DRAG_RADIANS_PER_PIXEL;
+      const tiltZ = this.axialTiltGroup.rotation.z;
+      const cosT = Math.cos(tiltZ);
+      const sinT = Math.sin(tiltZ);
+      const localDx = dx * cosT - dy * sinT;
+      const localDy = dx * sinT + dy * cosT;
+      const pitchDelta = localDy * DRAG_RADIANS_PER_PIXEL;
+      const yawDelta = localDx * DRAG_RADIANS_PER_PIXEL;
       const stepped = applyDragToOrientation({ pitch: this.globePitch, yaw: this.globeYaw }, pitchDelta, yawDelta, this.axisLocked);
       this.globePitch = stepped.orientation.pitch;
       this.globeYaw = stepped.orientation.yaw;
@@ -650,6 +659,7 @@ export class AtlasScene {
     this.canvas.dataset.anchor = '';
     this.canvas.dataset.zoom = '1.00';
     this.canvas.dataset.axisLocked = 'false';
+    this.canvas.dataset.axialTilt = AXIAL_TILT_Z.toFixed(2);
     this.markerRoot.style.position = 'absolute';
     this.markerRoot.style.inset = '0';
     this.markerRoot.style.overflow = 'hidden';
@@ -701,7 +711,10 @@ export class AtlasScene {
     this.globeGroup.quaternion.copy(this.defaultQuat);
     this.globeTargetQuat.copy(this.defaultQuat);
     this.savedGlobeQuat.copy(this.defaultQuat);
-    this.scene.add(this.globeGroup);
+    this.axialTiltGroup.rotation.z = AXIAL_TILT_Z;
+    this.axialTiltQuat.setFromAxisAngle(Z_AXIS, AXIAL_TILT_Z);
+    this.axialTiltGroup.add(this.globeGroup);
+    this.scene.add(this.axialTiltGroup);
 
     const backgroundMaterial = new ShaderMaterial({
       uniforms: {
@@ -1653,7 +1666,7 @@ export class AtlasScene {
     const y = record.themeY * scale + dy * (1 - eased) + curl * Math.cos(record.seed * 37 - eased * 4.3);
     const z = record.themeZ * scale + dz * (1 - eased) + curl * Math.sin(record.seed * 67 + eased * 6.1);
     target.set(x, y, z);
-    return target.applyQuaternion(this.globeGroup.quaternion);
+    return target.applyQuaternion(this.globeGroup.quaternion).applyQuaternion(this.axialTiltQuat);
   }
 
   private updateCamera(dt: number): void {
@@ -1744,6 +1757,9 @@ export class AtlasScene {
     if (!this.globeGroup.quaternion.equals(this.globeTargetQuat)) {
       this.globeGroup.quaternion.slerp(this.globeTargetQuat, 1 - Math.exp(-rate * dt));
     }
+    const tiltZ = AXIAL_TILT_Z * (1 - smoothstep(0, 0.72, this.progress));
+    this.axialTiltGroup.rotation.z = tiltZ;
+    this.axialTiltQuat.setFromAxisAngle(Z_AXIS, tiltZ);
   }
 
   private projectMarkers(now: number): void {
@@ -1815,7 +1831,7 @@ export class AtlasScene {
     button.style.top = '0';
     button.style.display = 'none';
     button.style.pointerEvents = 'auto';
-    button.innerHTML = `<span class="polar-axis-tip" aria-hidden="true"></span><svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M7 11V3M4 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    button.innerHTML = `<span class="polar-axis-tip" aria-hidden="true"></span><span class="polar-axis-arrow" aria-hidden="true"><svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M7 11V3M4 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
     button.addEventListener('pointerenter', () => {
       this.axisHovered = pole;
       this.wake();
@@ -1847,7 +1863,9 @@ export class AtlasScene {
     button.addEventListener('pointermove', event => {
       const drag = this.axisDrag;
       if (!drag || drag.pointerId !== event.pointerId || drag.pole !== pole) return;
-      const outward = pole === 'north' ? drag.startY - event.clientY : event.clientY - drag.startY;
+      const tiltAngle = -this.axialTiltGroup.rotation.z;
+      const northOut = (event.clientX - drag.startX) * Math.sin(tiltAngle) + (drag.startY - event.clientY) * Math.cos(tiltAngle);
+      const outward = pole === 'north' ? northOut : -northOut;
       if (!this.axisLocked && outward >= 14) {
         this.lastAxisDragToggleAt = performance.now();
         this.axisDrag = null;
@@ -1904,6 +1922,7 @@ export class AtlasScene {
   private projectAxisHandles(): void {
     const show = this.layoutTarget === 'globe' && this.progress < 0.25 && this.intro > 0.2;
     const axisLen = this.polarAxis.uniforms.uLength.value;
+    const tiltDeg = `${((-this.axialTiltGroup.rotation.z * 180) / Math.PI).toFixed(1)}deg`;
     const entries: Array<[HTMLButtonElement, number]> = [
       [this.northPoleBtn, axisLen],
       [this.southPoleBtn, -axisLen],
@@ -1913,7 +1932,7 @@ export class AtlasScene {
         btn.style.display = 'none';
         continue;
       }
-      tmpVector.set(0, localY, 0).applyQuaternion(this.globeGroup.quaternion);
+      tmpVector.set(0, localY, 0).applyQuaternion(this.globeGroup.quaternion).applyQuaternion(this.axialTiltQuat);
       tmpVector.project(this.camera);
       const x = this.overlayOffsetX + (tmpVector.x * 0.5 + 0.5) * this.width;
       const y = this.overlayOffsetY + (-tmpVector.y * 0.5 + 0.5) * this.height;
@@ -1924,6 +1943,7 @@ export class AtlasScene {
         continue;
       }
       btn.style.display = '';
+      btn.style.setProperty('--axis-tilt', tiltDeg);
       btn.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
   }
@@ -1991,7 +2011,7 @@ export class AtlasScene {
         (center[1] + labelDirection * (this.mobile ? (labelDirection > 0 ? 0.36 : 0.28) : THEME_LABEL_Y)) * this.themeScale,
         center[2] * this.themeScale,
       );
-      tmpVector.applyQuaternion(this.globeGroup.quaternion);
+      tmpVector.applyQuaternion(this.globeGroup.quaternion).applyQuaternion(this.axialTiltQuat);
       tmpVector.project(this.camera);
       const x = this.overlayOffsetX + (tmpVector.x * 0.5 + 0.5) * this.width;
       const y = this.overlayOffsetY + (-tmpVector.y * 0.5 + 0.5) * this.height;

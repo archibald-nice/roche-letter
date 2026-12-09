@@ -73,6 +73,7 @@ button{transition:color .2s,background .2s,border-color .2s}
 .atlas-marker[data-relation="global"]:is(:hover,:focus-visible,.is-selected) .marker-count{display:inline-block}
 .polar-axis-handle{position:absolute;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border-radius:50%;background:transparent;color:rgba(155,198,191,.82);pointer-events:auto;touch-action:none;cursor:pointer;z-index:3;transition:color .2s,transform .2s}
 .polar-axis-tip{position:absolute;width:6px;height:6px;border-radius:50%;border:1px solid rgba(155,198,191,.62);background:rgba(11,21,24,.72);box-shadow:0 0 8px rgba(123,176,169,.35);transition:transform .2s,border-color .2s,background-color .2s}
+.polar-axis-arrow{position:relative;display:inline-flex;align-items:center;justify-content:center;transform:rotate(var(--axis-tilt,0deg));pointer-events:none}
 .polar-axis-handle svg{position:relative;opacity:0;transform:translateY(2px);filter:drop-shadow(0 1px 4px #061013);transition:opacity .18s ease,transform .2s ease}
 .polar-axis-handle[data-pole="south"] svg{transform:rotate(180deg) translateY(2px)}
 .polar-axis-handle:is(:hover,:focus-visible) svg{opacity:.95;transform:translateY(-6px)}
