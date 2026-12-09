@@ -460,10 +460,15 @@ void main() {
 
 export const orbitRingVertexShader = /* glsl */ `
 varying vec2 vUv;
+varying vec3 vWorldPos;
+varying vec3 vCenter;
 
 void main() {
   vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 worldPos = modelMatrix * vec4(position, 1.0);
+  vWorldPos = worldPos.xyz;
+  vCenter = modelMatrix[3].xyz;
+  gl_Position = projectionMatrix * viewMatrix * worldPos;
 }
 `;
 
@@ -477,6 +482,8 @@ uniform vec3 uColor;
 uniform vec3 uAccentColor;
 
 varying vec2 vUv;
+varying vec3 vWorldPos;
+varying vec3 vCenter;
 
 const float TAU = 6.28318530718;
 
@@ -485,19 +492,38 @@ void main() {
   float edgeMask = smoothstep(1.0, 0.70, d);
   if (edgeMask <= 0.001) discard;
 
-  float core = exp(-d * d * 20.0);
-  float halo = exp(-d * d * 4.0) * 0.56;
+  vec3 rayVec = vWorldPos - cameraPosition;
+  float dist = length(rayVec);
+  vec3 rayDir = rayVec / max(dist, 0.0001);
+  vec3 oc = vCenter - cameraPosition;
+  float tCenter = dot(oc, rayDir);
+  float perp2 = max(0.0, dot(oc, oc) - tCenter * tCenter);
+  float occR = 0.992;
+  float perpDist = sqrt(perp2);
+  float halfChord = sqrt(max(0.0, occR * occR - perp2));
+  float tEntry = tCenter - halfChord;
+  float inDisk = smoothstep(occR + 0.014, occR - 0.018, perpDist);
+  float behindFront = smoothstep(-0.018, 0.025, dist - tEntry);
+  float occluded = inDisk * behindFront;
+
+  float core = exp(-d * d * 24.0) * 0.82;
+  float halo = exp(-d * d * 4.5) * 0.34;
 
   float theta = vUv.x * TAU;
   float phase = theta - uTime * (1.0 - uReducedMotion) * 0.05;
   float bandA = 0.68 + 0.22 * sin(phase * 3.0 + 0.6) + 0.14 * cos(phase * 7.0 - 1.3);
   float bandB = 0.86 + 0.14 * sin(phase * 13.0 + d * 3.2);
   float cassiniGap = 1.0 - 0.26 * exp(-pow((d - 0.34) * 7.5, 2.0));
-  float alpha = clamp((core + halo) * bandA * bandB * cassiniGap * edgeMask, 0.0, 1.0) * uOpacity;
+  float visibleProfile = (core + halo) * bandA * bandB * cassiniGap;
+
+  float hiddenProfile = exp(-d * d * 52.0) * 0.24;
+  float profile = mix(visibleProfile, hiddenProfile, occluded);
+  float alpha = clamp(profile * edgeMask, 0.0, 1.0) * uOpacity;
   if (alpha < 0.003) discard;
 
-  float warmMix = clamp(smoothstep(0.55, 1.0, sin(phase * 5.0 + 1.1) * 0.5 + 0.5) * 0.32 + core * 0.18, 0.0, 1.0);
+  float warmMix = clamp(smoothstep(0.55, 1.0, sin(phase * 5.0 + 1.1) * 0.5 + 0.5) * 0.28 + core * 0.14, 0.0, 1.0);
   vec3 col = mix(uColor, uAccentColor, warmMix);
+  col = mix(col, uColor * 0.85, occluded * 0.6);
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -516,11 +542,26 @@ varying vec3 vColor;
 varying float vAlpha;
 
 void main() {
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-  float size = 1.55 * aSize * (uCameraDistance / max(0.8, -mvPosition.z)) * uPixelRatio;
+  vec4 worldPos = modelMatrix * vec4(position, 1.0);
+  vec4 mvPosition = viewMatrix * worldPos;
+  vec3 rayVec = worldPos.xyz - cameraPosition;
+  float dist = length(rayVec);
+  vec3 rayDir = rayVec / max(dist, 0.0001);
+  vec3 oc = modelMatrix[3].xyz - cameraPosition;
+  float tCenter = dot(oc, rayDir);
+  float perp2 = max(0.0, dot(oc, oc) - tCenter * tCenter);
+  float occR = 0.992;
+  float perpDist = sqrt(perp2);
+  float halfChord = sqrt(max(0.0, occR * occR - perp2));
+  float tEntry = tCenter - halfChord;
+  float inDisk = smoothstep(occR + 0.014, occR - 0.018, perpDist);
+  float behindFront = smoothstep(-0.018, 0.025, dist - tEntry);
+  float occluded = inDisk * behindFront;
+
+  float size = 1.35 * aSize * (uCameraDistance / max(0.8, -mvPosition.z)) * uPixelRatio;
   gl_PointSize = clamp(size, 1.0, 4.5 * uPixelRatio);
   vColor = aColor;
-  vAlpha = uOpacity * 0.65;
+  vAlpha = uOpacity * 0.48 * mix(1.0, 0.10, occluded);
   gl_Position = projectionMatrix * mvPosition;
 }
 `;
@@ -528,12 +569,17 @@ void main() {
 export const polarAxisVertexShader = /* glsl */ `
 uniform float uLength;
 
-varying float vAxisY;
+varying float vAxisPos;
+varying vec3 vWorldPos;
+varying vec3 vCenter;
 
 void main() {
-  vAxisY = position.y;
-  vec3 pos = vec3(position.x, position.y * uLength, position.z);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  vAxisPos = position.y * uLength;
+  vec3 pos = vec3(position.x, vAxisPos, position.z);
+  vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+  vWorldPos = worldPos.xyz;
+  vCenter = modelMatrix[3].xyz;
+  gl_Position = projectionMatrix * viewMatrix * worldPos;
 }
 `;
 
@@ -547,18 +593,39 @@ uniform float uHover;
 uniform vec3 uColor;
 uniform vec3 uLockColor;
 
-varying float vAxisY;
+varying float vAxisPos;
+varying vec3 vWorldPos;
+varying vec3 vCenter;
 
 void main() {
-  float r = abs(vAxisY) * uLength;
-  float interior = mix(0.16, 1.0, smoothstep(0.95, 1.02, r));
+  float r = abs(vAxisPos);
+  float rootMask = smoothstep(0.79, 0.98, r);
+  if (rootMask <= 0.001) discard;
   float tipTaper = smoothstep(uLength, uLength - 0.075, r);
-  float isNorth = step(0.0, vAxisY);
+
+  vec3 rayVec = vWorldPos - cameraPosition;
+  float dist = length(rayVec);
+  vec3 rayDir = rayVec / max(dist, 0.0001);
+  vec3 oc = vCenter - cameraPosition;
+  float tCenter = dot(oc, rayDir);
+  float perp2 = max(0.0, dot(oc, oc) - tCenter * tCenter);
+  float occR = 0.992;
+  float perpDist = sqrt(perp2);
+  float halfChord = sqrt(max(0.0, occR * occR - perp2));
+  float tEntry = tCenter - halfChord;
+  float inDisk = smoothstep(occR + 0.012, occR - 0.015, perpDist);
+  float behindFront = smoothstep(-0.015, 0.022, dist - tEntry);
+  float occluded = inDisk * behindFront;
+
+  float isNorth = step(0.0, vAxisPos);
   float hoverMatch = (uHover > 0.5 && isNorth > 0.5) || (uHover < -0.5 && isNorth < 0.5) ? 1.0 : 0.0;
-  float boost = 1.0 + hoverMatch * 0.38 + uLock * 0.26;
-  float alpha = clamp(interior * tipTaper * uOpacity * (0.58 + uLock * 0.28 + hoverMatch * 0.14), 0.0, 1.0);
+  float visibleAlpha = 0.18 + uLock * 0.16 + hoverMatch * 0.12;
+  float hiddenAlpha = 0.09 + uLock * 0.055;
+  float strength = mix(visibleAlpha, hiddenAlpha, occluded);
+  float alpha = clamp(strength * rootMask * tipTaper * uOpacity, 0.0, 1.0);
   if (alpha < 0.003) discard;
 
+  float boost = mix(1.0 + hoverMatch * 0.30 + uLock * 0.20, 0.80 + uLock * 0.12, occluded);
   vec3 col = mix(uColor, uLockColor, clamp(uLock * 0.85 + hoverMatch * 0.25, 0.0, 1.0)) * boost;
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>

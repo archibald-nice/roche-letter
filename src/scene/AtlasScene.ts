@@ -2027,7 +2027,7 @@ export class AtlasScene {
 
   private updateOrbit(dt: number): void {
     const fade = (1 - smoothstep(0.05, 0.42, this.progress)) * this.intro;
-    const targetOpacity = fade * (this.mobile ? 0.68 : 0.48);
+    const targetOpacity = fade * (this.mobile ? 0.42 : 0.30);
     const prev = this.orbit.uniforms.uOpacity.value;
     const nextOpacity = this.reducedMotion ? targetOpacity : prev + (targetOpacity - prev) * Math.min(1, 1 - Math.exp(-10 * dt));
     this.orbit.uniforms.uOpacity.value = nextOpacity;

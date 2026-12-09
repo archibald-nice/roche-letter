@@ -414,7 +414,7 @@ export interface OrbitBuild {
 export function buildOrbit(): OrbitBuild {
   const group = new Group();
   const segments = 240;
-  const halfWidth = 0.036;
+  const halfWidth = 0.030;
   const innerR = ORBIT_RADIUS - halfWidth;
   const outerR = ORBIT_RADIUS + halfWidth;
   const positions = new Float32Array((segments + 1) * 2 * 3);
@@ -537,7 +537,7 @@ export interface PolarAxisBuild {
 
 export function buildPolarAxis(): PolarAxisBuild {
   const group = new Group();
-  const geometry = new CylinderGeometry(0.0046, 0.0046, 2.0, 8, 24, true);
+  const geometry = new CylinderGeometry(0.0034, 0.0034, 2.0, 8, 24, true);
   const uniforms = {
     uLength: { value: POLAR_AXIS_BASE_HALF_LENGTH },
     uLock: { value: 0 },

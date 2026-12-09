@@ -501,6 +501,17 @@ async function run() {
     // Non-blocking onboarding micro-pill renders and dismisses cleanly.
     const onboarding = page.locator('.onboarding-pill');
     await onboarding.waitFor();
+    const onboardingBox = await onboarding.boundingBox();
+    const anchorOrbBox = await orbTrigger.boundingBox();
+    assert.ok(onboardingBox && anchorOrbBox, 'Desktop onboarding pill and anchor orb should have bounding boxes');
+    assert.ok(
+      Math.abs((onboardingBox.x + onboardingBox.width / 2) - (anchorOrbBox.x + anchorOrbBox.width / 2)) <= 4,
+      'Desktop onboarding pill should be horizontally centered under the anchor orb',
+    );
+    assert.ok(
+      onboardingBox.y >= anchorOrbBox.y + anchorOrbBox.height + 4,
+      'Desktop onboarding pill should sit below the anchor orb without overlapping it',
+    );
     await onboarding.locator('.onboarding-dismiss').click();
     assert.equal(await onboarding.count(), 0, 'Dismissing onboarding pill should hide it');
 
