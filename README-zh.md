@@ -155,13 +155,13 @@ npm test
 1. 在 GitHub 点击 **Use this template**（或 Fork 本仓库）。
 2. 自定义 [`scripts/sources.json`](scripts/sources.json)，或以 [`presets/public-demo.sources.json`](presets/public-demo.sources.json)（可公开再分发的默认目录）为起点；[`presets/personal-global.sources.json`](presets/personal-global.sources.json) 仅用于个人本地阅读，请勿公开部署。
 3. 在仓库开启 **Settings → Pages → Build and deployment → GitHub Actions**。
-4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、每 **6 小时**刷新一次快照（上游失败时自动保留上一份有效快照），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。（可选：在仓库变量设置 `ATLAS_WAITLIST_URL` 可自定义顶栏云端候补跳转链接，未设置时默认指向 GitHub Issues。）
+4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、**每日两次**（`13:00` 与 `22:00 UTC`，即北京时间 `21:00` 与 `06:00`）刷新快照（上游失败时自动保留上一份有效快照），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。（可选：在仓库变量设置 `ATLAS_WAITLIST_URL` 可自定义顶栏云端候补跳转链接，未设置时默认指向 GitHub Issues。）
 
-### 可选五语快照
+### 可选 AI 简报与多语翻译
 
-构建时可通过 LLM 为离线快照添加 `zh-CN`、`en`、`ja`、`es` 和 `de` 五种语言的资讯译文。在语言菜单中，选 **原语** 查看默认资讯文本，选 **同步界面** 跟随界面语言，或选 **英语** 优先显示英文。译文缺失时回退到默认文本。
+构建时可通过 LLM 为离线快照生成双语（默认 `zh-CN,en`，设 `LLM_LOCALES=all` 可启用 `zh-CN`、`en`、`ja`、`es`、`de` 全部五语）摘要与译文，并内置防过量扣费保护：默认跳过已自带本地模板的结构化灾害源（`usgs,eonet,gdacs`，设 `LLM_SKIP_SOURCES=none` 可恢复）、自动关闭 DeepSeek 思考模式（`LLM_THINKING=auto`）、限制单条 `max_tokens` 并对失败条目做 24 小时负缓存冷却；普通代码 `push` 默认只读已有缓存（`--cache-only`）零新增扣费。在语言菜单中，选 **原语** 查看默认资讯文本，选 **同步界面** 跟随界面语言，或选 **英语** 优先显示英文；译文缺失时回退到默认文本。
 
-- **GitHub Actions** — 在 **Settings → Secrets and variables → Actions** 中，将 `LLM_API_KEY` 添加为仓库 Secret，将 `LLM_BASE_URL`、`LLM_MODEL` 和 `LLM_MAX_ITEMS` 设置为仓库 Variables。`actions/cache` 恢复已有译文，内容未变的条目可跳过重复 API 调用。未配置密钥时，脚本正常退出，构建继续。
+- **GitHub Actions** — 在 **Settings → Secrets and variables → Actions** 中，将 `LLM_API_KEY` 添加为仓库 Secret，将 `LLM_BASE_URL`、`LLM_MODEL`、`LLM_MAX_ITEMS` 等（以及可选的 `LLM_LOCALES`、`LLM_ENABLED=false` 暂停调用、`LLM_SKIP_SOURCES`、`LLM_THINKING`、`LLM_MAX_TOKENS`）设为仓库 Variables。`actions/cache` 恢复已有译文，未配置密钥或处于暂停状态时，脚本正常退出，构建继续。
 - **本地 CLI** — 执行 `cp .env.example .env.local`，在 `.env.local` 中填写 `LLM_API_KEY` 和供应商配置。在 `npm run build` 前运行 `npm run enrich:llm`，即可将译文打包进快照。
 
 ---

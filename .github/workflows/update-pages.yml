@@ -2,7 +2,8 @@ name: Refresh & Deploy Atlas Pages
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    # Twice daily (13:00 & 22:00 UTC = 21:00 & 06:00 CST), outside DeepSeek weekday peak windows.
+    - cron: '0 13,22 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -36,13 +37,24 @@ jobs:
           restore-keys: llm-enrich-
       - name: Refresh snapshot from public catalog (keep prior valid snapshot if all feeds fail)
         run: node scripts/refresh.mjs --catalog presets/public-demo.sources.json || true
-      - name: Optional build-time LLM enrichment (skipped unless LLM_API_KEY secret is set)
-        run: node scripts/enrich-llm.mjs || true
+      - name: Optional build-time LLM enrichment (skipped unless LLM_API_KEY secret is set; cache-only on push)
+        run: |
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ vars.LLM_ENRICH_ON_PUSH }}" != "true" ]; then
+            node scripts/enrich-llm.mjs --cache-only || true
+          else
+            node scripts/enrich-llm.mjs || true
+          fi
         env:
+          LLM_ENABLED: ${{ vars.LLM_ENABLED }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
           LLM_MAX_ITEMS: ${{ vars.LLM_MAX_ITEMS }}
+          LLM_LOCALES: ${{ vars.LLM_LOCALES }}
+          LLM_THINKING: ${{ vars.LLM_THINKING }}
+          LLM_MAX_TOKENS: ${{ vars.LLM_MAX_TOKENS }}
+          LLM_SKIP_SOURCES: ${{ vars.LLM_SKIP_SOURCES }}
+          LLM_FAIL_COOLDOWN_HOURS: ${{ vars.LLM_FAIL_COOLDOWN_HOURS }}
       - run: npm run build
         env:
           ATLAS_WAITLIST_URL: ${{ vars.ATLAS_WAITLIST_URL }}

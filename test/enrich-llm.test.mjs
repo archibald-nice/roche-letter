@@ -7,10 +7,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUPPORTED_LOCALES, validateSnapshot } from '../src/domain.ts';
 import {
+  buildSystemPrompt,
   cacheKeyForEvent,
   enrichSnapshot,
   isEnrichableEvent,
+  isLlmEnabled,
+  parseLocalesOption,
   parseModelJson,
+  parseSkipSourcesOption,
+  shouldDisableThinking,
 } from '../scripts/enrich-llm.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
@@ -155,16 +160,35 @@ test('parseModelJson cleans locales, caps content and ignores unknown keys', () 
   assert.deepEqual(parsed.entities, [`${'e'.repeat(79)}…`, 'NVIDIA', 'SpaceX']);
 });
 
-test('isEnrichableEvent skips editorial records and records with all five translations', () => {
+test('isEnrichableEvent respects locales, editorial mode, and structured source skips', () => {
   const events = sampleSnapshot().events;
   assert.equal(isEnrichableEvent(events[0]), true);
   assert.equal(isEnrichableEvent(events[1]), true);
   assert.equal(isEnrichableEvent(events[2]), false);
   assert.equal(isEnrichableEvent({ ...events[0], summary: '已提炼', summaryMode: 'ai' }), true);
   assert.equal(isEnrichableEvent({ ...events[1], summary: '已有中文原文摘要。' }), true);
+
+  const bilingual = { 'zh-CN': { title: '中文' }, en: { title: 'English' } };
+  assert.equal(isEnrichableEvent({ ...events[1], i18n: bilingual }), false);
+  assert.equal(isEnrichableEvent({ ...events[1], i18n: bilingual }, { locales: SUPPORTED_LOCALES }), true);
+
   const i18n = Object.fromEntries(SUPPORTED_LOCALES.map(locale => [locale, { title: locale }]));
-  assert.equal(isEnrichableEvent({ ...events[1], i18n }), false);
-  assert.equal(isEnrichableEvent({ ...events[1], i18n: { ...i18n, de: { facts: ['Fakt'] } } }), true);
+  assert.equal(isEnrichableEvent({ ...events[1], i18n }, { locales: SUPPORTED_LOCALES }), false);
+  assert.equal(
+    isEnrichableEvent({ ...events[1], i18n: { ...i18n, de: { facts: ['Fakt'] } } }, { locales: SUPPORTED_LOCALES }),
+    true,
+  );
+
+  for (const structuredId of ['usgs', 'eonet', 'gdacs']) {
+    assert.equal(isEnrichableEvent({ ...events[0], sourceId: structuredId }), false);
+    assert.equal(isEnrichableEvent({ ...events[0], sourceId: structuredId }, { skipSources: [] }), true);
+  }
+  assert.deepEqual(parseSkipSourcesOption('none'), []);
+  assert.deepEqual(parseSkipSourcesOption(''), ['usgs', 'eonet', 'gdacs']);
+  assert.deepEqual(parseLocalesOption(''), ['zh-CN', 'en']);
+  assert.deepEqual(parseLocalesOption('all'), SUPPORTED_LOCALES);
+  assert.equal(isLlmEnabled('false'), false);
+  assert.equal(isLlmEnabled(''), true);
   assert.notEqual(cacheKeyForEvent(events[1]), cacheKeyForEvent({ ...events[1], titleOriginal: 'Changed' }));
 });
 
@@ -230,6 +254,7 @@ test('enrichSnapshot requests all five locales once per event, preserves source 
     baseUrl: 'https://example.invalid/v1',
     model: 'mock-model',
     maxItems: 10,
+    locales: 'all',
     fetchImpl: async (url, init) => {
       const body = JSON.parse(init.body);
       const input = JSON.parse(body.messages[1].content);
@@ -270,6 +295,7 @@ test('enrichSnapshot requests all five locales once per event, preserves source 
     snapshot,
     cache: firstRun.cache,
     apiKey: 'test-key-not-secret',
+    locales: 'all',
     fetchImpl: async () => {
       secondCalls++;
       throw new Error('Should not be called on cache hit');
@@ -350,4 +376,333 @@ test('enrichSnapshot fails soft on HTTP errors or bad JSON and respects maxItems
   assert.equal(result.stats.skipped, 1);
   assert.deepEqual(result.snapshot, snapshot);
   assert.deepEqual(result.cache.entries, {});
+  assert.equal(Object.keys(result.cache.failures).length, 2);
+});
+
+test('default bilingual mode trims prompt locales, upgrades cache on all, and hits legacy cache', async () => {
+  const snapshot = sampleSnapshot();
+  const requests = [];
+  const bilingualRun = await enrichSnapshot({
+    snapshot,
+    apiKey: 'test-key',
+    baseUrl: 'https://example.invalid/v1',
+    model: 'mock-model',
+    fetchImpl: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      const input = JSON.parse(body.messages[1].content);
+      requests.push(body);
+      return Response.json({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              locales: {
+                'zh-CN': { title: `中文-${input.id}`, summary: '中文摘要。' },
+                en: { title: `EN-${input.id}`, summary: 'English summary.' },
+              },
+              entities: [],
+            }),
+          },
+        }],
+        usage: {
+          prompt_tokens: 100,
+          completion_tokens: 80,
+          completion_tokens_details: { reasoning_tokens: 0 },
+        },
+      });
+    },
+  });
+
+  assert.equal(requests.length, 3);
+  assert.equal(requests[0].max_tokens, 1400);
+  assert.equal(requests[0].thinking, undefined);
+  assert.ok(requests[0].messages[0].content.includes('"zh-CN"'));
+  assert.ok(requests[0].messages[0].content.includes('"en"'));
+  assert.equal(requests[0].messages[0].content.includes('"ja"'), false);
+  assert.equal(bilingualRun.stats.promptTokens, 300);
+  assert.equal(bilingualRun.stats.completionTokens, 240);
+  assert.equal(bilingualRun.stats.reasoningTokens, 0);
+
+  const key0 = cacheKeyForEvent(snapshot.events[0]);
+  assert.deepEqual(bilingualRun.cache.entries[key0].requestedLocales, ['zh-CN', 'en']);
+
+  // Upgrading to 5 locales re-enriches because requestedLocales only had ['zh-CN', 'en'].
+  let allCalls = 0;
+  const upgradeRun = await enrichSnapshot({
+    snapshot,
+    cache: bilingualRun.cache,
+    apiKey: 'test-key',
+    locales: 'all',
+    fetchImpl: async () => {
+      allCalls++;
+      return modelResponse({
+        locales: Object.fromEntries(SUPPORTED_LOCALES.map(loc => [loc, { title: loc, summary: loc }])),
+        entities: [],
+      });
+    },
+  });
+  assert.equal(allCalls, 3);
+  assert.equal(upgradeRun.stats.cacheHits, 0);
+  assert.equal(upgradeRun.stats.enriched, 3);
+
+  // Legacy cache without requestedLocales still hits under default bilingual mode.
+  const legacyCache = {
+    entries: {
+      [key0]: { locales: { 'zh-CN': { summary: '旧缓存摘要' } }, entities: [] },
+    },
+  };
+  let legacyCalls = 0;
+  const legacyHit = await enrichSnapshot({
+    snapshot,
+    cache: legacyCache,
+    apiKey: 'test-key',
+    maxItems: 10,
+    fetchImpl: async () => {
+      legacyCalls++;
+      return modelResponse({ locales: { 'zh-CN': { title: 't' } }, entities: [] });
+    },
+  });
+  assert.equal(legacyHit.stats.cacheHits, 1);
+  assert.equal(legacyCalls, 2);
+});
+
+test('skipSources filters structured hazard feeds by default and respects none/empty override', async () => {
+  const snapshot = sampleSnapshot();
+  snapshot.sources.push({
+    id: 'usgs',
+    name: 'USGS',
+    url: 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson',
+    policyUrl: 'https://www.usgs.gov/information-policies-and-copyrights',
+    rights: 'Public domain',
+    status: 'ok',
+    fetchedAt: '2026-12-06T08:00:00.000Z',
+    count: 1,
+    error: null,
+  });
+  snapshot.events.push({
+    ...snapshot.events[0],
+    id: 'usgs-1',
+    sourceId: 'usgs',
+    kind: '地震',
+    title: 'M5.2 Earthquake',
+    titleOriginal: 'M5.2 Earthquake',
+  });
+
+  const requestedIds = [];
+  const skippedRun = await enrichSnapshot({
+    snapshot,
+    apiKey: 'test-key',
+    fetchImpl: async (_url, init) => {
+      const input = JSON.parse(JSON.parse(init.body).messages[1].content);
+      requestedIds.push(input.id);
+      return modelResponse({ locales: { en: { title: input.title } }, entities: [] });
+    },
+  });
+  assert.equal(skippedRun.stats.skippedStructured, 1);
+  assert.equal(requestedIds.includes('usgs-1'), false);
+
+  const allIds = [];
+  const includedRun = await enrichSnapshot({
+    snapshot,
+    apiKey: 'test-key',
+    skipSources: 'none',
+    fetchImpl: async (_url, init) => {
+      const input = JSON.parse(JSON.parse(init.body).messages[1].content);
+      allIds.push(input.id);
+      return modelResponse({ locales: { en: { title: input.title } }, entities: [] });
+    },
+  });
+  assert.equal(includedRun.stats.skippedStructured, 0);
+  assert.equal(allIds.includes('usgs-1'), true);
+});
+
+test('shouldDisableThinking and maxTokens=0 behave correctly across providers', async () => {
+  assert.equal(shouldDisableThinking({ thinkingMode: 'auto', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash' }), true);
+  assert.equal(shouldDisableThinking({ thinkingMode: 'auto', baseUrl: 'https://proxy.example/v1', model: 'deepseek-chat' }), true);
+  assert.equal(shouldDisableThinking({ thinkingMode: 'auto', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' }), false);
+  assert.equal(shouldDisableThinking({ thinkingMode: 'disabled', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' }), true);
+  assert.equal(shouldDisableThinking({ thinkingMode: 'enabled', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-flash' }), false);
+
+  const snapshot = sampleSnapshot();
+  const bodies = [];
+  await enrichSnapshot({
+    snapshot,
+    apiKey: 'test-key',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-flash',
+    maxItems: 1,
+    maxTokens: 0,
+    fetchImpl: async (_url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return Response.json({
+        choices: [{ message: { content: JSON.stringify({ locales: { 'zh-CN': { title: 't', summary: 's' } }, entities: [] }) } }],
+        usage: {
+          prompt_tokens: 400,
+          completion_tokens: 300,
+          completion_tokens_details: { reasoning_tokens: 50 },
+        },
+      });
+    },
+  });
+  assert.equal(bodies.length, 1);
+  assert.deepEqual(bodies[0].thinking, { type: 'disabled' });
+  assert.equal(Object.hasOwn(bodies[0], 'max_tokens'), false);
+  assert.ok(buildSystemPrompt(['zh-CN']).includes('"zh-CN"'));
+});
+
+test('negative failure cache cools down repeated errors per model and aborts cleanly on 401/402/429', async () => {
+  const snapshot = sampleSnapshot();
+  const now = Date.parse('2026-12-09T12:00:00.000Z');
+  let calls = 0;
+
+  // Run 1: tdesign-1 returns 500, ai-english returns invalid JSON, nasa-1 succeeds.
+  const run1 = await enrichSnapshot({
+    snapshot,
+    apiKey: 'test-key',
+    model: 'model-a',
+    concurrency: 1,
+    now,
+    fetchImpl: async (_url, init) => {
+      calls++;
+      const id = JSON.parse(JSON.parse(init.body).messages[1].content).id;
+      if (id === 'tdesign-1') return new Response('err', { status: 500 });
+      if (id === 'ai-english') return Response.json({ choices: [{ message: { content: 'bad json' } }] });
+      return modelResponse({ locales: { en: { title: 'NASA ok' } }, entities: [] });
+    },
+  });
+  assert.equal(calls, 3);
+  assert.equal(run1.stats.failed, 2);
+  assert.equal(run1.stats.enriched, 1);
+  assert.deepEqual(run1.stats.failureReasons, { 'HTTP 500': 1, 'Invalid JSON': 1 });
+  assert.equal(Object.keys(run1.cache.failures).length, 2);
+
+  // Run 2 within 24h with same model: both failed items cooledDown, zero API calls.
+  let run2Calls = 0;
+  const run2 = await enrichSnapshot({
+    snapshot: run1.snapshot,
+    cache: run1.cache,
+    apiKey: 'test-key',
+    model: 'model-a',
+    now: now + 60 * 60 * 1000,
+    fetchImpl: async () => {
+      run2Calls++;
+      return modelResponse({ locales: { en: { title: 'ok' } }, entities: [] });
+    },
+  });
+  assert.equal(run2Calls, 0);
+  assert.equal(run2.stats.cooledDown, 2);
+
+  // Run 3 with a different model retries immediately!
+  let run3Calls = 0;
+  const run3 = await enrichSnapshot({
+    snapshot: run1.snapshot,
+    cache: run1.cache,
+    apiKey: 'test-key',
+    model: 'model-b',
+    now: now + 60 * 60 * 1000,
+    fetchImpl: async () => {
+      run3Calls++;
+      return modelResponse({ locales: { en: { title: 'ok' } }, entities: [] });
+    },
+  });
+  assert.equal(run3Calls, 2);
+  assert.equal(run3.stats.enriched, 2);
+
+  // 401/402/403 aborts remaining calls and does NOT write to failure cache; 429 also skips failure cache.
+  let authCalls = 0;
+  const authRun = await enrichSnapshot({
+    snapshot,
+    apiKey: 'bad-key',
+    model: 'model-a',
+    concurrency: 1,
+    now,
+    fetchImpl: async () => {
+      authCalls++;
+      return new Response('Unauthorized', { status: 401 });
+    },
+  });
+  assert.equal(authCalls, 1);
+  assert.equal(authRun.stats.failed, 1);
+  assert.equal(authRun.stats.skipped, 2);
+  assert.deepEqual(authRun.cache.failures, {});
+
+  let rateCalls = 0;
+  const rateRun = await enrichSnapshot({
+    snapshot,
+    apiKey: 'test-key',
+    model: 'model-a',
+    concurrency: 1,
+    now,
+    fetchImpl: async () => {
+      rateCalls++;
+      return new Response('Rate limited', { status: 429 });
+    },
+  });
+  assert.equal(rateCalls, 3);
+  assert.equal(rateRun.stats.failed, 3);
+  assert.deepEqual(rateRun.cache.failures, {});
+});
+
+test('CLI --cache-only and LLM_ENABLED=false apply cached entries without API calls', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'atlas-llm-cache-only-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const snapshot = sampleSnapshot();
+  const snapshotPath = path.join(dir, 'snapshot.json');
+  const cachePath = path.join(dir, 'cache.json');
+  await writeFile(snapshotPath, `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
+
+  // Without cache file, --cache-only exits 0 and skips cleanly.
+  const noCacheRes = await new Promise(resolve => {
+    execFile(
+      process.execPath,
+      [path.join(project, 'scripts/enrich-llm.mjs'), '--cache-only', '--snapshot', snapshotPath, '--cache', cachePath],
+      { env: { ...process.env, LLM_API_KEY: 'should-not-be-used' }, timeout: 10_000 },
+      (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }),
+    );
+  });
+  assert.equal(noCacheRes.code, 0, noCacheRes.stderr);
+  assert.match(noCacheRes.stdout, /skipped: cache-only and no cache file/);
+
+  // With cache file present, --cache-only applies cached entry and leaves cache untouched.
+  const key = cacheKeyForEvent(snapshot.events[0]);
+  await writeFile(
+    cachePath,
+    JSON.stringify({
+      schemaVersion: 1,
+      entries: {
+        [key]: {
+          locales: { 'zh-CN': { title: '缓存标题', summary: '缓存摘要。' } },
+          entities: [],
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        },
+      },
+    }),
+    'utf8',
+  );
+
+  const cacheHitRes = await new Promise(resolve => {
+    execFile(
+      process.execPath,
+      [path.join(project, 'scripts/enrich-llm.mjs'), '--cache-only', '--snapshot', snapshotPath, '--cache', cachePath],
+      { env: { ...process.env, LLM_API_KEY: 'should-not-be-used' }, timeout: 10_000 },
+      (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }),
+    );
+  });
+  assert.equal(cacheHitRes.code, 0, cacheHitRes.stderr);
+  assert.match(cacheHitRes.stdout, /mode=cache-only/);
+  assert.match(cacheHitRes.stdout, /cacheHits=1/);
+  assert.match(cacheHitRes.stdout, /enriched=0/);
+  const updatedSnapshot = JSON.parse(await readFile(snapshotPath, 'utf8'));
+  assert.equal(updatedSnapshot.events[0].i18n['zh-CN'].title, '缓存标题');
+
+  // LLM_ENABLED=false pauses live calls even with API key set.
+  const disabledRes = await new Promise(resolve => {
+    execFile(
+      process.execPath,
+      [path.join(project, 'scripts/enrich-llm.mjs'), '--snapshot', snapshotPath, '--cache', path.join(dir, 'missing-cache.json')],
+      { env: { ...process.env, LLM_API_KEY: 'test-key', LLM_ENABLED: 'false' }, timeout: 10_000 },
+      (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }),
+    );
+  });
+  assert.equal(disabledRes.code, 0, disabledRes.stderr);
+  assert.match(disabledRes.stdout, /skipped: LLM_ENABLED=false/);
 });

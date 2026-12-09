@@ -165,13 +165,13 @@ npm test
 1. Click **Use this template** (or fork this repository) on GitHub.
 2. Customize [\`scripts/sources.json\`](scripts/sources.json) or copy a starter pack from [\`presets/\`](presets/) (Global Public Science, Tech & Labs, Central Banks & Policy).
 3. Enable **Settings → Pages → Build and deployment → GitHub Actions**.
-4. [\`update-pages.yml\`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds every **6 hours**, retains the last valid snapshot if upstream feeds fail, and publishes to your GitHub Pages URL.
+4. [\`update-pages.yml\`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds **twice daily** (\`13:00\` & \`22:00 UTC\`), retains the last valid snapshot if upstream feeds fail, and publishes to your GitHub Pages URL.
 
-### Optional five-language snapshot
+### Optional AI briefing & translations
 
-Build-time LLM enrichment adds dispatch translations in \`zh-CN\`, \`en\`, \`ja\`, \`es\`, and \`de\` to the offline snapshot. In the language menu, choose **Original** for the default dispatch text, **Match UI** to follow the interface language, or **English** to prefer English. Missing translations fall back to the default text.
+Build-time LLM enrichment defaults to bilingual (\`zh-CN,en\`) summaries and translations with built-in cost controls (set \`LLM_LOCALES=all\` for all 5 UI locales \`zh-CN\`, \`en\`, \`ja\`, \`es\`, \`de\`). Structured hazard feeds (\`usgs\`, \`eonet\`, \`gdacs\`) are skipped by default, DeepSeek thinking mode is auto-disabled, failed items enter a 24-hour cooldown cache, and \`push\` builds run \`--cache-only\`. In the language menu, choose **Original** for the default dispatch text, **Match UI** to follow the interface language, or **English** to prefer English. Missing translations fall back to the default text.
 
-- **GitHub Actions** — Under **Settings → Secrets and variables → Actions**, add \`LLM_API_KEY\` as a repository secret and set \`LLM_BASE_URL\`, \`LLM_MODEL\`, and \`LLM_MAX_ITEMS\` as repository variables. \`actions/cache\` restores prior enrichment so unchanged entries can skip repeat API calls. Without a key, enrichment exits successfully and the build continues.
+- **GitHub Actions** — Under **Settings → Secrets and variables → Actions**, add \`LLM_API_KEY\` as a repository secret and set \`LLM_BASE_URL\`, \`LLM_MODEL\`, and \`LLM_MAX_ITEMS\` (plus optional \`LLM_LOCALES\`, \`LLM_ENABLED=false\`, \`LLM_SKIP_SOURCES\`, \`LLM_THINKING\`, \`LLM_MAX_TOKENS\`) as repository variables. \`actions/cache\` restores prior enrichment so unchanged entries reuse cached translations even on \`push\` builds. Without a key, enrichment exits successfully and the build continues.
 - **Local CLI** — Run \`cp .env.example .env.local\`, then set \`LLM_API_KEY\` and your provider settings in \`.env.local\`. Run \`npm run enrich:llm\` before \`npm run build\` to bundle the enriched snapshot.
 
 ---
