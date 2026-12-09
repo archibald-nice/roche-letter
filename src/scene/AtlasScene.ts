@@ -41,6 +41,7 @@ import {
   buildDust,
   buildLand,
   buildOrbit,
+  buildPolarAxis,
   buildStars,
   clusterScaleForAspect,
   distributeOrbitAngles,
@@ -48,6 +49,8 @@ import {
   eventSeed,
   globalOrbitPoint,
   latLonToVector,
+  POLAR_AXIS_BASE_HALF_LENGTH,
+  POLAR_AXIS_LOCKED_HALF_LENGTH,
   THEME_CLUSTERS,
   THEME_EXTENT_X,
   THEME_EXTENT_Y,
@@ -55,7 +58,7 @@ import {
   THEME_ORDER,
   themeAnchor,
 } from './geometry';
-import type { DustBuild, LandBuild, LandMaterialUniforms, OrbitBuild, StarBuild } from './geometry';
+import type { DustBuild, LandBuild, LandMaterialUniforms, OrbitBuild, PolarAxisBuild, StarBuild } from './geometry';
 import {
   atmosphereFragmentShader,
   atmosphereVertexShader,
@@ -216,14 +219,17 @@ export class AtlasScene {
   private readonly earthCore = new Group();
   private readonly markerRoot = document.createElement('div');
   private readonly labelRoot = document.createElement('div');
+  private readonly axisRoot = document.createElement('div');
+  private readonly northPoleBtn = document.createElement('button');
+  private readonly southPoleBtn = document.createElement('button');
 
   private readonly land!: LandBuild;
   private readonly dust!: DustBuild;
   private readonly stars!: StarBuild;
   private readonly orbit!: OrbitBuild;
+  private readonly polarAxis!: PolarAxisBuild;
   private readonly sphereMaterial!: ShaderMaterial;
   private readonly atmosphereMaterial!: ShaderMaterial;
-  private readonly orbitMaterial!: OrbitBuild['material'];
   private readonly eventMaterial!: ShaderMaterial;
   private readonly spireMaterial!: ShaderMaterial;
   private readonly backgroundMaterial!: ShaderMaterial;
@@ -305,6 +311,11 @@ export class AtlasScene {
   private velocityX = 0;
   private velocityY = 0;
   private inertiaSince = 0;
+  private axisLocked = false;
+  private axisLockProgress = 0;
+  private axisHovered: 'north' | 'south' | null = null;
+  private axisDrag: { pole: 'north' | 'south'; pointerId: number; startX: number; startY: number } | null = null;
+  private lastAxisDragToggleAt = 0;
 
   private readonly pointers: PointerRecord[] = [];
   private pointerLastTime = 0;
@@ -551,13 +562,13 @@ export class AtlasScene {
     } else {
       const pitchDelta = dy * DRAG_RADIANS_PER_PIXEL;
       const yawDelta = dx * DRAG_RADIANS_PER_PIXEL;
-      const stepped = applyDragToOrientation({ pitch: this.globePitch, yaw: this.globeYaw }, pitchDelta, yawDelta);
+      const stepped = applyDragToOrientation({ pitch: this.globePitch, yaw: this.globeYaw }, pitchDelta, yawDelta, this.axisLocked);
       this.globePitch = stepped.orientation.pitch;
       this.globeYaw = stepped.orientation.yaw;
       this.syncGlobeTargetFromAngles(true);
       const weight = Math.pow(0.55, deltaSeconds * 60);
       this.velocityY = this.velocityY * weight + clamp(yawDelta / deltaSeconds, -3.4, 3.4) * (1 - weight);
-      this.velocityX = stepped.clampedPitch
+      this.velocityX = this.axisLocked || stepped.clampedPitch
         ? 0
         : this.velocityX * weight + clamp(pitchDelta / deltaSeconds, -3.4, 3.4) * (1 - weight);
     }
@@ -638,17 +649,28 @@ export class AtlasScene {
     this.canvas.dataset.quality = 'full';
     this.canvas.dataset.anchor = '';
     this.canvas.dataset.zoom = '1.00';
+    this.canvas.dataset.axisLocked = 'false';
     this.markerRoot.style.position = 'absolute';
     this.markerRoot.style.inset = '0';
     this.markerRoot.style.overflow = 'hidden';
     this.markerRoot.style.pointerEvents = 'none';
     this.markerRoot.style.zIndex = '2';
+    this.axisRoot.style.position = 'absolute';
+    this.axisRoot.style.inset = '0';
+    this.axisRoot.style.overflow = 'hidden';
+    this.axisRoot.style.pointerEvents = 'none';
+    this.axisRoot.style.zIndex = '2';
     this.labelRoot.style.position = 'absolute';
     this.labelRoot.style.inset = '0';
     this.labelRoot.style.overflow = 'hidden';
     this.labelRoot.style.pointerEvents = 'none';
     this.labelRoot.style.zIndex = '1';
+    this.setupAxisHandle(this.northPoleBtn, 'north');
+    this.setupAxisHandle(this.southPoleBtn, 'south');
+    this.axisRoot.append(this.northPoleBtn, this.southPoleBtn);
+    this.updateAxisHandleText();
     this.overlay.appendChild(this.labelRoot);
+    this.overlay.appendChild(this.axisRoot);
     this.overlay.appendChild(this.markerRoot);
 
     try {
@@ -754,9 +776,10 @@ export class AtlasScene {
     this.globeGroup.add(this.earthCore);
 
     this.orbit = buildOrbit();
-    this.orbitMaterial = this.orbit.material;
-    this.orbit.line.renderOrder = 1;
-    this.scene.add(this.orbit.line);
+    this.globeGroup.add(this.orbit.group);
+
+    this.polarAxis = buildPolarAxis();
+    this.globeGroup.add(this.polarAxis.group);
 
     this.eventUniforms = {
       uProgress: { value: 0 },
@@ -850,6 +873,7 @@ export class AtlasScene {
     if (state.reducedMotion) {
       this.progress = this.targetProgress;
       this.intro = 1;
+      this.axisLockProgress = this.axisLocked ? 1 : 0;
       this.velocityX = 0;
       this.velocityY = 0;
     }
@@ -882,6 +906,7 @@ export class AtlasScene {
     this.contentLang = contentLang;
     for (const marker of this.markers) this.updateMarkerText(marker);
     for (const label of this.themeLabels) label.element.textContent = themeLabel(label.theme, locale);
+    this.updateAxisHandleText();
     this.lastDraw = 0;
     this.lastDeclutter = -Infinity;
     this.wake();
@@ -980,6 +1005,7 @@ export class AtlasScene {
     this.markers = [];
     this.markerForEvent.clear();
     this.markerRoot.remove();
+    this.axisRoot.remove();
     this.labelRoot.remove();
     this.themeLabels = [];
     this.lastEventsRef = null;
@@ -1004,9 +1030,9 @@ export class AtlasScene {
     if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
     const vector = latLonToVector(clamp(lat, -90, 90), lon);
     const target = orientationForUnitVector(vector[0], vector[1], vector[2]);
-    this.globePitch = target.pitch;
+    if (!this.axisLocked) this.globePitch = target.pitch;
     this.globeYaw = target.yaw;
-    this.savedGlobePitch = target.pitch;
+    this.savedGlobePitch = this.globePitch;
     this.savedGlobeYaw = target.yaw;
     this.syncGlobeTargetFromAngles(false);
     this.savedGlobeQuat.copy(this.globeTargetQuat);
@@ -1046,7 +1072,7 @@ export class AtlasScene {
     this.pendingFocusId = null;
     if (!record.isGlobal && this.layoutTarget === 'globe') {
       const target = orientationForUnitVector(record.baseX / EVENT_RADIUS, record.baseY / EVENT_RADIUS, record.baseZ / EVENT_RADIUS);
-      this.globePitch = target.pitch;
+      if (!this.axisLocked) this.globePitch = target.pitch;
       this.globeYaw = target.yaw;
       this.syncGlobeTargetFromAngles(false);
     }
@@ -1543,6 +1569,7 @@ export class AtlasScene {
     this.canvas.style.height = '100%';
     this.land.uniforms.uPixelRatio.value = this.pixelRatio;
     this.dust.uniforms.uPixelRatio.value = this.pixelRatio;
+    this.orbit.dustUniforms.uPixelRatio.value = this.pixelRatio;
     this.stars.material.uniforms.uPixelRatio.value = this.pixelRatio;
     this.eventUniforms.uPixelRatio.value = this.pixelRatio;
     if (this.composer) {
@@ -1596,7 +1623,7 @@ export class AtlasScene {
 
     this.syncRendererSize();
     this.backgroundMaterial.uniforms.uAspect.value = aspect;
-    this.orbit.line.scale.setScalar(this.orbitScale);
+    this.orbit.group.scale.setScalar(this.orbitScale);
     this.land.uniforms.uThemeScale.value = this.themeScale;
     this.dust.uniforms.uThemeScale.value = this.themeScale;
     this.eventUniforms.uThemeScale.value = this.themeScale;
@@ -1626,10 +1653,6 @@ export class AtlasScene {
     const y = record.themeY * scale + dy * (1 - eased) + curl * Math.cos(record.seed * 37 - eased * 4.3);
     const z = record.themeZ * scale + dz * (1 - eased) + curl * Math.sin(record.seed * 67 + eased * 6.1);
     target.set(x, y, z);
-    if (record.isGlobal) {
-      tmpVectorB.copy(target).applyQuaternion(this.globeGroup.quaternion);
-      return target.lerp(tmpVectorB, eased);
-    }
     return target.applyQuaternion(this.globeGroup.quaternion);
   }
 
@@ -1695,11 +1718,12 @@ export class AtlasScene {
           { pitch: this.globePitch, yaw: this.globeYaw },
           this.velocityX * advance,
           this.velocityY * advance,
+          this.axisLocked,
         );
         this.globePitch = stepped.orientation.pitch;
         this.globeYaw = stepped.orientation.yaw;
         this.syncGlobeTargetFromAngles(true);
-        this.velocityX = stepped.clampedPitch ? 0 : this.velocityX * decay;
+        this.velocityX = this.axisLocked || stepped.clampedPitch ? 0 : this.velocityX * decay;
         this.velocityY *= decay;
       } else {
         if (speed > 0 && speed < VELOCITY_STOP_EPSILON) {
@@ -1780,6 +1804,128 @@ export class AtlasScene {
       this.lastDeclutter = now;
       this.updateLabelCollisions();
     }
+    this.projectAxisHandles();
+  }
+
+  private setupAxisHandle(button: HTMLButtonElement, pole: 'north' | 'south'): void {
+    button.type = 'button';
+    button.className = 'polar-axis-handle';
+    button.dataset.pole = pole;
+    button.style.left = '0';
+    button.style.top = '0';
+    button.style.display = 'none';
+    button.style.pointerEvents = 'auto';
+    button.innerHTML = `<span class="polar-axis-tip" aria-hidden="true"></span><svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M7 11V3M4 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    button.addEventListener('pointerenter', () => {
+      this.axisHovered = pole;
+      this.wake();
+    });
+    button.addEventListener('pointerleave', () => {
+      if (this.axisHovered === pole) this.axisHovered = null;
+      this.wake();
+    });
+    button.addEventListener('focus', () => {
+      this.axisHovered = pole;
+      this.wake();
+    });
+    button.addEventListener('blur', () => {
+      if (this.axisHovered === pole) this.axisHovered = null;
+      this.wake();
+    });
+    button.addEventListener('pointerdown', event => {
+      if (this.disposed || this.failed || this.contextLost) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.stopPropagation();
+      this.axisDrag = { pole, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
+      this.lastInteraction = performance.now();
+      try {
+        button.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore capture failure on synthetic test pointers.
+      }
+    });
+    button.addEventListener('pointermove', event => {
+      const drag = this.axisDrag;
+      if (!drag || drag.pointerId !== event.pointerId || drag.pole !== pole) return;
+      const outward = pole === 'north' ? drag.startY - event.clientY : event.clientY - drag.startY;
+      if (!this.axisLocked && outward >= 14) {
+        this.lastAxisDragToggleAt = performance.now();
+        this.axisDrag = null;
+        this.setAxisLocked(true);
+      } else if (this.axisLocked && outward <= -14) {
+        this.lastAxisDragToggleAt = performance.now();
+        this.axisDrag = null;
+        this.setAxisLocked(false);
+      }
+    });
+    const endDrag = (event: PointerEvent) => {
+      if (this.axisDrag && this.axisDrag.pointerId === event.pointerId) {
+        this.axisDrag = null;
+      }
+      if (button.hasPointerCapture(event.pointerId)) {
+        button.releasePointerCapture(event.pointerId);
+      }
+    };
+    button.addEventListener('pointerup', endDrag);
+    button.addEventListener('pointercancel', endDrag);
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      if (this.disposed || this.failed) return;
+      if (performance.now() - this.lastAxisDragToggleAt < 350) return;
+      this.setAxisLocked(!this.axisLocked);
+    });
+  }
+
+  private setAxisLocked(locked: boolean): void {
+    if (this.axisLocked === locked) return;
+    this.axisLocked = locked;
+    this.canvas.dataset.axisLocked = String(locked);
+    this.velocityX = 0;
+    if (locked) {
+      this.globePitch = DEFAULT_GLOBE_PITCH;
+      this.syncGlobeTargetFromAngles(this.reducedMotion);
+    }
+    this.lastInteraction = performance.now();
+    this.updateAxisHandleText();
+    this.wake();
+  }
+
+  private updateAxisHandleText(): void {
+    const copy = messages[this.locale].axis;
+    const aria = this.axisLocked ? copy.unlockAria : copy.lockAria;
+    const tip = this.axisLocked ? copy.unlockTip : copy.lockTip;
+    for (const btn of [this.northPoleBtn, this.southPoleBtn]) {
+      btn.setAttribute('aria-pressed', this.axisLocked ? 'true' : 'false');
+      btn.setAttribute('aria-label', aria);
+      btn.dataset.tooltip = tip;
+    }
+  }
+
+  private projectAxisHandles(): void {
+    const show = this.layoutTarget === 'globe' && this.progress < 0.25 && this.intro > 0.2;
+    const axisLen = this.polarAxis.uniforms.uLength.value;
+    const entries: Array<[HTMLButtonElement, number]> = [
+      [this.northPoleBtn, axisLen],
+      [this.southPoleBtn, -axisLen],
+    ];
+    for (const [btn, localY] of entries) {
+      if (!show) {
+        btn.style.display = 'none';
+        continue;
+      }
+      tmpVector.set(0, localY, 0).applyQuaternion(this.globeGroup.quaternion);
+      tmpVector.project(this.camera);
+      const x = this.overlayOffsetX + (tmpVector.x * 0.5 + 0.5) * this.width;
+      const y = this.overlayOffsetY + (-tmpVector.y * 0.5 + 0.5) * this.height;
+      const visible = tmpVector.z > -1 && tmpVector.z < 1 && x > 18 && x < this.width - 18
+        && y > (this.mobile ? 104 : 84) && y < this.height - (this.mobile ? 92 : 84);
+      if (!visible) {
+        btn.style.display = 'none';
+        continue;
+      }
+      btn.style.display = '';
+      btn.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
   }
 
   private updateLabelCollisions(): void {
@@ -1859,14 +2005,37 @@ export class AtlasScene {
   }
 
 
-  private updateOrbit(): void {
-    const opacity = this.orbitMaterial.opacity;
-    const target = (1 - smoothstep(0, 0.25, this.progress)) * 0.13 * this.intro;
-    this.orbitMaterial.opacity = opacity + (target - opacity) * 0.16;
-    this.orbit.line.visible = this.orbitMaterial.opacity > 0.002;
+  private updateOrbit(dt: number): void {
+    const fade = (1 - smoothstep(0.05, 0.42, this.progress)) * this.intro;
+    const targetOpacity = fade * (this.mobile ? 0.68 : 0.48);
+    const prev = this.orbit.uniforms.uOpacity.value;
+    const nextOpacity = this.reducedMotion ? targetOpacity : prev + (targetOpacity - prev) * Math.min(1, 1 - Math.exp(-10 * dt));
+    this.orbit.uniforms.uOpacity.value = nextOpacity;
+    this.orbit.uniforms.uTime.value = this.reducedMotion ? 0 : this.elapsed;
+    this.orbit.uniforms.uReducedMotion.value = this.reducedMotion ? 1 : 0;
+    this.orbit.dustUniforms.uOpacity.value = nextOpacity;
+    this.orbit.dustUniforms.uCameraDistance.value = this.cameraDistance;
+    this.orbit.dustUniforms.uPixelRatio.value = this.pixelRatio;
+    this.orbit.group.visible = nextOpacity > 0.004;
+
+    const lockTarget = this.axisLocked ? 1 : 0;
+    if (this.reducedMotion) {
+      this.axisLockProgress = lockTarget;
+    } else {
+      this.axisLockProgress += (lockTarget - this.axisLockProgress) * (1 - Math.exp(-10 * dt));
+      if (Math.abs(lockTarget - this.axisLockProgress) < 0.002) this.axisLockProgress = lockTarget;
+    }
+    const axisLength = POLAR_AXIS_BASE_HALF_LENGTH
+      + (POLAR_AXIS_LOCKED_HALF_LENGTH - POLAR_AXIS_BASE_HALF_LENGTH) * this.axisLockProgress;
+    const axisOpacity = (1 - smoothstep(0.05, 0.35, this.progress)) * this.intro;
+    this.polarAxis.uniforms.uLength.value = axisLength;
+    this.polarAxis.uniforms.uLock.value = this.axisLockProgress;
+    this.polarAxis.uniforms.uOpacity.value = axisOpacity;
+    this.polarAxis.uniforms.uHover.value = this.axisHovered === 'north' ? 1 : this.axisHovered === 'south' ? -1 : 0;
+    this.polarAxis.group.visible = axisOpacity > 0.004;
   }
 
-  private updateUniforms(): void {
+  private updateUniforms(dt = 0.016): void {
     const eased = smoothstep(0, 1, this.progress);
     this.land.uniforms.uProgress.value = this.progress;
     this.dust.uniforms.uProgress.value = this.progress;
@@ -1901,7 +2070,7 @@ export class AtlasScene {
     }
     if (this.finishPass) this.finishPass.uniforms.uTime.value = this.reducedMotion ? 0 : this.elapsed;
     this.updateThemeLabels();
-    this.updateOrbit();
+    this.updateOrbit(dt);
   }
 
   private updateDataset(): void {
@@ -1931,6 +2100,8 @@ export class AtlasScene {
 
     const anchorTarget = this.anchorOutline ? (1 - smoothstep(0.16, 0.52, this.progress)) * this.intro : 0;
     const anchorSettled = !this.anchorOutline || Math.abs(anchorTarget - this.anchorOpacity) < 0.004;
+    const axisTarget = this.axisLocked ? 1 : 0;
+    const axisSettled = Math.abs(axisTarget - this.axisLockProgress) < 0.004;
     const idle = this.pointers.length === 0
       && Math.abs(this.targetProgress - this.progress) < 0.002
       && Math.abs(this.zoomTarget - this.zoom) < 0.002
@@ -1939,6 +2110,7 @@ export class AtlasScene {
       && Math.abs(this.cameraLookY - this.desiredLookY) < 0.006
       && Math.hypot(this.velocityX, this.velocityY) < VELOCITY_STOP_EPSILON
       && anchorSettled
+      && axisSettled
       && this.globeGroup.quaternion.angleTo(this.globeTargetQuat) < 0.002;
     const autoRotateActive = this.layoutTarget === 'globe' && this.progress < 0.05
       && !this.reducedMotion && !this.focusRecord && !this.selectedId && !this.anchorOutline
@@ -1967,7 +2139,7 @@ export class AtlasScene {
 
     this.updateGroup(dt, now);
     this.updateCamera(dt);
-    this.updateUniforms();
+    this.updateUniforms(dt);
     this.updateAnchor(dt);
     this.updateDataset();
     this.projectMarkers(now);

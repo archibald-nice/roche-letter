@@ -23,9 +23,10 @@ function assertCircularSpacing(result, gap) {
   }
 }
 
-test('globalOrbitPoint stays strictly outside the Earth sphere across the full 360° belt', () => {
+test('globalOrbitPoint stays strictly outside the Earth sphere on the equatorial plane', () => {
   for (let i = 0; i < 36; i++) {
     const [x, y, z] = globalOrbitPoint((i / 36) * TAU);
+    assert.equal(y, 0, `orbit point ${i} should lie on equatorial plane`);
     assert.ok(Math.hypot(x, y, z) >= 1.25, `orbit point ${i} too close to Earth sphere`);
   }
 });

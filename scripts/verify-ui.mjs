@@ -498,6 +498,22 @@ async function run() {
     const satBox = await satelliteTrigger.boundingBox();
     assert.ok(satBox && satBox.width >= 36 && satBox.height >= 36, 'Desktop Waitlist satellite trigger inside .topbar-tools must meet >= 36px tap target');
 
+    // Non-blocking onboarding micro-pill renders and dismisses cleanly.
+    const onboarding = page.locator('.onboarding-pill');
+    await onboarding.waitFor();
+    await onboarding.locator('.onboarding-dismiss').click();
+    assert.equal(await onboarding.count(), 0, 'Dismissing onboarding pill should hide it');
+
+    // Polar axis lock toggle via projected pole handle.
+    const poleHandle = page.locator('.polar-axis-handle:visible').first();
+    if (await poleHandle.count()) {
+      assert.equal(await page.locator('canvas[data-ready="true"]').getAttribute('data-axis-locked'), 'false');
+      await poleHandle.click();
+      assert.equal(await page.locator('canvas[data-ready="true"]').getAttribute('data-axis-locked'), 'true', 'Clicking polar axis handle should lock the rotation axis');
+      await poleHandle.click();
+      assert.equal(await page.locator('canvas[data-ready="true"]').getAttribute('data-axis-locked'), 'false', 'Clicking polar axis handle again should unlock the axis');
+    }
+
     await verifyGlobeDrag(page);
     await verifyDesktopSourceFilter(page);
 
@@ -618,7 +634,7 @@ async function run() {
     // Sources & Help modal smoke checks + Help -> WaitlistSatellite linkage
     await page.locator('.topbar-tools .icon-button').nth(2).click();
     await page.waitForSelector('.modal--sources');
-    assert.equal(await page.locator('.modal--sources dl.data-edition > div').count(), 3, 'Expected 3-column summary metrics in Sources modal');
+    assert.equal(await page.locator('.modal--sources dl.data-edition > div').count(), 4, 'Expected 4 summary metrics in Sources modal (including auto-refresh cadence)');
     await verifyModalNoOverflow(page, 'desktop-sources');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.modal').count(), 0, 'Escape should close Sources modal');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { discoverFeedUrl, parseJsonFeed, parseSource } from '../scripts/adapters.mjs';
-import { assertSafePublicUrl, isBlockedIp, resolveAndParseFeed } from '../scripts/companion.mjs';
+import { assertSafePublicUrl, fetchSafePublicText, isBlockedIp, resolveAndParseFeed } from '../scripts/companion.mjs';
 
 test('companion SSRF guard blocks loopback, private, link-local, and non-public DNS targets', async () => {
   for (const ip of ['127.0.0.1', '10.0.0.5', '172.16.1.1', '192.168.1.10', '169.254.169.254', '::1', 'fe80::1', 'fc00::1', '::ffff:127.0.0.1']) {
@@ -70,4 +70,55 @@ test('companion EONET subscriptions keep feed identity and declared publisher ge
   assert.deepEqual(event.locations.map(place => place.relation), ['event', 'publisher']);
   assert.equal(event.locations[0].lat, 3);
   assert.equal(event.locations[1].lat, 0);
+});
+
+test('fetchSafePublicText blocks 302 redirects to private/metadata IPs, excess redirects, XXE, and >4MiB bodies', async () => {
+  const publicDns = async () => [{ address: '93.184.216.34' }];
+
+  for (const evilTarget of ['http://127.0.0.1:8080/admin', 'http://169.254.169.254/latest/meta-data/']) {
+    await assert.rejects(
+      () => fetchSafePublicText('https://example.org/start', {
+        lookup: publicDns,
+        fetchImpl: async () => new Response(null, { status: 302, headers: { location: evilTarget } }),
+      }),
+      /HTTPS|内网|本地|非公网/,
+    );
+  }
+
+  await assert.rejects(
+    () => fetchSafePublicText('https://example.org/loop', {
+      lookup: publicDns,
+      fetchImpl: async () => new Response(null, { status: 302, headers: { location: 'https://example.org/loop' } }),
+    }),
+    /重定向次数过多/,
+  );
+
+  await assert.rejects(
+    () => fetchSafePublicText('https://example.org/xxe.xml', {
+      lookup: publicDns,
+      fetchImpl: async () => new Response('<!DOCTYPE rss [<!ENTITY bomb "x">]><rss/>', {
+        status: 200,
+        headers: { 'content-type': 'application/xml' },
+      }),
+    }),
+    /ENTITY|DOCTYPE/,
+  );
+
+  await assert.rejects(
+    () => fetchSafePublicText('https://example.org/huge.xml', {
+      lookup: publicDns,
+      maxBytes: 128,
+      fetchImpl: async () => new Response('x'.repeat(256), { status: 200 }),
+    }),
+    /上限/,
+  );
+
+  const ok = await fetchSafePublicText('https://example.org/ok.xml', {
+    lookup: publicDns,
+    fetchImpl: async () => new Response('<rss version="2.0"><channel/></rss>', {
+      status: 200,
+      headers: { 'content-type': 'application/rss+xml' },
+    }),
+  });
+  assert.match(ok, /<rss/);
 });

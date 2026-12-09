@@ -4,8 +4,11 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
-  Line,
-  LineBasicMaterial,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  Mesh,
+  Points,
   ShaderMaterial,
 } from 'three';
 import type { ThemeId } from '../domain.ts';
@@ -15,6 +18,11 @@ import {
   dustVertexShader,
   landFragmentShader,
   landVertexShader,
+  orbitDustVertexShader,
+  orbitRingFragmentShader,
+  orbitRingVertexShader,
+  polarAxisFragmentShader,
+  polarAxisVertexShader,
   starFragmentShader,
   starVertexShader,
 } from './shaders.ts';
@@ -41,7 +49,10 @@ export const DEFAULT_YAW_Y = -2.75;
 
 const LAND_COLOR = new Color('#efe5d2');
 const DUST_COLOR = new Color('#6f9b96');
-const ORBIT_COLOR = '#4c6260';
+const ORBIT_COLOR = new Color('#7bb0a9');
+const ORBIT_ACCENT = new Color('#d8b786');
+const AXIS_COLOR = new Color('#85b3ad');
+const AXIS_LOCK_COLOR = new Color('#e4be82');
 const STAR_WARM = new Color('#e6dbc3');
 const STAR_COOL = new Color('#a9c8cd');
 
@@ -139,18 +150,8 @@ export function eventSeed(key: string): number {
   return stableUnit(key, 17);
 }
 
-const ORBIT_TILT_X = 0.86;
-const ORBIT_ROLL_Z = -0.18;
-
 export function globalOrbitPoint(angle: number): [number, number, number] {
-  const x0 = Math.cos(angle) * ORBIT_RADIUS;
-  const y0 = Math.sin(angle) * ORBIT_RADIUS;
-  const z0 = ORBIT_Z + Math.sin(angle * 2) * 0.025;
-  const y1 = y0 * Math.cos(ORBIT_TILT_X) - z0 * Math.sin(ORBIT_TILT_X);
-  const z1 = y0 * Math.sin(ORBIT_TILT_X) + z0 * Math.cos(ORBIT_TILT_X);
-  const cosRoll = Math.cos(ORBIT_ROLL_Z);
-  const sinRoll = Math.sin(ORBIT_ROLL_Z);
-  return [x0 * cosRoll - y1 * sinRoll, x0 * sinRoll + y1 * cosRoll, z1];
+  return [Math.cos(angle) * ORBIT_RADIUS, 0, Math.sin(angle) * ORBIT_RADIUS];
 }
 
 interface LandBuffers {
@@ -397,34 +398,168 @@ export function buildStars(count = 520): StarBuild {
 }
 
 export interface OrbitBuild {
-  line: Line;
-  material: LineBasicMaterial;
+  group: Group;
+  uniforms: {
+    uTime: { value: number };
+    uOpacity: { value: number };
+    uReducedMotion: { value: number };
+  };
+  dustUniforms: {
+    uPixelRatio: { value: number };
+    uCameraDistance: { value: number };
+    uOpacity: { value: number };
+  };
 }
 
 export function buildOrbit(): OrbitBuild {
-  const segments = 220;
-  const positions = new Float32Array((segments + 1) * 3);
+  const group = new Group();
+  const segments = 240;
+  const halfWidth = 0.036;
+  const innerR = ORBIT_RADIUS - halfWidth;
+  const outerR = ORBIT_RADIUS + halfWidth;
+  const positions = new Float32Array((segments + 1) * 2 * 3);
+  const uvs = new Float32Array((segments + 1) * 2 * 2);
+  const indices: number[] = [];
+
   for (let i = 0; i <= segments; i++) {
-    const angle = (i / segments) * TAU;
-    const pi = i * 3;
-    const [x, y, z] = globalOrbitPoint(angle);
-    positions[pi] = x;
-    positions[pi + 1] = y;
-    positions[pi + 2] = z;
+    const t = i / segments;
+    const angle = t * TAU;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const vIdx = i * 2;
+    positions[vIdx * 3] = cos * innerR;
+    positions[vIdx * 3 + 1] = 0;
+    positions[vIdx * 3 + 2] = sin * innerR;
+    uvs[vIdx * 2] = t;
+    uvs[vIdx * 2 + 1] = 0;
+
+    positions[(vIdx + 1) * 3] = cos * outerR;
+    positions[(vIdx + 1) * 3 + 1] = 0;
+    positions[(vIdx + 1) * 3 + 2] = sin * outerR;
+    uvs[(vIdx + 1) * 2] = t;
+    uvs[(vIdx + 1) * 2 + 1] = 1;
+
+    if (i < segments) {
+      const a = vIdx;
+      const b = vIdx + 1;
+      const c = vIdx + 2;
+      const d = vIdx + 3;
+      indices.push(a, b, c, b, d, c);
+    }
   }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  const material = new LineBasicMaterial({
-    color: ORBIT_COLOR,
+
+  const ringGeo = new BufferGeometry();
+  ringGeo.setAttribute('position', new BufferAttribute(positions, 3));
+  ringGeo.setAttribute('uv', new BufferAttribute(uvs, 2));
+  ringGeo.setIndex(indices);
+
+  const uniforms = {
+    uTime: { value: 0 },
+    uOpacity: { value: 0 },
+    uReducedMotion: { value: 0 },
+    uColor: { value: ORBIT_COLOR.clone() },
+    uAccentColor: { value: ORBIT_ACCENT.clone() },
+  };
+  const ringMat = new ShaderMaterial({
+    uniforms,
+    vertexShader: orbitRingVertexShader,
+    fragmentShader: orbitRingFragmentShader,
     transparent: true,
-    opacity: 0.20,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+  });
+  const ringMesh = new Mesh(ringGeo, ringMat);
+  ringMesh.frustumCulled = false;
+  ringMesh.renderOrder = 1;
+  group.add(ringMesh);
+
+  const dustCount = 240;
+  const dPositions = new Float32Array(dustCount * 3);
+  const dColors = new Float32Array(dustCount * 3);
+  const dSizes = new Float32Array(dustCount);
+  for (let i = 0; i < dustCount; i++) {
+    const angle = pseudoRandom(i * 5 + 11) * TAU;
+    const radius = ORBIT_RADIUS + (pseudoRandom(i * 5 + 12) - 0.5) * 0.078;
+    const y = (pseudoRandom(i * 5 + 13) - 0.5) * 0.022;
+    const pi = i * 3;
+    dPositions[pi] = Math.cos(angle) * radius;
+    dPositions[pi + 1] = y;
+    dPositions[pi + 2] = Math.sin(angle) * radius;
+
+    const warm = pseudoRandom(i * 5 + 14) > 0.72;
+    const tint = warm ? ORBIT_ACCENT : ORBIT_COLOR;
+    const bright = 0.45 + pseudoRandom(i * 5 + 15) * 0.55;
+    dColors[pi] = tint.r * bright;
+    dColors[pi + 1] = tint.g * bright;
+    dColors[pi + 2] = tint.b * bright;
+    dSizes[i] = 0.65 + pseudoRandom(i * 5 + 16) * 0.95;
+  }
+  const dustGeo = new BufferGeometry();
+  dustGeo.setAttribute('position', new BufferAttribute(dPositions, 3));
+  dustGeo.setAttribute('aColor', new BufferAttribute(dColors, 3));
+  dustGeo.setAttribute('aSize', new BufferAttribute(dSizes, 1));
+  const dustUniforms = {
+    uPixelRatio: { value: 1 },
+    uCameraDistance: { value: 4.3 },
+    uOpacity: { value: 0 },
+  };
+  const dustMat = new ShaderMaterial({
+    uniforms: dustUniforms,
+    vertexShader: orbitDustVertexShader,
+    fragmentShader: dustFragmentShader,
+    transparent: true,
     depthWrite: false,
     blending: AdditiveBlending,
   });
-  const line = new Line(geometry, material);
-  line.frustumCulled = false;
-  line.renderOrder = 1;
-  return { line, material };
+  const dustPoints = new Points(dustGeo, dustMat);
+  dustPoints.frustumCulled = false;
+  dustPoints.renderOrder = 1;
+  group.add(dustPoints);
+
+  return { group, uniforms, dustUniforms };
+}
+
+export const POLAR_AXIS_BASE_HALF_LENGTH = 1.24;
+export const POLAR_AXIS_LOCKED_HALF_LENGTH = 1.36;
+
+export interface PolarAxisBuild {
+  group: Group;
+  uniforms: {
+    uLength: { value: number };
+    uLock: { value: number };
+    uOpacity: { value: number };
+    uHover: { value: number };
+    uColor: { value: Color };
+    uLockColor: { value: Color };
+  };
+}
+
+export function buildPolarAxis(): PolarAxisBuild {
+  const group = new Group();
+  const geometry = new CylinderGeometry(0.0046, 0.0046, 2.0, 8, 24, true);
+  const uniforms = {
+    uLength: { value: POLAR_AXIS_BASE_HALF_LENGTH },
+    uLock: { value: 0 },
+    uOpacity: { value: 0 },
+    uHover: { value: 0 },
+    uColor: { value: AXIS_COLOR.clone() },
+    uLockColor: { value: AXIS_LOCK_COLOR.clone() },
+  };
+  const material = new ShaderMaterial({
+    uniforms,
+    vertexShader: polarAxisVertexShader,
+    fragmentShader: polarAxisFragmentShader,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+  });
+  const rod = new Mesh(geometry, material);
+  rod.frustumCulled = false;
+  rod.renderOrder = 2;
+  group.add(rod);
+  return { group, uniforms };
 }
 
 export function disposeNode(node: unknown): void {

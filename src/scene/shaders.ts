@@ -171,9 +171,6 @@ void main() {
   );
 
   vec4 worldPosition = modelMatrix * vec4(p, 1.0);
-  if (aCull < 0.5) {
-    worldPosition = vec4(mix(p, worldPosition.xyz, eased), 1.0);
-  }
   vec4 mvPosition = viewMatrix * worldPosition;
   vec3 viewDirection = normalize(cameraPosition - worldPosition.xyz);
   vec3 sphereNormal = normalize(worldPosition.xyz - modelMatrix[3].xyz);
@@ -455,6 +452,114 @@ void main() {
   float alpha = fade * baseSoft * horizonFade * pulse * uOpacity * 0.68;
   if (alpha < 0.004) discard;
   vec3 col = mix(vColor, vec3(0.95, 0.98, 0.99), pow(1.0 - h, 3.2) * 0.45);
+  gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+export const orbitRingVertexShader = /* glsl */ `
+varying vec2 vUv;
+
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+export const orbitRingFragmentShader = /* glsl */ `
+precision highp float;
+
+uniform float uTime;
+uniform float uOpacity;
+uniform float uReducedMotion;
+uniform vec3 uColor;
+uniform vec3 uAccentColor;
+
+varying vec2 vUv;
+
+const float TAU = 6.28318530718;
+
+void main() {
+  float d = abs(vUv.y - 0.5) * 2.0;
+  float edgeMask = smoothstep(1.0, 0.70, d);
+  if (edgeMask <= 0.001) discard;
+
+  float core = exp(-d * d * 20.0);
+  float halo = exp(-d * d * 4.0) * 0.56;
+
+  float theta = vUv.x * TAU;
+  float phase = theta - uTime * (1.0 - uReducedMotion) * 0.05;
+  float bandA = 0.68 + 0.22 * sin(phase * 3.0 + 0.6) + 0.14 * cos(phase * 7.0 - 1.3);
+  float bandB = 0.86 + 0.14 * sin(phase * 13.0 + d * 3.2);
+  float cassiniGap = 1.0 - 0.26 * exp(-pow((d - 0.34) * 7.5, 2.0));
+  float alpha = clamp((core + halo) * bandA * bandB * cassiniGap * edgeMask, 0.0, 1.0) * uOpacity;
+  if (alpha < 0.003) discard;
+
+  float warmMix = clamp(smoothstep(0.55, 1.0, sin(phase * 5.0 + 1.1) * 0.5 + 0.5) * 0.32 + core * 0.18, 0.0, 1.0);
+  vec3 col = mix(uColor, uAccentColor, warmMix);
+  gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+export const orbitDustVertexShader = /* glsl */ `
+uniform float uPixelRatio;
+uniform float uCameraDistance;
+uniform float uOpacity;
+
+attribute vec3 aColor;
+attribute float aSize;
+
+varying vec3 vColor;
+varying float vAlpha;
+
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  float size = 1.55 * aSize * (uCameraDistance / max(0.8, -mvPosition.z)) * uPixelRatio;
+  gl_PointSize = clamp(size, 1.0, 4.5 * uPixelRatio);
+  vColor = aColor;
+  vAlpha = uOpacity * 0.65;
+  gl_Position = projectionMatrix * mvPosition;
+}
+`;
+
+export const polarAxisVertexShader = /* glsl */ `
+uniform float uLength;
+
+varying float vAxisY;
+
+void main() {
+  vAxisY = position.y;
+  vec3 pos = vec3(position.x, position.y * uLength, position.z);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+}
+`;
+
+export const polarAxisFragmentShader = /* glsl */ `
+precision highp float;
+
+uniform float uLength;
+uniform float uLock;
+uniform float uOpacity;
+uniform float uHover;
+uniform vec3 uColor;
+uniform vec3 uLockColor;
+
+varying float vAxisY;
+
+void main() {
+  float r = abs(vAxisY) * uLength;
+  float interior = mix(0.16, 1.0, smoothstep(0.95, 1.02, r));
+  float tipTaper = smoothstep(uLength, uLength - 0.075, r);
+  float isNorth = step(0.0, vAxisY);
+  float hoverMatch = (uHover > 0.5 && isNorth > 0.5) || (uHover < -0.5 && isNorth < 0.5) ? 1.0 : 0.0;
+  float boost = 1.0 + hoverMatch * 0.38 + uLock * 0.26;
+  float alpha = clamp(interior * tipTaper * uOpacity * (0.58 + uLock * 0.28 + hoverMatch * 0.14), 0.0, 1.0);
+  if (alpha < 0.003) discard;
+
+  vec3 col = mix(uColor, uLockColor, clamp(uLock * 0.85 + hoverMatch * 0.25, 0.0, 1.0)) * boost;
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

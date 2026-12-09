@@ -42,6 +42,9 @@ export type FetchCustomResult =
   | { ok: false; corsBlocked: boolean; message: string; errorCode?: FetchCustomErrorCode };
 
 export const CUSTOM_STORAGE_KEY = 'atlas-custom-sources-v1';
+export const MAX_OPML_BYTES = 512 * 1024;
+export const MAX_OPML_ENTRIES = 100;
+export const MAX_CUSTOM_SOURCES = 50;
 const MAX_FETCH_BYTES = 4 * 1024 * 1024;
 const TRACKING_PARAMS = new Set([
   'fbclid', 'gclid', 'dclid', 'mc_cid', 'mc_eid', '_hsenc', '_hsmi', 'igshid', 'ref_src', 'ref_url', 'cmpid',
@@ -446,11 +449,23 @@ export function parseBrowserFeed(
   return { feedTitle, detectedFormat: 'feed', sourceStatus: makeSourceStatus(config, feedTitle, events.length), events };
 }
 
+export function validateOpmlInput(xml: string): { ok: true } | { ok: false; code: 'too-large' | 'unsafe-xml' } {
+  if (typeof xml !== 'string') return { ok: true };
+  if (xml.length > MAX_OPML_BYTES) return { ok: false, code: 'too-large' };
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(xml)) return { ok: false, code: 'unsafe-xml' };
+  return { ok: true };
+}
+
 /**
  * Parses an OPML 1.0/2.0 subscription list, turning nested folder titles into board tags.
  */
 export function parseOpml(xml: string): OpmlEntry[] {
-  if (typeof xml !== 'string' || !/<opml\b/i.test(xml)) return [];
+  if (typeof xml !== 'string') return [];
+  const check = validateOpmlInput(xml);
+  if (!check.ok) {
+    throw new Error(check.code === 'too-large' ? 'OPML exceeds 512 KB limit.' : 'OPML contains disallowed DOCTYPE or ENTITY declarations.');
+  }
+  if (!/<opml\b/i.test(xml)) return [];
   const entries: OpmlEntry[] = [];
   const seen = new Set<string>();
   const folderStack: string[] = [];
@@ -468,6 +483,7 @@ export function parseOpml(xml: string): OpmlEntry[] {
       seen.add(xmlUrl);
       const tag = normalizeTag(folderStack[folderStack.length - 1] ?? readAttr(attrs, 'category'));
       entries.push({ name: label || new URL(xmlUrl).hostname, url: xmlUrl, tag });
+      if (entries.length >= MAX_OPML_ENTRIES) break;
     }
     if (!selfClosing) {
       folderStack.push(xmlUrl ? folderStack[folderStack.length - 1] ?? '' : label);

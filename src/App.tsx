@@ -399,6 +399,16 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
   </section>;
 }
 
+const ONBOARDING_DISMISSED_KEY = 'roche-onboarding-dismissed-v1';
+
+function getInitialOnboardingDismissed(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(ONBOARDING_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function railDefaultOpen() {
   return !matchMedia('(max-width: 760px)').matches;
 }
@@ -446,6 +456,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [mobileViewport, setMobileViewport] = useState(() => matchMedia('(max-width: 760px)').matches);
   const [zoomSubdued, setZoomSubdued] = useState(false);
   const [chromeOverride, setChromeOverride] = useState<'shown' | 'hidden' | null>(null);
+  const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(getInitialOnboardingDismissed);
   const restoreSceneView = useRef(!!(initialRegion || selectedId));
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
@@ -462,6 +473,15 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const activePeriod = isReleaseTrack ? releasePeriod : period;
 
   const openRail = useCallback(() => setRailOpen(true), []);
+
+  const dismissOnboarding = useCallback(() => {
+    setOnboardingDismissed(true);
+    try {
+      window.localStorage.setItem(ONBOARDING_DISMISSED_KEY, '1');
+    } catch {
+      // Ignore storage failures in private modes.
+    }
+  }, []);
 
   const updateReading = useCallback((update: (state: ReadingState) => ReadingState) => {
     setReadingState(current => {
@@ -1021,7 +1041,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         ? <button type="button" className="unlocated-entry" aria-controls="dispatch-rail" data-tooltip={t.footer.unlocatedTip} onClick={() => { setEventGroup({ kind: 'unlocated' }); openRail(); }}>◌ {t.footer.global} {unlocatedEvents.length}</button>
         : <i className="footnote-legend">◌ {t.footer.global} {unlocatedEvents.length}</i>}</span>
       <div className="footnote-meta">
-        <span className="snapshot-badge"><i />{t.chrome.snapshotBadge}</span>
+        <span className="snapshot-badge" data-tooltip={t.chrome.snapshotBadgeTip}><i />{t.chrome.snapshotBadge}</span>
         <button type="button" data-tooltip={t.footer.sourcesTip} onClick={() => setSourcesOpen(true)}>{t.footer.snapshot} {formatLocaleDate(activeSnapshot.generatedAt, locale, true)} UTC <span>↗</span></button>
       </div>
     </footer>
@@ -1039,6 +1059,14 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </button>
     )}
     <div className="gesture-hint"><span>{t.gesture.drag}</span><i />{t.gesture.zoom}<i />{t.gesture.click}</div>
+    {!onboardingDismissed && !sceneError && sceneReady && layout === 'globe' && !selectedEvent && !searchOpen && !sourcesOpen && !studioOpen && !helpOpen && !waitlistOpen && !langHubOpen && !mobileChromeHidden && !(mobileViewport && railOpen) && !(placeCount === 0 && filtered.length > 0) && (
+      <div className="onboarding-pill" role="region" aria-label={t.onboarding.text}>
+        <span className="onboarding-dot" aria-hidden="true" />
+        <span className="onboarding-text">{t.onboarding.text}</span>
+        <button type="button" className="onboarding-action" onClick={() => { dismissOnboarding(); setStudioOpen(true); }}>{t.onboarding.addAction}</button>
+        <button type="button" className="onboarding-dismiss" aria-label={t.onboarding.dismissAria} onClick={dismissOnboarding}><AnimatedIcon name="close" size={12} /></button>
+      </div>
+    )}
     {layout === 'globe' && filtered.length > 0 && placeCount === 0 && !selectedEvent && !sceneError && (
       <div className="globe-unlocated-banner" role="status">
         <span className="globe-unlocated-icon" aria-hidden="true">◌</span>
@@ -1059,6 +1087,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <p className="modal-lede">{t.sources.lede}</p>
       <dl className="data-edition">
         <div><dt>{t.sources.snapshotUtc}</dt><dd><time dateTime={activeSnapshot.generatedAt}>{formatUtcStamp(activeSnapshot.generatedAt, locale, true)}</time></dd></div>
+        <div><dt>{t.sources.refreshScheduleLabel}</dt><dd>{t.sources.refreshScheduleValue}</dd></div>
         <div><dt>{t.sources.totalDispatches}</dt><dd>{activeSnapshot.events.length.toLocaleString(locale)}</dd></div>
         <div><dt>{t.sources.healthySources}</dt><dd>{sourceOk.toLocaleString(locale)}</dd></div>
       </dl>

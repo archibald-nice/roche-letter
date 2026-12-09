@@ -6,6 +6,8 @@ import {
   exportOpml,
   exportSourcesCatalog,
   isPrivateOrLanHost,
+  MAX_OPML_BYTES,
+  MAX_OPML_ENTRIES,
   parseBrowserFeed,
   parseOpml,
   runWithConcurrency,
@@ -202,4 +204,19 @@ test('runWithConcurrency bounds active workers and preserves result order', asyn
   });
   assert.ok(peak <= 3 && peak >= 2, `expected bounded concurrency <= 3, saw peak=${peak}`);
   assert.deepEqual(results, [20, 41, 62, 83, 104, 125]);
+});
+
+test('parseOpml rejects oversized input, XML ENTITY/DOCTYPE declarations, and caps entries at 100', () => {
+  assert.throws(
+    () => parseOpml(`<opml version="2.0"><body>${'a'.repeat(MAX_OPML_BYTES + 1)}</body></opml>`),
+    /512 KB/,
+  );
+  assert.throws(
+    () => parseOpml('<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><opml version="2.0"><body/></opml>'),
+    /DOCTYPE|ENTITY/,
+  );
+
+  const outlines = Array.from({ length: 120 }, (_, i) => `<outline text="Feed ${i}" type="rss" xmlUrl="https://example.org/${i}.xml" />`).join('\n');
+  const entries = parseOpml(`<opml version="2.0"><body>${outlines}</body></opml>`);
+  assert.equal(entries.length, MAX_OPML_ENTRIES);
 });

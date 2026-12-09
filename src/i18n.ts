@@ -55,6 +55,7 @@ const zh = {
       tech: '切换到科技板',
     },
     snapshotBadge: '离线资讯',
+    snapshotBadgeTip: '公共演示每日两次自动刷新（06:00 & 21:00 CST / 13:00 & 22:00 UTC）；点击右上角 + 可在本机随时直连与手动刷新你的个人信源。',
     waitlist: '云端候补',
     waitlistTip: '加入 Roche Cloud 候补名单（云同步、AI 地理落点、时光机）',
     addSource: '接入信源',
@@ -251,6 +252,8 @@ const zh = {
     snapshotUtc: '快照时间（UTC）',
     totalDispatches: '资讯总数',
     healthySources: '采集成功的信源',
+    refreshScheduleLabel: '自动更新频率',
+    refreshScheduleValue: '每日 2 次（06:00 & 21:00 CST）',
     recordSummary: (events: number, sources: number) => `${events} 条记录 · ${sources} 个信源最近采集成功`,
     count: (count: number) => `${count} 条`,
     retained: (count: number) => `保留 ${count} 条旧记录`,
@@ -399,6 +402,17 @@ const zh = {
     openHint: (group: boolean): string => group ? '。按回车查看。' : '。按回车打开。',
     tooltip: (name: string, group: boolean) => `${group ? '查看线索' : '阅读资讯'} · ${name}`,
   },
+  axis: {
+    lockTip: '点击或向外拉出以锁定自转轴（防上下偏转眩晕）',
+    unlockTip: '点击或向内推回以解锁自由旋转',
+    lockAria: '锁定地球南北极自转轴',
+    unlockAria: '解锁地球南北极自转轴，恢复自由旋转',
+  },
+  onboarding: {
+    text: '拖转球体或轻触极轴防晕 · 点亮标点读简报 · 接入你的 RSS / OPML',
+    addAction: '+ 接入个人信源',
+    dismissAria: '关闭引导提示',
+  },
   studio: {
     title: '接入你的信源，组装私人洛希来信。',
     lede: '支持标准开放订阅格式；有坐标的源自动落点，无坐标的源也可手动标注发布机构位置或留在「全球／未定位」。',
@@ -494,6 +508,9 @@ const zh = {
     savedConfigOk: (name: string) => `已将「${name}」保存为配置，可导出至 sources.json。`,
     opmlEmpty: '未在 OPML 中找到有效的订阅地址（支持 HTTPS 或本地/局域网 HTTP）。',
     opmlSaved: (count: number) => `已导入 ${count} 个订阅配置。`,
+    errOpmlTooLarge: 'OPML 文件或内容超过 512 KB 安全上限，已拦截。',
+    errOpmlUnsafe: '检测到不安全的 XML 实体声明（DOCTYPE/ENTITY），已拒绝解析。',
+    errMaxCustomSources: (limit: number) => `当前浏览器最多保存 ${limit} 个自定义信源，请先清理闲置条目或导出备份。`,
   },
 };
 
@@ -539,6 +556,7 @@ const en: Messages = {
       tech: 'Switch to the technology board',
     },
     snapshotBadge: 'Offline edition',
+    snapshotBadgeTip: 'Public snapshots auto-refresh twice daily (13:00 & 22:00 UTC). Click + in the top bar anytime to connect & refresh personal feeds locally.',
     waitlist: 'Cloud',
     waitlistTip: 'Join the Roche Cloud waitlist (hosted sync, AI geo-evidence, Time Machine)',
     addSource: 'Add source',
@@ -735,6 +753,8 @@ const en: Messages = {
     snapshotUtc: 'Snapshot (UTC)',
     totalDispatches: 'Total dispatches',
     healthySources: 'Healthy sources',
+    refreshScheduleLabel: 'Auto-refresh cadence',
+    refreshScheduleValue: 'Twice daily (13:00 & 22:00 UTC)',
     recordSummary: (events: number, sources: number) => `${events} ${events === 1 ? 'record' : 'records'} · ${sources} ${sources === 1 ? 'source' : 'sources'} last fetched successfully`,
     count: (count: number) => `${count} ${count === 1 ? 'record' : 'records'}`,
     retained: (count: number) => `Retained ${count} older ${count === 1 ? 'record' : 'records'}`,
@@ -883,6 +903,17 @@ const en: Messages = {
     openHint: (group: boolean) => group ? '. Press Enter to view.' : '. Press Enter to open.',
     tooltip: (name: string, group: boolean) => `${group ? 'View events' : 'Read event'} · ${name}`,
   },
+  axis: {
+    lockTip: 'Click or pull outward to lock the polar axis (yaw-only spin)',
+    unlockTip: 'Click or push inward to unlock free 3D rotation',
+    lockAria: 'Lock polar spin axis',
+    unlockAria: 'Unlock polar spin axis for free rotation',
+  },
+  onboarding: {
+    text: 'Drag globe or lock polar axis · Tap pins to read · Connect your RSS / OPML',
+    addAction: '+ Connect feeds',
+    dismissAria: 'Dismiss quick guide',
+  },
   studio: {
     title: 'Bring your own feeds. Build a personal Roche Letter.',
     lede: 'Supports open syndication standards. Geo-tagged feeds pin automatically; non-geo feeds stay global unless you declare a publisher location.',
@@ -978,6 +1009,9 @@ const en: Messages = {
     savedConfigOk: (name: string) => `Saved “${name}” as config for export or companion refresh.`,
     opmlEmpty: 'No valid HTTPS or local HTTP feeds found in this OPML.',
     opmlSaved: (count: number) => `Imported ${count} feed configurations.`,
+    errOpmlTooLarge: 'OPML input exceeds the 512 KB safety limit and was blocked.',
+    errOpmlUnsafe: 'Unsafe XML DOCTYPE or ENTITY declarations detected and rejected.',
+    errMaxCustomSources: (limit: number) => `At most ${limit} custom feeds can be stored in this browser. Remove unused feeds or export first.`,
   },
 };
 

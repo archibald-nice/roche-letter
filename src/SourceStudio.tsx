@@ -9,9 +9,12 @@ import {
   configToCatalogEntry,
   exportOpml,
   exportSourcesCatalog,
+  MAX_CUSTOM_SOURCES,
+  MAX_OPML_BYTES,
   parseOpml,
   runWithConcurrency,
   tryFetchCustomFeed,
+  validateOpmlInput,
 } from './customFeeds';
 import type { CustomFeedFormat, CustomFeedState, CustomSourceConfig, FetchCustomResult, OpmlEntry } from './customFeeds';
 import { messages, themeLabel } from './i18n';
@@ -265,6 +268,10 @@ export function SourceStudio({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!editingId && customState.configs.length >= MAX_CUSTOM_SOURCES) {
+      setStatusMsg({ kind: 'err', text: s.errMaxCustomSources(MAX_CUSTOM_SOURCES) });
+      return;
+    }
     const cfg = buildConfig(editOverride);
     if (cfg) await connectConfig(cfg, true);
   };
@@ -278,6 +285,10 @@ export function SourceStudio({
   };
 
   const handlePreset = async (preset: StudioPreset) => {
+    if (customState.configs.length >= MAX_CUSTOM_SOURCES) {
+      setStatusMsg({ kind: 'err', text: s.errMaxCustomSources(MAX_CUSTOM_SOURCES) });
+      return;
+    }
     const { label: name, ...fields } = preset;
     const cfg: CustomSourceConfig = { ...fields, name, maxEvents: 15 };
     populateForm(cfg);
@@ -324,6 +335,13 @@ export function SourceStudio({
   };
 
   const handleParseOpml = (raw = opmlText) => {
+    const check = validateOpmlInput(raw);
+    if (!check.ok) {
+      setOpmlEntries([]);
+      setOpmlSelected(new Set());
+      setStatusMsg({ kind: 'err', text: check.code === 'too-large' ? s.errOpmlTooLarge : s.errOpmlUnsafe });
+      return;
+    }
     const list = parseOpml(raw);
     setOpmlEntries(list);
     setOpmlSelected(new Set(list.map(item => item.url)));
@@ -335,6 +353,10 @@ export function SourceStudio({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    if (file.size > MAX_OPML_BYTES) {
+      setStatusMsg({ kind: 'err', text: s.errOpmlTooLarge });
+      return;
+    }
     const text = await file.text();
     setOpmlText(text);
     handleParseOpml(text);
@@ -343,6 +365,12 @@ export function SourceStudio({
   const saveOpmlSelection = async (tryFetch: boolean) => {
     const chosen = opmlEntries.filter(item => opmlSelected.has(item.url));
     if (!chosen.length) return;
+    const existingUrls = new Set(customState.configs.map(cfg => cfg.url));
+    const newCount = chosen.filter(item => !existingUrls.has(item.url)).length;
+    if (customState.configs.length + newCount > MAX_CUSTOM_SOURCES) {
+      setStatusMsg({ kind: 'err', text: s.errMaxCustomSources(MAX_CUSTOM_SOURCES) });
+      return;
+    }
     const signal = requests.current?.signal;
     setBusy(true);
     setStatusMsg(null);

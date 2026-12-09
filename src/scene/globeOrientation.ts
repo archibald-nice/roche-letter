@@ -4,7 +4,7 @@ export interface GlobeOrientation {
 }
 
 export const MAX_GLOBE_PITCH = (74 * Math.PI) / 180;
-export const DEFAULT_GLOBE_PITCH = 0.16;
+export const DEFAULT_GLOBE_PITCH = 0.23;
 export const DEFAULT_GLOBE_YAW = -2.75;
 export const INITIAL_AUTO_ROTATE_DELAY = 1200;
 export const AUTO_ROTATE_RAMP_MS = 1200;
@@ -41,10 +41,11 @@ export function applyDragToOrientation(
   current: GlobeOrientation,
   deltaPitch: number,
   deltaYaw: number,
+  axisLocked = false,
 ): { orientation: GlobeOrientation; clampedPitch: boolean } {
-  const rawPitch = current.pitch + deltaPitch;
+  const rawPitch = axisLocked ? current.pitch : current.pitch + deltaPitch;
   const pitch = clampGlobePitch(rawPitch);
-  const clampedPitch = pitch !== rawPitch;
+  const clampedPitch = !axisLocked && pitch !== rawPitch;
   const yaw = wrapAngle(current.yaw + deltaYaw);
   return {
     orientation: { pitch, yaw },

@@ -42,6 +42,13 @@ test('pitch clamping respects +/-74 degrees and reports clampedPitch', () => {
   assert.ok(Math.abs(mid.orientation.pitch - 0.15) < 1e-12);
 });
 
+test('axis-locked dragging keeps pitch fixed and updates yaw freely', () => {
+  const locked = applyDragToOrientation({ pitch: 0.23, yaw: 0.5 }, 0.42, -0.35, true);
+  assert.equal(locked.clampedPitch, false);
+  assert.equal(locked.orientation.pitch, 0.23);
+  assert.ok(Math.abs(locked.orientation.yaw - 0.15) < 1e-12);
+});
+
 test('extractOrientationFromQuaternion round-trips North-Up XYZ quaternions', () => {
   const euler = new Euler();
   const quat = new Quaternion();

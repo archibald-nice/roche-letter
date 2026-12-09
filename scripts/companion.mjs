@@ -4,12 +4,16 @@ import net from 'node:net';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { canonicalizeUrl, discoverFeedUrl, fetchText, parseSource } from './adapters.mjs';
+import { canonicalizeUrl, discoverFeedUrl, parseSource } from './adapters.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.ATLAS_COMPANION_PORT || 5174);
 const MAX_JSON_BODY = 64 * 1024;
+const MAX_FEED_BYTES = 4 * 1024 * 1024;
+const MAX_REDIRECTS = 3;
+const COMPANION_TIMEOUT_MS = 15_000;
+const BLOCKED_CONTENT_TYPE = /^(?:image|audio|video)\/|application\/(?:octet-stream|zip|x-msdownload|pdf|x-executable)/i;
 
 /**
  * Returns true if an IPv4 or IPv6 address belongs to loopback, private, link-local, or reserved ranges.
@@ -63,11 +67,83 @@ export async function assertSafePublicUrl(rawUrl, lookupFn = dns.lookup) {
 }
 
 /**
+ * Fetches a public feed safely with per-hop SSRF re-validation on redirects,
+ * streaming size limits, dangerous Content-Type rejection, and XXE guardrails.
+ */
+export async function fetchSafePublicText(rawUrl, options = {}) {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  const lookupFn = options.lookup ?? dns.lookup;
+  const timeoutMs = options.timeoutMs ?? COMPANION_TIMEOUT_MS;
+  const maxBytes = options.maxBytes ?? MAX_FEED_BYTES;
+  let currentUrl = await assertSafePublicUrl(rawUrl, lookupFn);
+  const deadline = AbortSignal.timeout(timeoutMs);
+
+  let response;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    response = await fetchImpl(currentUrl, {
+      redirect: 'manual',
+      signal: deadline,
+      headers: {
+        'user-agent': 'RocheLetterCompanion/1.0 (+https://github.com/archibald-nice/roche-letter)',
+        accept: 'application/json, application/xml;q=0.9, text/xml;q=0.8, text/html;q=0.7, */*;q=0.5',
+      },
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers?.get?.('location');
+      if (!location) throw new Error(`HTTP ${response.status} 重定向缺少目标地址。`);
+      if (hop >= MAX_REDIRECTS) throw new Error('重定向次数过多，已拦截。');
+      const nextUrl = new URL(location, currentUrl).href;
+      currentUrl = await assertSafePublicUrl(nextUrl, lookupFn);
+      continue;
+    }
+    break;
+  }
+
+  if (!response?.ok) {
+    throw new Error(`HTTP ${response?.status ?? 502} ${response?.statusText ?? ''}`.trim());
+  }
+  const contentType = response.headers?.get?.('content-type') || '';
+  if (BLOCKED_CONTENT_TYPE.test(contentType)) {
+    throw new Error(`不允许的内容类型：${contentType}`);
+  }
+
+  let text = '';
+  if (!response.body) {
+    text = typeof response.text === 'function' ? await response.text() : '';
+    if (text.length > maxBytes) throw new Error('信源响应超过 4 MiB 上限。');
+  } else {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel('Response exceeded size limit').catch(() => {});
+          throw new Error('信源响应超过 4 MiB 上限。');
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    text = new TextDecoder('utf-8').decode(Buffer.concat(chunks.map(chunk => Buffer.from(chunk))));
+  }
+
+  if (/<!ENTITY\b/i.test(text) || /<!DOCTYPE\s+(?!html\b)/i.test(text)) {
+    throw new Error('检测到不安全的 XML 实体声明（DOCTYPE/ENTITY），已拒绝解析。');
+  }
+  return text;
+}
+
+/**
  * Fetches a feed (or HTML page with <link rel="alternate"> RSS/Atom/JSON Feed) and parses it via adapters.
  */
 export async function resolveAndParseFeed(payload, deps = {}) {
-  const fetchFn = deps.fetchText ?? fetchText;
   const lookupFn = deps.lookup ?? dns.lookup;
+  const fetchFn = deps.fetchText ?? (target => fetchSafePublicText(target, { lookup: lookupFn, fetchImpl: deps.fetchImpl }));
   const safeUrl = await assertSafePublicUrl(payload?.url, lookupFn);
   const format = ['feed', 'json-feed', 'geojson', 'eonet', 'gdacs'].includes(payload?.format)
     ? payload.format
