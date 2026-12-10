@@ -12,7 +12,7 @@
 [![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
-[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~2.2%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
+[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~2.3%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
 
 <p>
@@ -45,11 +45,11 @@
 
 ## Highlights
 
-- **Globe First, Reader Second** — Interactive **WebGL2** particle Earth backed by **242 Natural Earth country & territory outlines**, delta-varint packed for minimal payload (~1.9 MiB total single-file bundle).
-- **Geographic View ↔ Thematic Space** — Smooth 3D particle morph between Earth coordinates and editorial topic clusters (`Earth & Climate`, `Economy & Policy`, `AI & Models`, `Space & Exploration`).
-- **Locked Context Reading (`v0.2.0`)** — Filtering, switching boards, or dragging the globe never dismisses an open dispatch. Track read / unread / starred dispatches (`s` to star, `j`/`k` to step), copy shareable URL hash links, or export filtered items as a Markdown brief. Every card cites its primary source URL, coordinate precision, and location evidence.
+- **Globe First, Reader Second** — Tilted **WebGL2** particle Earth backed by **242 Natural Earth country & territory outlines** (delta-varint packed, ~2.3 MiB single-file HTML), surrounded by an equatorial Roche dust ring with behind-globe analytical fade and lockable polar spin-axis tips to prevent motion vertigo.
+- **Geographic View ↔ Thematic Space** — Smooth 3D particle morph between Earth coordinates and editorial topic clusters (`Earth systems`, `Economy & policy`, `Artificial intelligence`, `Space & science`), paired with a divider-centered **Anchor Country** orb for instant boundary highlights.
+- **Locked Context Reading** — Filtering (`All / Unread / Read / Starred`), switching boards, anchoring a country, or dragging the globe never dismisses an open dispatch (`s` to star, `j`/`k` to step). Copy shareable URL hash links, export filtered items as a Markdown brief, and inspect each card's primary source URL, coordinate precision, and location evidence.
 - **Zero-Install Offline Build** — `npm run build` compiles React 19, Three.js, GLSL shaders, Natural Earth outlines, and your verified snapshot into a single self-contained `dist/index.html`. Double-click from disk; zero server or tracking.
-- **5-Language App UI** — Automatically detects browser locale across **English**, **Simplified Chinese (`zh-CN`)**, **Japanese (`日本語`)**, **Spanish (`Español`)**, and **German (`Deutsch`)** with instant top-bar switching and keyboard shortcuts (`/`, `Esc`, `Tab`, `j`/`k`, `s`) while preserving original source text.
+- **5-Language UI & Dispatch Switcher** — Topbar **Translate** orb cleanly separates interface language (**English**, **简体中文**, **日本語**, **Español**, **Deutsch**) from dispatch language (`Original`, `Match UI`, `English`), alongside full keyboard navigation (`/`, `Esc`, `Tab`, `j`/`k`, `s`).
 
 <table>
   <tr>
@@ -151,7 +151,7 @@ npm test
 1. Click **Use this template** (or fork this repository) on GitHub.
 2. Customize [`scripts/sources.json`](scripts/sources.json) or start from [`presets/public-demo.sources.json`](presets/public-demo.sources.json) (redistributable public catalog) — use [`presets/personal-global.sources.json`](presets/personal-global.sources.json) for personal local reading only.
 3. Enable **Settings → Pages → Build and deployment → GitHub Actions**.
-4. [`update-pages.yml`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds **twice daily** (`13:00` & `22:00 UTC`), retains the last valid snapshot if upstream feeds fail, and publishes `dist/index.html` and [`llms.txt`](llms.txt) to your GitHub Pages URL. (Optional: set repository variable `ATLAS_WAITLIST_URL` if you want the top-bar Cloud Waitlist link to point to a custom form; leave unset to use GitHub Issues.)
+4. [`update-pages.yml`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds **twice daily** (`13:23` & `22:23 UTC`), retains the last valid snapshot if upstream feeds fail, and publishes `dist/index.html` and [`llms.txt`](llms.txt) to your GitHub Pages URL. (Optional: set repository variable `ATLAS_WAITLIST_URL` if you want the top-bar Cloud Waitlist link to point to a custom form; leave unset to use GitHub Issues.)
 
 ### Optional AI briefing & translations
 

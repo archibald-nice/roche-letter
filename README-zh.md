@@ -12,7 +12,7 @@
 [![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
 [![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
-[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~2.2%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
+[![Bundle](https://img.shields.io/badge/Offline%20Bundle-~2.3%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
 
 <p>
@@ -46,11 +46,11 @@
 <a id="highlights"></a>
 ## 核心亮点
 
-- **地球为主，列表为辅** — 交互式 **WebGL2** 粒子地球内置 **242 个 Natural Earth 国家与地区轮廓**，采用 delta-varint 压缩编码，整包仅约 1.9 MiB。
-- **地理视角 ↔ 主题空间** — 粒子在真实经纬度地球与四大主题星座（`自然地球`、`经济政策`、`AI 模型`、`太空探索`）之间平滑形变。
-- **锁定上下文阅读（`v0.2.0`）** — 切换观察板、筛选条件或拖拽地球时，正在阅读的资讯始终锁定不被打断。支持已读 / 未读 / 收藏状态管理（`s` 收藏、`j`/`k` 切换上下篇）、可分享 URL 视图状态链接与 Markdown 简报导出；每条资讯均明示原始信源链接、坐标精度与定位依据。
+- **地球为主，列表为辅** — 斜轴 **WebGL2** 粒子地球内置 **242 个 Natural Earth 国家与地区边界**（delta-varint 压缩，整包约 `2.3 MiB` 单文件 HTML）；赤道洛希尘埃环采用球体遮挡弱化透视，南北极轴「入地三分」端点支持点击锁死自转轴，缓解旋转眩晕。
+- **地理视角 ↔ 主题空间** — 粒子在真实经纬度地球与四大主题星座（`地球动态`、`经济与政策`、`人工智能`、`太空与科学`）之间平滑形变；顶栏中线「锚定国家」圆球支持一键亮起大圆国界。
+- **锁定上下文阅读** — 支持「全部 / 未读 / 已读 / 收藏」四态筛选与 `j`/`k`/`s` 键盘流，切换观察板、筛选或拖转地球时，正在阅读的资讯始终锁定不打断；支持 URL Hash 视图分享与 Markdown 简报导出，每条资讯均明示原文链接、坐标精度与定位依据。
 - **零安装单文件离线构建** — `npm run build` 将 React 19、Three.js、GLSL 着色器、Natural Earth 国界与已校验快照打包为单个 `dist/index.html`。双击即可从磁盘离线打开，零服务器、零埋点追踪。
-- **应用内 5 语种界面自动识别** — 应用界面支持根据浏览器语言自动识别并在**简体中文**、**English**、**日本語**、**Español**、**Deutsch** 之间一键切换（保留原语种信源文本不冒充机翻），并配备完整键盘快捷键（`/`、`Esc`、`Tab`、`j`/`k`、`s`）。
+- **应用内 5 语种双列「译」浮球** — 顶栏独立「译」浮球清晰分离**界面语言**（简体中文 / English / 日本語 / Español / Deutsch）与**资讯语言**（原语 / 同步界面 / 英语），并配备完整键盘快捷键（`/`、`Esc`、`Tab`、`j`/`k`、`s`）。
 
 <table>
   <tr>
@@ -155,7 +155,7 @@ npm test
 1. 在 GitHub 点击 **Use this template**（或 Fork 本仓库）。
 2. 自定义 [`scripts/sources.json`](scripts/sources.json)，或以 [`presets/public-demo.sources.json`](presets/public-demo.sources.json)（可公开再分发的默认目录）为起点；[`presets/personal-global.sources.json`](presets/personal-global.sources.json) 仅用于个人本地阅读，请勿公开部署。
 3. 在仓库开启 **Settings → Pages → Build and deployment → GitHub Actions**。
-4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、**每日两次**（`13:00` 与 `22:00 UTC`，即北京时间 `21:00` 与 `06:00`）刷新快照（上游失败时自动保留上一份有效快照），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。（可选：在仓库变量设置 `ATLAS_WAITLIST_URL` 可自定义顶栏云端候补跳转链接，未设置时默认指向 GitHub Issues。）
+4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、**每日两次**（`13:23` 与 `22:23 UTC`，即北京时间 `21:23` 与 `06:23`）刷新快照（上游失败时自动保留上一份有效快照），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。（可选：在仓库变量设置 `ATLAS_WAITLIST_URL` 可自定义顶栏云端候补跳转链接，未设置时默认指向 GitHub Issues。）
 
 ### 可选 AI 简报与多语翻译
 
