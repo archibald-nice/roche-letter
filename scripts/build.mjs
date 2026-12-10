@@ -4,12 +4,20 @@ import { access, copyFile, readFile, mkdir, rename, unlink, writeFile } from 'no
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { safeExternalUrl, validateSnapshot } from '../src/domain.ts';
+import { validateSnapshot } from '../src/domain.ts';
+import { sanitizeWaitlistEndpoint, sanitizeWeb3FormsKey } from '../src/waitlistState.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
+const officialDemo = args[0] === '--official-demo';
+if (officialDemo) args.shift();
 if (args.length && (args.length !== 4 || args[0] !== '--snapshot' || !args[1] || args[2] !== '--output' || !args[3])) {
-  throw new Error('用法：node scripts/build.mjs [--snapshot <文件> --output <文件>]');
+  throw new Error('用法：node scripts/build.mjs [--official-demo] [--snapshot <文件> --output <文件>]');
+}
+const waitlistEndpoint = officialDemo ? sanitizeWaitlistEndpoint(process.env.ATLAS_WAITLIST_ENDPOINT) : '';
+const web3formsKey = officialDemo ? sanitizeWeb3FormsKey(process.env.ATLAS_BUILD_WEB3FORMS_FORM) : '';
+if (officialDemo && !web3formsKey && !waitlistEndpoint) {
+  throw new Error('Official demo build requires a valid waitlist target.');
 }
 const defaultSnapshot = path.join(root, 'src/data/snapshot.json');
 const boundariesAsset = path.join(root, 'assets/country-boundaries.json');
@@ -17,10 +25,6 @@ const landPointsAsset = path.join(root, 'assets/land-points.json');
 const snapshot = await readFile(args[1] ?? defaultSnapshot, 'utf8');
 validateSnapshot(JSON.parse(snapshot));
 const destination = path.resolve(args[3] ?? path.join(root, 'dist/index.html'));
-const rawWaitlistUrl = (process.env.ATLAS_WAITLIST_URL ?? '').trim();
-const waitlistUrl = rawWaitlistUrl.startsWith('https://') ? rawWaitlistUrl : '';
-const rawWaitlistEndpoint = (process.env.ATLAS_WAITLIST_ENDPOINT ?? '').trim();
-const waitlistEndpoint = safeExternalUrl(rawWaitlistEndpoint) ? rawWaitlistEndpoint : '';
 
 function encodeDeltaVarint(ints) {
   const bytes = [];
@@ -93,7 +97,7 @@ const result = await build({
   legalComments: 'eof',
   define: {
     'process.env.NODE_ENV': '"production"',
-    'process.env.ATLAS_WAITLIST_URL': JSON.stringify(waitlistUrl),
+    'process.env.ATLAS_BUILD_WEB3FORMS_FORM': JSON.stringify(web3formsKey),
     'process.env.ATLAS_WAITLIST_ENDPOINT': JSON.stringify(waitlistEndpoint),
   },
   plugins: [

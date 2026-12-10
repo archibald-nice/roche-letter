@@ -1096,8 +1096,7 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
 }
 .waitlist-popover .waitlist-privacy { margin: 0; font-size: 10px; line-height: 1.45; color: var(--faint); }
 .waitlist-popover .waitlist-feedback { margin: 0; font-size: 11px; color: #e5a095; }
-.waitlist-offline p { margin: 2px 0; }
-.waitlist-change-email, .waitlist-offline a {
+.waitlist-change-email {
   display: inline-flex;
   align-items: center;
   min-height: 36px;

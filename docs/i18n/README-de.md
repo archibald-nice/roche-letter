@@ -26,8 +26,7 @@
   <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">Eigene Feeds (BYO)</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5-Minuten-Deploy</a> &nbsp;·&nbsp;
-  <a href="#architecture">Architektur</a> &nbsp;·&nbsp;
-  <a href="https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
+  <a href="#architecture">Architektur</a>
 </p>
 
 </div>
@@ -153,7 +152,7 @@ npm test
 1. Auf GitHub **Use this template** klicken (oder forken).
 2. [`scripts/sources.json`](../../scripts/sources.json) anpassen oder von [`presets/public-demo.sources.json`](../../presets/public-demo.sources.json) starten (frei weiterverbreitbarer Katalog; [`presets/personal-global.sources.json`](../../presets/personal-global.sources.json) ist nur für das persönliche lokale Lesen bestimmt).
 3. **Settings → Pages → Build and deployment → GitHub Actions** aktivieren.
-4. [`update-pages.yml`](../../.github/workflows/update-pages.yml) prüft Typen und Tests, aktualisiert deine Feeds alle **6 Stunden** (behält bei Ausfällen den letzten gültigen Snapshot) und veröffentlicht `dist/index.html` sowie [`llms.txt`](../../llms.txt) auf deiner GitHub-Pages-URL. (Optional: Repository-Variable `ATLAS_WAITLIST_URL` setzen, um den Cloud-Waitlist-Link anzupassen.)
+4. [`update-pages.yml`](../../.github/workflows/update-pages.yml) prüft Typen und Tests, aktualisiert deine Feeds alle **6 Stunden** (behält bei Ausfällen den letzten gültigen Snapshot) und veröffentlicht `dist/index.html` sowie [`llms.txt`](../../llms.txt) auf deiner GitHub-Pages-URL. Die Roche-Cloud-Warteliste erscheint nur in der offiziellen Demo, nicht in Offline-Builds oder Forks mit dem Standard-Workflow.
 
 ---
 

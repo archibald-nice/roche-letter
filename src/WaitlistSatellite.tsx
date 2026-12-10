@@ -3,18 +3,17 @@ import type { FormEvent, RefObject } from 'react';
 import { AnimatedIcon } from './AnimatedIcon.tsx';
 import type { Locale } from './i18n.ts';
 import { WAITLIST_COPY } from './waitlistCopy.ts';
-import { clearWaitlistRecord, isValidWaitlistEmail, loadWaitlistRecord, sanitizeWaitlistEndpoint, saveWaitlistRecord } from './waitlistState.ts';
+import { clearWaitlistRecord, isValidWaitlistEmail, loadWaitlistRecord, saveWaitlistRecord, submitWaitlist, type WaitlistTarget } from './waitlistState.ts';
 
 const LAUNCH_DURATION_MS = 750;
-type WaitlistStatus = 'idle' | 'invalid' | 'offline' | 'error' | 'submitting' | 'launching';
+type WaitlistStatus = 'idle' | 'invalid' | 'error' | 'submitting' | 'launching';
 
 export function WaitlistSatellite({
   locale,
   reducedMotion,
   open,
   onOpenChange,
-  endpoint,
-  fallbackUrl,
+  target,
   triggerRef,
   variant = 'floating',
 }: {
@@ -22,8 +21,7 @@ export function WaitlistSatellite({
   reducedMotion: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  endpoint?: string;
-  fallbackUrl: string;
+  target: WaitlistTarget;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   variant?: 'floating' | 'topbar';
 }) {
@@ -106,24 +104,10 @@ export function WaitlistSatellite({
       input.current?.focus({ preventScroll: true });
       return;
     }
-    const url = sanitizeWaitlistEndpoint(endpoint);
-    if (!url) {
-      setStatus('offline');
-      return;
-    }
-
     pending.current = true;
     setStatus('submitting');
     try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: address, locale, source: 'roche-letter' }),
-        credentials: 'omit',
-        redirect: 'error',
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!response.ok) {
+      if (!(await submitWaitlist(target, address, locale))) {
         setStatus('error');
         return;
       }
@@ -225,14 +209,10 @@ export function WaitlistSatellite({
               </svg>
             </button>
           </div>
-          <p className="waitlist-privacy">{copy.privacyNote}</p>
+          <p className="waitlist-privacy">{copy.privacyNote}{target.kind === 'web3forms' && ` ${copy.web3formsNotice}`}</p>
           {(status === 'invalid' || status === 'error') && <p id={`${id}-feedback`} className="waitlist-feedback" role="alert">
             {status === 'invalid' ? copy.invalidEmail : copy.errorPrefix}
           </p>}
-          {status === 'offline' && <div className="waitlist-offline">
-            <p role="status">{copy.offlineNotice}</p>
-            <a href={fallbackUrl} target="_blank" rel="noopener noreferrer">{copy.fallbackAction}</a>
-          </div>}
         </form>
       </>}
     </div>}

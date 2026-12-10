@@ -127,7 +127,7 @@ export function SourceStudio({
   onSaveConfigOnly: (config: CustomSourceConfig) => void;
   onUpdateCustomMetadata: (config: CustomSourceConfig) => void;
   onRemoveCustom: (id: string) => void;
-  onOpenWaitlist: () => void;
+  onOpenWaitlist?: () => void;
   onClose: () => void;
 }) {
   const t = messages[locale];
@@ -656,13 +656,13 @@ export function SourceStudio({
                         {s.downloadOpml}
                       </button>
                     </div>
-                    <section className="studio-cloud-card">
+                    {onOpenWaitlist && <section className="studio-cloud-card">
                       <div>
                         <h4>{s.exportCloudTitle}</h4>
                         <p>{s.exportCloudBody}</p>
                       </div>
                       <button type="button" className="subtle-button" onClick={onOpenWaitlist}>{s.exportCloudAction}</button>
-                    </section>
+                    </section>}
                     <details className="studio-dev-details">
                       <summary>{s.selfHostSummary}</summary>
                       <ol className="studio-steps">

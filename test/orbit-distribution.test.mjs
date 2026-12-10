@@ -9,7 +9,9 @@ import {
   isValidWaitlistEmail,
   loadWaitlistRecord,
   sanitizeWaitlistEndpoint,
+  sanitizeWeb3FormsKey,
   saveWaitlistRecord,
+  submitWaitlist,
   WAITLIST_STORAGE_KEY,
 } from '../src/waitlistState.ts';
 
@@ -75,6 +77,31 @@ test('waitlist endpoint requires an absolute HTTPS URL without credentials', () 
   }
 });
 
+test('Web3Forms sends only the address and public form key, and requires a provider receipt', async t => {
+  const accessKey = sanitizeWeb3FormsKey(' 12345678-0000-4000-8000-000000000000 ');
+  assert.equal(accessKey, '12345678-0000-4000-8000-000000000000');
+  assert.equal(sanitizeWeb3FormsKey('re_not-a-web3forms-key'), '');
+  const send = t.mock.method(globalThis, 'fetch', async () => Response.json({ success: true }));
+  const target = { kind: 'web3forms', accessKey };
+  assert.equal(await submitWaitlist(target, 'first@example.com', 'zh-CN'), true);
+  const [url, init] = send.mock.calls[0].arguments;
+  assert.equal(url, 'https://api.web3forms.com/submit');
+  assert.equal(init.method, 'POST');
+  assert.equal(init.headers.Accept, 'application/json');
+  assert.equal(init.redirect, 'error');
+  assert.deepEqual(JSON.parse(init.body), { access_key: accessKey, email: 'first@example.com' });
+  for (const response of [
+    Response.json({ success: false }),
+    Response.json({ success: true }, { status: 429 }),
+    Response.json({ ok: true }),
+  ]) {
+    send.mock.mockImplementationOnce(async () => response);
+    assert.equal(await submitWaitlist(target, 'first@example.com', 'zh-CN'), false);
+  }
+  send.mock.mockImplementationOnce(async () => new Response('<html>not a receipt</html>'));
+  await assert.rejects(submitWaitlist(target, 'first@example.com', 'zh-CN'), SyntaxError);
+});
+
 test('waitlist storage is safe with no browser globals', () => {
   assert.equal(typeof window, 'undefined');
   assert.equal(loadWaitlistRecord(), null);
@@ -114,8 +141,8 @@ test('waitlist storage persists, validates, and clears the local record', t => {
 test('waitlist copy covers every required field in all five locales', () => {
   const fields = [
     'triggerAria', 'triggerTip', 'telegraph', 'receipt', 'title', 'subtitle', 'emailLabel', 'emailPlaceholder',
-    'submit', 'submitting', 'privacyNote', 'alreadyJoined', 'changeEmail', 'invalidEmail', 'offlineNotice',
-    'fallbackAction', 'errorPrefix', 'closeAria',
+    'submit', 'submitting', 'privacyNote', 'alreadyJoined', 'changeEmail', 'invalidEmail',
+    'web3formsNotice', 'errorPrefix', 'closeAria',
   ];
   assert.deepEqual(Object.keys(WAITLIST_COPY).sort(), [...SUPPORTED_LOCALES].sort());
   for (const locale of SUPPORTED_LOCALES) {
@@ -141,6 +168,17 @@ function postWaitlist(body, origin = siteOrigin) {
     body: JSON.stringify(body),
   });
 }
+
+test('client accepts the existing Worker receipt without a Web3Forms key', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, workerUrl);
+    return worker.fetch(postWaitlist(JSON.parse(init.body)), {
+      ...workerEnv,
+      WAITLIST_KV: { get: () => 'already-on-waitlist' },
+    });
+  });
+  assert.equal(await submitWaitlist({ kind: 'worker', endpoint: workerUrl }, 'first@example.com', 'en'), true);
+});
 
 test('waitlist Worker allows exact origins and rejects invalid submissions without a provider call', async t => {
   const send = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected fetch'); });

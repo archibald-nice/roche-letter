@@ -39,7 +39,7 @@ import { AnimatedIcon, useIconBurst } from './AnimatedIcon';
 import { NumberTicker } from './NumberTicker';
 import { TooltipLayer } from './TooltipLayer';
 import { WaitlistSatellite } from './WaitlistSatellite';
-import { sanitizeWaitlistEndpoint } from './waitlistState';
+import type { WaitlistTarget } from './waitlistState';
 import {
   QUICK_SOURCE_INITIAL,
   QUICK_SOURCE_STEP,
@@ -55,13 +55,12 @@ import type { Period, TechTrack, UrlViewState } from './urlState';
 import gemmaLicense from '../assets/gemma-docs-license.json';
 
 // Both entry points replace these expressions at build time.
-declare const process: { env: { NODE_ENV: string; ATLAS_WAITLIST_URL?: string; ATLAS_WAITLIST_ENDPOINT?: string } };
+declare const process: { env: { NODE_ENV: string; ATLAS_BUILD_WEB3FORMS_FORM: string; ATLAS_WAITLIST_ENDPOINT: string } };
 
-const DEFAULT_WAITLIST_URL = 'https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A';
-const waitlistUrl = process.env.ATLAS_WAITLIST_URL && process.env.ATLAS_WAITLIST_URL.startsWith('https://')
-  ? process.env.ATLAS_WAITLIST_URL
-  : DEFAULT_WAITLIST_URL;
-const waitlistEndpoint = sanitizeWaitlistEndpoint(process.env.ATLAS_WAITLIST_ENDPOINT);
+const web3formsKey = process.env.ATLAS_BUILD_WEB3FORMS_FORM;
+const waitlistEndpoint = process.env.ATLAS_WAITLIST_ENDPOINT;
+const waitlistTarget: WaitlistTarget | null = web3formsKey ? { kind: 'web3forms', accessKey: web3formsKey }
+  : waitlistEndpoint ? { kind: 'worker', endpoint: waitlistEndpoint } : null;
 
 const readingFilters = ['all', 'unread', 'read', 'starred'] as const;
 
@@ -928,7 +927,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </div>
       {!mobileViewport && <RegionAnchor className="region-anchor--divider" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
       <div className="topbar-tools">
-        {!mobileViewport && !sceneError && <WaitlistSatellite variant="topbar" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} endpoint={waitlistEndpoint} fallbackUrl={waitlistUrl} triggerRef={waitlistTriggerRef} />}
+        {waitlistTarget && !mobileViewport && !sceneError && <WaitlistSatellite variant="topbar" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} target={waitlistTarget} triggerRef={waitlistTriggerRef} />}
         <button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><AnimatedIcon name="plus" /></button>
         <button ref={searchToggle} type="button" className="icon-button search-toggle" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><AnimatedIcon name="search" /></button>
         <button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><AnimatedIcon name="layers" /></button>
@@ -1077,7 +1076,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         </button>
       </div>
     )}
-    {mobileViewport && !sceneError && <WaitlistSatellite variant="floating" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} endpoint={waitlistEndpoint} fallbackUrl={waitlistUrl} triggerRef={waitlistTriggerRef} />}
+    {waitlistTarget && mobileViewport && !sceneError && <WaitlistSatellite variant="floating" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} target={waitlistTarget} triggerRef={waitlistTriggerRef} />}
     {!sceneReady && !sceneError && <div className="scene-loading" role="status"><span className="loading-orbit" />{t.scene.loading}</div>}
     {sceneError && <div className="gpu-notice" role="alert"><strong>{t.scene.errorTitle}</strong><span>{sceneError} {t.scene.errorSuffix}</span></div>}
 
@@ -1110,7 +1109,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </details>}
       <p className="modal-legal">{t.sources.legal}</p>
     </Modal>}
-    {studioOpen && <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState} onSaveFeed={saveCustomFeed} onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onOpenWaitlist={() => { setStudioOpen(false); setWaitlistOpen(true); }} onClose={() => setStudioOpen(false)} />}
+    {studioOpen && <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState} onSaveFeed={saveCustomFeed} onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onOpenWaitlist={waitlistTarget && !sceneError ? () => { setStudioOpen(false); setWaitlistOpen(true); } : undefined} onClose={() => setStudioOpen(false)} />}
     {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}><div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div><div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div><p className="modal-legal">{t.help.legal}</p></Modal>}
     {process.env.NODE_ENV === 'development' && notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-button" aria-label={t.notice.close} data-tooltip={t.notice.close} onClick={() => setNotice('')}><AnimatedIcon name="close" size={15} /></button></div>}
     <TooltipLayer />

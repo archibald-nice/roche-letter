@@ -12,27 +12,30 @@ const require = createRequire(import.meta.url);
 function parseArgs(argv) {
   let filePath = path.join(root, 'dist/index.html');
   let softwareGl = process.env.ATLAS_VERIFY_SOFTWARE_GL === '1';
+  let officialDemo = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--software-gl') {
+    if (arg === '--official-demo') {
+      officialDemo = true;
+    } else if (arg === '--software-gl') {
       softwareGl = true;
     } else if (arg === '--file') {
       const value = argv[i + 1];
       if (!value || value.startsWith('--')) {
-        throw new Error('Missing path after --file. Usage: node scripts/verify-ui.mjs [--file <path>] [--software-gl]');
+        throw new Error('Missing path after --file.');
       }
       filePath = path.resolve(value);
       i += 1;
     } else if (arg === '-h' || arg === '--help') {
-      console.log('Usage: node scripts/verify-ui.mjs [--file <path>] [--software-gl]');
+      console.log('Usage: node scripts/verify-ui.mjs [--file <path>] [--official-demo] [--software-gl]');
       process.exit(0);
     } else {
       throw new Error(`Unknown flag: ${arg}. Usage: node scripts/verify-ui.mjs [--file <path>] [--software-gl]`);
     }
   }
 
-  return { filePath, softwareGl };
+  return { filePath, softwareGl, officialDemo };
 }
 
 function loadPlaywright() {
@@ -384,7 +387,7 @@ async function verifyModalNoOverflow(page, label) {
 
 async function run() {
   const startedAt = Date.now();
-  const { filePath, softwareGl } = parseArgs(process.argv.slice(2));
+  const { filePath, softwareGl, officialDemo } = parseArgs(process.argv.slice(2));
   if (!fs.existsSync(filePath)) {
     throw new Error(`Missing target HTML (${filePath}). Run npm run build first.`);
   }
@@ -446,7 +449,7 @@ async function run() {
     await page.waitForSelector('.region-anchor--divider .region-anchor-panel');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.region-anchor--divider .region-anchor-panel').count(), 0, 'Escape should close desktop region anchor panel');
-    assert.equal(await page.locator('.topbar-tools .waitlist-satellite-trigger .atlas-icon--satellite').count(), 1, 'Waitlist satellite trigger should render animated satellite SVG');
+    assert.equal(await page.locator('.topbar-tools .waitlist-satellite-trigger .atlas-icon--satellite').count(), Number(officialDemo), 'Only the official demo shows a desktop satellite');
     assert.equal(await page.locator('.lang-hub-trigger .atlas-icon--translateZh').count(), 1, 'LanguageHub trigger should render animated Chinese translate SVG');
     assert.equal(await orbTrigger.locator('.atlas-icon--pin').count(), 1, 'RegionAnchor trigger should render animated pin SVG');
 
@@ -494,9 +497,11 @@ async function run() {
     }
 
     const satelliteTrigger = page.locator('.topbar-tools .waitlist-satellite-trigger');
-    await satelliteTrigger.waitFor();
-    const satBox = await satelliteTrigger.boundingBox();
-    assert.ok(satBox && satBox.width >= 36 && satBox.height >= 36, 'Desktop Waitlist satellite trigger inside .topbar-tools must meet >= 36px tap target');
+    assert.equal(await page.locator('.waitlist-satellite-trigger').count(), Number(officialDemo));
+    if (officialDemo) {
+      const satBox = await satelliteTrigger.boundingBox();
+      assert.ok(satBox && satBox.width >= 36 && satBox.height >= 36, 'Desktop Waitlist satellite trigger inside .topbar-tools must meet >= 36px tap target');
+    }
 
     // Non-blocking onboarding micro-pill renders and dismisses cleanly.
     const onboarding = page.locator('.onboarding-pill');
@@ -642,7 +647,7 @@ async function run() {
     await returnLink.click();
     assert.equal(await returnLink.count(), 0, 'Returning should clear the place group');
 
-    // Sources & Help modal smoke checks + Help -> WaitlistSatellite linkage
+    // Sources & Help modal smoke checks
     await page.locator('.topbar-tools .icon-button').nth(2).click();
     await page.waitForSelector('.modal--sources');
     assert.equal(await page.locator('.modal--sources dl.data-edition > div').count(), 4, 'Expected 4 summary metrics in Sources modal (including auto-refresh cadence)');
@@ -657,35 +662,32 @@ async function run() {
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.modal').count(), 0, 'Escape should close Help modal');
 
-    await satelliteTrigger.click();
-    await page.waitForSelector('.waitlist-popover');
-    assert.equal(await page.locator('.waitlist-form label').count(), 0, 'Waitlist form should omit visible email label');
-    const waitlistRowMetrics = await page.evaluate(() => {
-      const input = document.querySelector('.waitlist-form input')?.getBoundingClientRect();
-      const send = document.querySelector('.waitlist-send')?.getBoundingClientRect();
-      if (!input || !send) return null;
-      return {
-        sameRow: Math.abs(input.top - send.top) <= 2 && input.right <= send.left + 1,
-      };
-    });
-    assert.equal(waitlistRowMetrics?.sameRow, true, 'Waitlist input and send button should sit cleanly on a single row');
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.waitlist-popover').count(), 0, 'Escape should close Waitlist popover');
+    if (officialDemo) {
+      await satelliteTrigger.click();
+      await page.waitForSelector('.waitlist-popover');
+      const waitlistForm = page.locator('.waitlist-form');
+      assert.equal(await page.locator('.waitlist-popover a').count(), 0, 'Waitlist must not send users to an external form');
+      const field = await waitlistForm.locator('input[type=email]').boundingBox();
+      const send = await waitlistForm.locator('button[type=submit]').boundingBox();
+      assert.ok(field && send && Math.abs(field.y - send.y) <= 2 && field.x + field.width <= send.x + 1,
+        'Waitlist input and send button should fit on a single row');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.waitlist-popover').count(), 0, 'Escape should close Waitlist popover');
 
-    // Seed waitlist receipt state -> reopen -> verify receipt -> clear
-    await page.evaluate(() => {
-      localStorage.setItem('roche-waitlist-submitted-v1', JSON.stringify({ email: 'orbit@example.com', submittedAt: '2026-12-08T00:00:00Z' }));
-    });
-    const pageWaitlist = await desktop.openPage('desktop-waitlist');
-    await pageWaitlist.goto(targetUrl, { waitUntil: 'domcontentloaded' });
-    await pageWaitlist.waitForSelector('.waitlist-satellite-trigger');
-    await pageWaitlist.locator('.waitlist-satellite-trigger').click();
-    await pageWaitlist.waitForSelector('.waitlist-receipt');
-    assert.match(await pageWaitlist.locator('.waitlist-receipt').textContent(), /哔哔哔|Beep beep/);
-    await pageWaitlist.locator('.waitlist-change-email').click();
-    await pageWaitlist.waitForSelector('.waitlist-form input[type="email"]');
-    await pageWaitlist.keyboard.press('Escape');
-    await pageWaitlist.close();
+      // Seed waitlist receipt state -> reopen -> verify receipt -> clear.
+      await page.evaluate(() => {
+        localStorage.setItem('roche-waitlist-submitted-v1', JSON.stringify({ email: 'orbit@example.com', submittedAt: '2026-12-08T00:00:00Z' }));
+      });
+      const pageWaitlist = await desktop.openPage('desktop-waitlist');
+      await pageWaitlist.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+      await pageWaitlist.locator('.waitlist-satellite-trigger').click();
+      await pageWaitlist.waitForSelector('.waitlist-receipt');
+      assert.match(await pageWaitlist.locator('.waitlist-receipt').textContent(), /哔哔哔|Beep beep/);
+      await pageWaitlist.locator('.waitlist-change-email').click();
+      await pageWaitlist.waitForSelector('.waitlist-form input[type="email"]');
+      await pageWaitlist.keyboard.press('Escape');
+      await pageWaitlist.close();
+    }
 
     // Source Studio: 6 built-in presets, persistent right-side deck & invariant width across all 3 tabs
     await page.locator('.add-source-trigger').click();
@@ -703,6 +705,16 @@ async function run() {
       studioWidths.push(box.width);
     }
     assert.ok(Math.max(...studioWidths) - Math.min(...studioWidths) <= 1, `Source Studio main width drifted across tabs: ${studioWidths.join(', ')}`);
+    const studioWaitlist = page.locator('.studio-cloud-card button');
+    assert.equal(await studioWaitlist.count(), Number(officialDemo), 'Only the official demo shows the Source Studio waitlist');
+    if (officialDemo) {
+      await studioWaitlist.click();
+      await page.waitForSelector('.waitlist-form input[type=email]');
+      assert.equal(await page.locator('.modal--studio').count(), 0, 'Source Studio must close when the waitlist opens');
+      await page.keyboard.press('Escape');
+      await page.locator('.add-source-trigger').click();
+      await page.waitForSelector('.modal--studio');
+    }
     await page.locator('.studio-tabs button').nth(0).click();
     await verifyModalNoOverflow(page, 'desktop-studio');
 
@@ -943,15 +955,19 @@ async function run() {
     // Mobile WaitlistSatellite tap target + popover no-overflow (remains floating on mobile)
     assert.equal(await mobilePage.locator('.topbar .waitlist-satellite-trigger').count(), 0, 'Mobile waitlist satellite should stay outside .topbar');
     const mobileSat = mobilePage.locator('.waitlist-satellite--floating .waitlist-satellite-trigger');
-    const mobileSatBox = await mobileSat.boundingBox();
-    assert.ok(mobileSatBox && mobileSatBox.width >= 36 && mobileSatBox.height >= 36 && mobileSatBox.x + mobileSatBox.width <= 390, 'Mobile waitlist satellite must fit cleanly inside 390px');
-    await mobileSat.click();
-    const mobilePopover = mobilePage.locator('.waitlist-popover');
-    await mobilePopover.waitFor();
-    const mobilePopBox = await mobilePopover.boundingBox();
-    assert.ok(mobilePopBox && mobilePopBox.x >= 0 && mobilePopBox.x + mobilePopBox.width <= 390, 'Mobile waitlist popover must fit cleanly inside 390px');
-    await mobilePage.keyboard.press('Escape');
-    assert.equal(await mobilePopover.count(), 0, 'Escape should close mobile waitlist popover');
+    assert.equal(await mobilePage.locator('.waitlist-satellite-trigger').count(), Number(officialDemo), 'Only the official demo shows a mobile satellite');
+    if (officialDemo) {
+      const mobileSatBox = await mobileSat.boundingBox();
+      assert.ok(mobileSatBox && mobileSatBox.width >= 36 && mobileSatBox.height >= 36 && mobileSatBox.x + mobileSatBox.width <= 390, 'Mobile waitlist satellite must fit cleanly inside 390px');
+      await mobileSat.click();
+      const mobilePopover = mobilePage.locator('.waitlist-popover');
+      await mobilePopover.waitFor();
+      const mobilePopBox = await mobilePopover.boundingBox();
+      assert.ok(mobilePopBox && mobilePopBox.x >= 0 && mobilePopBox.x + mobilePopBox.width <= 390, 'Mobile waitlist popover must fit cleanly inside 390px');
+      assert.equal(await mobilePopover.locator('a').count(), 0, 'Mobile waitlist must not send users to an external form');
+      await mobilePage.keyboard.press('Escape');
+      assert.equal(await mobilePopover.count(), 0, 'Escape should close mobile waitlist popover');
+    }
 
     for (const loc of ['zh-CN', 'ja', 'es', 'de']) {
       await mobilePage.locator('.lang-hub-trigger').click();
@@ -994,6 +1010,7 @@ async function run() {
       await mobileStudioPage.locator('.studio-tabs button').nth(tabIdx).click();
       await verifyModalNoOverflow(mobileStudioPage, `mobile-studio-tab-${tabIdx}`);
     }
+    assert.equal(await mobileStudioPage.locator('.studio-cloud-card button').count(), Number(officialDemo), 'Only the official demo shows the mobile Source Studio waitlist');
     assert.equal(await mobileStudioPage.locator('.studio-dev-details').getAttribute('open'), null, 'Developer self-host details should start collapsed');
     await mobileStudioPage.keyboard.press('Escape');
     assert.equal(await mobileStudioPage.locator('.modal--studio').count(), 0, 'Escape should close mobile Source Studio');
@@ -1018,8 +1035,12 @@ async function run() {
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Small iPhone 375x667 horizontal overflow');
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), false, 'Small iPhone 375x667 vertical overflow');
     await verifyTopbarNoOverlap(smallPage, 'small-iphone-zh-CN');
-    const smallSatBox = await smallPage.locator('.waitlist-satellite-trigger').boundingBox();
-    assert.ok(smallSatBox && smallSatBox.width >= 36 && smallSatBox.height >= 36 && smallSatBox.x + smallSatBox.width <= 375, 'Small iPhone waitlist satellite should fit inside 375px');
+    const smallSat = smallPage.locator('.waitlist-satellite-trigger');
+    assert.equal(await smallSat.count(), Number(officialDemo), 'Only the official demo shows a small-screen satellite');
+    if (officialDemo) {
+      const smallSatBox = await smallSat.boundingBox();
+      assert.ok(smallSatBox && smallSatBox.width >= 36 && smallSatBox.height >= 36 && smallSatBox.x + smallSatBox.width <= 375, 'Small iPhone waitlist satellite should fit inside 375px');
+    }
     const smallBookmarkBox = await smallPage.locator('.chrome-bookmark').boundingBox();
     assert.ok(smallBookmarkBox && smallBookmarkBox.width >= 36 && smallBookmarkBox.height >= 36 && smallBookmarkBox.x + smallBookmarkBox.width <= 375, 'Small iPhone edge bookmark should fit cleanly inside 375px');
     await smallPage.locator('.search-toggle').click();

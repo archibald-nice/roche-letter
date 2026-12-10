@@ -26,8 +26,7 @@
   <a href="#highlights">主な特長</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">自分のフィードを追加</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5分でデプロイ</a> &nbsp;·&nbsp;
-  <a href="#architecture">アーキテクチャ</a> &nbsp;·&nbsp;
-  <a href="https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
+  <a href="#architecture">アーキテクチャ</a>
 </p>
 
 </div>
@@ -153,7 +152,7 @@ npm test
 1. GitHub で **Use this template**（またはフォーク）をクリックします。
 2. [`scripts/sources.json`](../../scripts/sources.json) を編集するか、公開再配布可能な [`presets/public-demo.sources.json`](../../presets/public-demo.sources.json) をベースにします（[`presets/personal-global.sources.json`](../../presets/personal-global.sources.json) は個人のローカル閲覧専用です）。
 3. リポジトリの **Settings → Pages → Build and deployment → GitHub Actions** を有効化します。
-4. [`update-pages.yml`](../../.github/workflows/update-pages.yml) が型チェックとテストを実行し、**6時間ごと**にフィードを更新（上流障害時は前回の有効なスナップショットを保持）して `dist/index.html` と [`llms.txt`](../../llms.txt) を GitHub Pages へ公開します。（任意でリポジトリ変数 `ATLAS_WAITLIST_URL` を設定するとトップバーの Cloud Waitlist 先を変更できます。）
+4. [`update-pages.yml`](../../.github/workflows/update-pages.yml) が型チェックとテストを実行し、**6時間ごと**にフィードを更新（上流障害時は前回の有効なスナップショットを保持）して `dist/index.html` と [`llms.txt`](../../llms.txt) を GitHub Pages へ公開します。Roche Cloud の先行登録は公式デモにのみ表示され、オフライン版や標準ワークフローを使うフォークには表示されません。
 
 ---
 

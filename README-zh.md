@@ -28,8 +28,7 @@
   <a href="#highlights">核心亮点</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">接入你的信源</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5 分钟部署</a> &nbsp;·&nbsp;
-  <a href="#architecture">架构示意</a> &nbsp;·&nbsp;
-  <a href="https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">云端候补 ↗</a>
+  <a href="#architecture">架构示意</a>
 </p>
 
 </div>
@@ -155,7 +154,9 @@ npm test
 1. 在 GitHub 点击 **Use this template**（或 Fork 本仓库）。
 2. 自定义 [`scripts/sources.json`](scripts/sources.json)，或以 [`presets/public-demo.sources.json`](presets/public-demo.sources.json)（可公开再分发的默认目录）为起点；[`presets/personal-global.sources.json`](presets/personal-global.sources.json) 仅用于个人本地阅读，请勿公开部署。
 3. 在仓库开启 **Settings → Pages → Build and deployment → GitHub Actions**。
-4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、**每日两次**（`13:23` 与 `22:23 UTC`，即北京时间 `21:23` 与 `06:23`）刷新快照（上游失败时自动保留上一份有效快照），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。（可选：在仓库变量设置 `ATLAS_WAITLIST_URL` 可自定义顶栏云端候补跳转链接，未设置时默认指向 GitHub Issues。）
+4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、**每日两次**（`13:23` 与 `22:23 UTC`）刷新快照（上游失败时自动保留上一份有效快照），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。
+
+只有洛希来信官方 Pages 演示版显示云端候补入口。下载的离线版、默认 `npm run build` 产物以及使用默认 Pages 工作流的 Fork 均不显示。官方工作流使用 `--official-demo`，从 GitHub Actions 配置读取 Web3Forms 公开表单标识。分发离线版请使用默认构建，不要使用演示站的 HTML。参见 [Web3Forms 隐私政策](https://web3forms.com/privacy)。
 
 ### 可选 AI 简报与多语翻译
 

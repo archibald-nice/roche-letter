@@ -12,7 +12,7 @@ test('invalid content cannot replace the last usable offline build', async t => 
   const root = await mkdtemp(path.join(tmpdir(), 'atlas-build-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   for (const dir of ['scripts', 'src/data', 'dist']) await mkdir(path.join(root, dir), { recursive: true });
-  for (const file of ['scripts/build.mjs', 'src/domain.ts', 'src/data/snapshot.json']) await cp(path.join(project, file), path.join(root, file));
+  for (const file of ['scripts/build.mjs', 'src/domain.ts', 'src/waitlistState.ts', 'src/data/snapshot.json']) await cp(path.join(project, file), path.join(root, file));
   await symlink(path.join(project, 'node_modules'), path.join(root, 'node_modules'), 'dir');
   const destination = path.join(root, 'dist/index.html');
   const validBuild = '<!doctype html><title>Existing usable build</title>';

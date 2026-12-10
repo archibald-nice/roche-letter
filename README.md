@@ -28,8 +28,7 @@
   <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">BYO Feeds</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5-Min Deploy</a> &nbsp;·&nbsp;
-  <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
-  <a href="https://github.com/archibald-nice/roche-letter/issues/new?title=Roche%20Cloud%20Waitlist&body=Interested%20in%20Roche%20Cloud%20%28hosted%20feed%20sync%2C%20AI%20geo-evidence%2C%20Time%20Machine%29.%0A%0AUse%20case%20%2F%20feeds%20you%20want%20to%20follow%3A">Cloud Waitlist ↗</a>
+  <a href="#architecture">Architecture</a>
 </p>
 
 </div>
@@ -151,7 +150,9 @@ npm test
 1. Click **Use this template** (or fork this repository) on GitHub.
 2. Customize [`scripts/sources.json`](scripts/sources.json) or start from [`presets/public-demo.sources.json`](presets/public-demo.sources.json) (redistributable public catalog) — use [`presets/personal-global.sources.json`](presets/personal-global.sources.json) for personal local reading only.
 3. Enable **Settings → Pages → Build and deployment → GitHub Actions**.
-4. [`update-pages.yml`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds **twice daily** (`13:23` & `22:23 UTC`), retains the last valid snapshot if upstream feeds fail, and publishes `dist/index.html` and [`llms.txt`](llms.txt) to your GitHub Pages URL. (Optional: set repository variable `ATLAS_WAITLIST_URL` if you want the top-bar Cloud Waitlist link to point to a custom form; leave unset to use GitHub Issues.)
+4. [`update-pages.yml`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds **twice daily** (`13:23` & `22:23 UTC`), retains the last valid snapshot if upstream feeds fail, and publishes `dist/index.html` and [`llms.txt`](llms.txt) to your GitHub Pages URL.
+
+The official Roche Letter Pages demo has a Roche Cloud waitlist. Downloadable offline builds, `npm run build`, and forks using the default Pages workflow do not show it. The official workflow uses `--official-demo` with the public Web3Forms Access Key configured in GitHub Actions. Use the default build for offline distribution, not the Pages HTML. See the [Web3Forms privacy policy](https://web3forms.com/privacy).
 
 ### Optional AI briefing & translations
 

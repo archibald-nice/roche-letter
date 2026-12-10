@@ -15,8 +15,7 @@ export interface WaitlistCopy {
   alreadyJoined: string;
   changeEmail: string;
   invalidEmail: string;
-  offlineNotice: string;
-  fallbackAction: string;
+  web3formsNotice: string;
   errorPrefix: string;
   closeAria: string;
 }
@@ -37,8 +36,7 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     alreadyJoined: '你已加入候补名单。',
     changeEmail: '更换邮箱',
     invalidEmail: '请输入有效的邮箱地址。',
-    offlineNotice: '此版本无法直接登记。联网后可使用在线表单。',
-    fallbackAction: '打开在线候补表单',
+    web3formsNotice: '提交由 Web3Forms 处理。',
     errorPrefix: '发送失败，请重试。',
     closeAria: '关闭候补名单',
   },
@@ -57,8 +55,7 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     alreadyJoined: 'You’re on the waitlist.',
     changeEmail: 'Change email',
     invalidEmail: 'Enter a valid email address.',
-    offlineNotice: 'Direct sign-up is unavailable in this build. Use the online form when connected.',
-    fallbackAction: 'Open the online waitlist',
+    web3formsNotice: 'Web3Forms processes your submission.',
     errorPrefix: 'Couldn’t send your signal. Please try again.',
     closeAria: 'Close the waitlist',
   },
@@ -77,8 +74,7 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     alreadyJoined: '先行登録が完了しています。',
     changeEmail: 'メールアドレスを変更',
     invalidEmail: '有効なメールアドレスを入力してください。',
-    offlineNotice: 'このバージョンからは直接登録できません。接続後にオンラインフォームをご利用ください。',
-    fallbackAction: 'オンライン登録フォームを開く',
+    web3formsNotice: '送信内容は Web3Forms が処理します。',
     errorPrefix: '送信できませんでした。もう一度お試しください。',
     closeAria: '先行登録を閉じる',
   },
@@ -97,8 +93,7 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     alreadyJoined: 'Ya estás en la lista de espera.',
     changeEmail: 'Cambiar correo',
     invalidEmail: 'Introduce un correo electrónico válido.',
-    offlineNotice: 'Esta versión no admite la inscripción directa. Usa el formulario en línea cuando tengas conexión.',
-    fallbackAction: 'Abrir la lista de espera en línea',
+    web3formsNotice: 'Web3Forms procesa tu inscripción.',
     errorPrefix: 'No se pudo enviar tu señal. Inténtalo de nuevo.',
     closeAria: 'Cerrar la lista de espera',
   },
@@ -117,8 +112,7 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     alreadyJoined: 'Du stehst auf der Warteliste.',
     changeEmail: 'E-Mail-Adresse ändern',
     invalidEmail: 'Gib eine gültige E-Mail-Adresse ein.',
-    offlineNotice: 'Diese Version unterstützt keine direkte Anmeldung. Nutze das Online-Formular, sobald du verbunden bist.',
-    fallbackAction: 'Online-Warteliste öffnen',
+    web3formsNotice: 'Web3Forms verarbeitet deine Anmeldung.',
     errorPrefix: 'Dein Signal konnte nicht gesendet werden. Versuch es erneut.',
     closeAria: 'Warteliste schließen',
   },

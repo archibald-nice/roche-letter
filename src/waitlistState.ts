@@ -28,6 +28,33 @@ export function sanitizeWaitlistEndpoint(value: string | undefined): string {
   }
 }
 
+export type WaitlistTarget =
+  | { kind: 'web3forms'; accessKey: string }
+  | { kind: 'worker'; endpoint: string };
+
+export function sanitizeWeb3FormsKey(value: string | undefined): string {
+  const key = value?.trim() ?? '';
+  return /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(key) ? key : '';
+}
+
+export async function submitWaitlist(target: WaitlistTarget, email: string, locale: string): Promise<boolean> {
+  const web3forms = target.kind === 'web3forms';
+  const response = await fetch(web3forms ? 'https://api.web3forms.com/submit' : target.endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(web3forms
+      ? { access_key: target.accessKey, email }
+      : { email, locale, source: 'roche-letter' }),
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) return false;
+  const receipt = await response.json();
+  return web3forms ? receipt?.success === true : receipt?.ok === true;
+}
+
 export function loadWaitlistRecord(): WaitlistSubmission | null {
   try {
     const raw = typeof window === 'undefined' ? null : window.localStorage.getItem(WAITLIST_STORAGE_KEY);
