@@ -493,9 +493,22 @@ export const ja: Messages = {
     unlockAria: '地軸固定を解除して自由回転に戻る',
   },
   onboarding: {
-    text: '地球を回転または極軸固定 · 点を開いて閲覧 · RSS / OPML 追加対応',
-    addAction: '+ フィード接続',
+    text: '初めての方へ。4つのステップで世界中の情報を探索しましょう。',
+    startAction: '簡単なガイドを見る',
     dismissAria: 'ガイドを閉じる',
+    title: 'Roche Letter へようこそ',
+    reopenAction: '使い方ガイドを再度開く',
+    aboutAction: 'Roche Letter について',
+    skipAction: 'スキップ',
+    backAction: '戻る',
+    nextAction: '次へ',
+    finishAction: '探索を始める',
+    steps: [
+      { title: '地球を探索', body: '地球をドラッグして情報を探します。極軸を固定すれば、上下の傾きを防げます。' },
+      { title: '情報を読む', body: 'マーカーまたはリストの項目を選ぶと、概要と原文ソースを確認できます。' },
+      { title: 'ボードと表示を切り替える', body: 'ボードで絞り込み、地球とリーディング表示を切り替えて自分のペースで読めます。' },
+      { title: 'フィードを追加（任意）', body: 'RSS や OPML で信頼するソースを接続し、自分だけの世界観を作りましょう。' },
+    ],
   },
 };
 
@@ -992,9 +1005,22 @@ export const es: Messages = {
     unlockAria: 'Desbloquear el eje polar para rotación libre',
   },
   onboarding: {
-    text: 'Gira o bloquea el eje polar · Pulsa un punto para leer · Conecta tu RSS / OPML',
-    addAction: '+ Conectar feeds',
+    text: '¿Primera vez? Descubre las señales del mundo en cuatro pasos.',
+    startAction: 'Ver guía rápida',
     dismissAria: 'Cerrar guía rápida',
+    title: 'Te damos la bienvenida a Roche Letter',
+    reopenAction: 'Volver a abrir la guía',
+    aboutAction: 'Acerca de Roche Letter',
+    skipAction: 'Omitir',
+    backAction: 'Atrás',
+    nextAction: 'Siguiente',
+    finishAction: 'Empezar a explorar',
+    steps: [
+      { title: 'Explora el globo', body: 'Gira el globo para descubrir historias o bloquea el eje polar para evitar la inclinación vertical.' },
+      { title: 'Lee las señales', body: 'Elige un marcador o un elemento de la lista para abrir su resumen y la fuente original.' },
+      { title: 'Cambia de tablero o vista', body: 'Filtra por tablero y alterna entre el globo y la vista de lectura para explorar a tu ritmo.' },
+      { title: 'Añade tus fuentes (opcional)', body: 'Conecta fuentes de confianza con RSS u OPML y crea tu propia perspectiva del mundo.' },
+    ],
   },
 };
 
@@ -1491,8 +1517,21 @@ export const de: Messages = {
     unlockAria: 'Polachse entsperren',
   },
   onboarding: {
-    text: 'Globus drehen oder Polachse sperren · Marker antippen · Eigene RSS / OPML einbinden',
-    addAction: '+ Feeds verbinden',
+    text: 'Neu hier? Entdecke die Signale der Welt in vier kurzen Schritten.',
+    startAction: 'Kurze Tour starten',
     dismissAria: 'Hinweis schließen',
+    title: 'Willkommen bei Roche Letter',
+    reopenAction: 'Anleitung erneut öffnen',
+    aboutAction: 'Über Roche Letter',
+    skipAction: 'Überspringen',
+    backAction: 'Zurück',
+    nextAction: 'Weiter',
+    finishAction: 'Entdecken',
+    steps: [
+      { title: 'Globus erkunden', body: 'Drehe den Globus, um Meldungen zu finden, oder sperre die Polachse gegen vertikales Neigen.' },
+      { title: 'Signale lesen', body: 'Wähle einen Marker oder Listeneintrag, um die Kurzfassung und Originalquelle zu öffnen.' },
+      { title: 'Board oder Ansicht wechseln', body: 'Filtere nach Board und wechsle zwischen Globus und Leseansicht – ganz in deinem Tempo.' },
+      { title: 'Eigene Feeds (optional)', body: 'Verbinde vertrauenswürdige Quellen per RSS oder OPML und gestalte deinen eigenen Weltblick.' },
+    ],
   },
 };

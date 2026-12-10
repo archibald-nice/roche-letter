@@ -25,6 +25,7 @@
 
 <p>
   <a href="https://archibald-nice.github.io/roche-letter/">在线演示</a> &nbsp;·&nbsp;
+  <a href="https://archibald-nice.github.io/roche-letter/about/">项目介绍</a> &nbsp;·&nbsp;
   <a href="#highlights">核心亮点</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">接入你的信源</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5 分钟部署</a> &nbsp;·&nbsp;

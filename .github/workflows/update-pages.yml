@@ -60,6 +60,10 @@ jobs:
         env:
           ATLAS_BUILD_WEB3FORMS_FORM: ${{ vars.ATLAS_WAITLIST_WEB3FORMS_KEY }}
           ATLAS_WAITLIST_ENDPOINT: ${{ vars.ATLAS_WAITLIST_ENDPOINT }}
+      - name: Publish static About page
+        run: |
+          mkdir -p dist/about
+          cp public/about/index.html dist/about/index.html
       - name: Publish social preview cover image
         run: cp docs/images/hero-globe.png dist/og-cover.png
       - uses: actions/configure-pages@v5

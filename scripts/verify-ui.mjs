@@ -429,7 +429,7 @@ async function run() {
     assert.ok(canvasBox && canvasBox.width > 100 && canvasBox.height > 100, 'WebGL2 canvas should render with non-zero size under reduced motion');
     assert.equal(await page.evaluate(() => document.getAnimations().filter(anim => anim.playState === 'running').length), 0, 'Reduced motion should keep zero running CSS animations at rest');
     assert.equal(await page.locator('.texture-note').count(), 0, 'Removed .texture-note should not render on desktop');
-    assert.equal(await page.locator('.chrome-bookmark').count(), 0, 'Mobile edge bookmark should not render on desktop');
+    assert.equal(await page.locator('.chrome-bookmark').count(), 1, 'Desktop should offer an edge bookmark');
     await verifyTopbarNoOverlap(page, 'desktop-zh-CN');
     assert.equal(await page.locator('.waitlist-link').count(), 0, 'Old topbar .waitlist-link should be replaced by WaitlistSatellite');
 
@@ -517,8 +517,45 @@ async function run() {
       onboardingBox.y >= anchorOrbBox.y + anchorOrbBox.height + 4,
       'Desktop onboarding pill should sit below the anchor orb without overlapping it',
     );
-    await onboarding.locator('.onboarding-dismiss').click();
-    assert.equal(await onboarding.count(), 0, 'Dismissing onboarding pill should hide it');
+    await onboarding.locator('.onboarding-action').click();
+    const guide = page.locator('.modal--onboarding');
+    await guide.waitFor();
+    const guideStep = guide.locator('.onboarding-guide-step');
+    assert.match(await guideStep.textContent(), /1\s*\/\s*4/);
+    await guide.locator('.onboarding-guide-next').click();
+    assert.match(await guideStep.textContent(), /2\s*\/\s*4/);
+    await guide.locator('.onboarding-guide-back').click();
+    assert.match(await guideStep.textContent(), /1\s*\/\s*4/);
+    await guide.locator('.onboarding-guide-skip').click();
+    await guide.waitFor({ state: 'hidden' });
+    assert.equal(await onboarding.count(), 0, 'Skipping the guide should clear the prompt');
+    await page.waitForFunction(() => document.activeElement?.matches('.help-trigger'));
+    await page.locator('.help-trigger').click();
+    await page.locator('.help-actions button').click();
+    await guide.waitFor();
+    for (let step = 1; step <= 4; step += 1) {
+      assert.match(await guideStep.textContent(), new RegExp(`${step}\\s*/\\s*4`));
+      await guide.locator('.onboarding-guide-next').click();
+    }
+    await guide.waitFor({ state: 'hidden' });
+
+    const immersionPage = await desktop.openPage('desktop-immersion');
+    await immersionPage.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+    await immersionPage.waitForSelector('canvas[data-ready="true"]');
+    const desktopBookmark = immersionPage.locator('.chrome-bookmark');
+    await desktopBookmark.focus();
+    await immersionPage.keyboard.press('Space');
+    assert.equal(await immersionPage.locator('.app').getAttribute('data-chrome'), 'hidden', 'Desktop bookmark supports keyboard immersion');
+    assert.equal(await immersionPage.locator('.topbar').evaluate(el => el.inert), true, 'Invisible chrome must not be keyboard-focusable');
+    await immersionPage.keyboard.press('Space');
+    assert.equal(await immersionPage.locator('.app').getAttribute('data-chrome'), 'visible');
+    const desktopPt = await findCanvasPoint(immersionPage, 720, 460);
+    await immersionPage.mouse.move(desktopPt.x, desktopPt.y);
+    for (let i = 0; i < 5; i += 1) await immersionPage.mouse.wheel(0, -120);
+    assert.equal(await immersionPage.locator('.app').getAttribute('data-chrome'), 'hidden', 'Deep desktop zoom should fade the chrome');
+    await desktopBookmark.click();
+    assert.equal(await immersionPage.locator('.app').getAttribute('data-chrome'), 'visible', 'Desktop bookmark should restore the controls at the current zoom');
+    await immersionPage.close();
 
     // Polar axis lock toggle via projected pole handle.
     const poleHandle = page.locator('.polar-axis-handle:visible').first();
@@ -928,11 +965,11 @@ async function run() {
     await bookmark.waitFor();
     const bookmarkBox = await bookmark.boundingBox();
     assert.ok(bookmarkBox && bookmarkBox.width >= 36 && bookmarkBox.height >= 36 && bookmarkBox.x + bookmarkBox.width <= 390, 'Edge bookmark tap target must be >= 36px inside 390px viewport');
-    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible');
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'visible');
     await bookmark.click();
-    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'hidden', 'Clicking bookmark should hide mobile chrome');
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'hidden', 'Clicking bookmark should hide mobile chrome');
     await bookmark.click();
-    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible', 'Clicking bookmark again should restore mobile chrome');
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'visible', 'Clicking bookmark again should restore mobile chrome');
 
     const canvasPt = await findCanvasPoint(mobilePage, 195, 360);
     await mobilePage.mouse.move(canvasPt.x, canvasPt.y);
@@ -941,16 +978,16 @@ async function run() {
     }
     const zoomedValue = Number(await mobilePage.locator('canvas[data-ready="true"]').getAttribute('data-zoom'));
     assert.ok(zoomedValue <= 0.86, `Expected wheel zoom-in <= 0.86, got ${zoomedValue}`);
-    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'hidden', 'Zooming past 1.2x should auto-hide mobile chrome');
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'hidden', 'Zooming past 1.2x should auto-hide mobile chrome');
     await bookmark.click();
-    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible', 'Bookmark should restore chrome while zoomed in');
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'visible', 'Bookmark should restore chrome while zoomed in');
     await bookmark.click();
-    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'hidden', 'Bookmark should re-hide chrome while zoomed in');
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'hidden', 'Bookmark should re-hide chrome while zoomed in');
     const resetPt = await findCanvasPoint(mobilePage, 195, 360);
     await mobilePage.mouse.dblclick(resetPt.x, resetPt.y);
     const resetZoomValue = Number(await mobilePage.locator('canvas[data-ready="true"]').getAttribute('data-zoom'));
     assert.equal(resetZoomValue, 1, 'Double-clicking/tapping the globe should reset zoom to 1');
-    assert.equal(await mobilePage.locator('.app').getAttribute('data-mobile-chrome'), 'visible', 'Double-tap globe reset should restore mobile chrome');
+    assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'visible', 'Double-tap globe reset should restore mobile chrome');
 
     // Mobile WaitlistSatellite tap target + popover no-overflow (remains floating on mobile)
     assert.equal(await mobilePage.locator('.topbar .waitlist-satellite-trigger').count(), 0, 'Mobile waitlist satellite should stay outside .topbar');
@@ -1051,6 +1088,95 @@ async function run() {
     await smallPage.locator('.rail-toggle').click();
     assert.equal(await smallPage.locator('.rail-dock').getAttribute('data-open'), 'true', 'Clicking .rail-toggle on small iPhone should open drawer');
     await smallIphone.context.close();
+
+    const handheld = await createOfflineContext(browser, {
+      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, locale: 'zh-CN',
+    }, errors, blockedRequests);
+    const landscapePage = await handheld.openPage('landscape-phone');
+    await landscapePage.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+    await landscapePage.locator('.rail-toggle').tap();
+    await landscapePage.locator('.event-row').first().tap();
+    const landscapeReader = landscapePage.locator('.reader');
+    const readingTitle = await landscapeReader.locator('h2').textContent();
+    await landscapePage.setViewportSize({ width: 844, height: 390 });
+    for (const [width, height] of [[844, 390], [667, 375]]) {
+      await landscapePage.setViewportSize({ width, height });
+      await landscapePage.waitForFunction(({ width, height }) => {
+        const canvas = document.querySelector('canvas');
+        return canvas?.dataset.width === String(width) && canvas.dataset.height === String(height);
+      }, { width, height });
+      assert.equal(await landscapeReader.locator('h2').textContent(), readingTitle, 'Rotation must preserve the open article');
+      const box = await landscapeReader.boundingBox();
+      assert.ok(box && box.x > 0 && box.x + box.width <= width && box.y > 0 && box.y + box.height <= height && box.height >= 140,
+        `Landscape reader must remain usable at ${width}×${height}`);
+      const pt = await findCanvasPoint(landscapePage, 185, 200);
+      await landscapePage.mouse.move(pt.x, pt.y);
+      await landscapePage.mouse.wheel(0, -180);
+      assert.equal(await landscapePage.locator('.app').getAttribute('data-chrome'), 'visible', 'Zoom must not hide controls while reading');
+    }
+    await landscapeReader.locator('.reader-actions > button').last().tap();
+    for (const locale of ['zh-CN', 'en', 'ja', 'es', 'de']) {
+      await landscapePage.locator('.lang-hub-trigger').tap();
+      await landscapePage.locator(`.lang-hub [role="option"][data-value="${locale}"]`).tap();
+      await landscapePage.keyboard.press('Escape');
+      await verifyTopbarNoOverlap(landscapePage, `landscape-${locale}`);
+      assert.equal(await landscapePage.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      await landscapePage.locator('.help-trigger').tap();
+      await landscapePage.locator('.help-actions button').tap();
+      const wideGuide = landscapePage.locator('.modal--onboarding');
+      await verifyModalNoOverflow(landscapePage, `landscape-guide-${locale}`);
+      await wideGuide.locator('.onboarding-guide-skip').tap();
+    }
+    const landscapeControl = await landscapePage.locator('.search-toggle').boundingBox();
+    assert.ok(landscapeControl && landscapeControl.width >= 36 && landscapeControl.height >= 36);
+    await landscapePage.locator('.search-toggle').tap();
+    await landscapePage.locator('.search-panel input').fill('atlas');
+    await landscapePage.locator('.search-panel > .icon-button').tap();
+    await handheld.context.close();
+
+    const tablet = await createOfflineContext(browser, {
+      viewport: { width: 1024, height: 768 }, hasTouch: true, locale: 'en',
+    }, errors, blockedRequests);
+    const tabletPage = await tablet.openPage('tablet');
+    await tabletPage.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+    const tabletBookmark = tabletPage.locator('.chrome-bookmark');
+    await tabletBookmark.tap();
+    assert.equal(await tabletPage.locator('.app').getAttribute('data-chrome'), 'hidden');
+    await tabletBookmark.tap();
+    assert.equal(await tabletPage.locator('.app').getAttribute('data-chrome'), 'visible');
+    await tabletPage.waitForSelector('canvas[data-ready="true"]');
+    const pinchA = await findCanvasPoint(tabletPage, 380, 400);
+    const pinchB = await findCanvasPoint(tabletPage, 540, 400);
+    const touch = await tablet.context.newCDPSession(tabletPage);
+    const touchPoints = [{ ...pinchA, id: 1 }, { ...pinchB, id: 2 }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ ...touchPoints[0], x: pinchA.x - 56 }, { ...touchPoints[1], x: pinchB.x + 56 }],
+    });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await tabletPage.waitForSelector('.app[data-chrome=hidden]', { state: 'attached' });
+    await tabletBookmark.tap();
+    assert.equal(await tabletPage.locator('.app').getAttribute('data-chrome'), 'visible', 'Pad bookmark should restore chrome after a two-finger zoom');
+    await tablet.context.close();
+
+    const about = await createOfflineContext(browser, {
+      viewport: { width: 1440, height: 900 }, locale: 'en',
+    }, errors, blockedRequests);
+    const aboutPage = await about.openPage('about');
+    await aboutPage.goto(`${pathToFileURL(path.join(root, 'public/about/index.html')).href}?lang=en`);
+    const heading = aboutPage.locator('main h1');
+    const english = await heading.textContent();
+    assert.ok(english?.trim(), 'About must explain the project in its initial locale');
+    assert.equal(await aboutPage.locator('header a[href="../"]').count(), 2, 'About must link back to the existing globe route');
+    await aboutPage.setViewportSize({ width: 390, height: 844 });
+    for (const lang of ['zh-CN', 'ja', 'es', 'de']) {
+      await aboutPage.locator(`[data-lang="${lang}"]`).click();
+      assert.equal(await aboutPage.locator('html').getAttribute('lang'), lang);
+      assert.notEqual(await heading.textContent(), english);
+      assert.equal(await aboutPage.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    }
+    await about.context.close();
 
     assert.deepEqual(blockedRequests, [], `Expected zero external network requests, got: ${blockedRequests.join(', ')}`);
     assert.deepEqual(errors, [], `Expected zero browser errors, got: ${errors.join('; ')}`);

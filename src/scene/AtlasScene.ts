@@ -108,6 +108,7 @@ const MAX_ORBIT_NODES = 14;
 const AXIAL_TILT_Z = -0.32;
 const Z_AXIS = new Vector3(0, 0, 1);
 const MOBILE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.44, focusX: 0.5, focusY: 0.44 };
+const LANDSCAPE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.49, focusX: 0.46, focusY: 0.49 };
 const NARROW_COMPOSITION: CameraComposition = { cx: 0.605, cy: 0.5, focusX: 0.59, focusY: 0.47 };
 const DESKTOP_COMPOSITION: CameraComposition = { cx: 0.575, cy: 0.5, focusX: 0.555, focusY: 0.47 };
 
@@ -266,6 +267,7 @@ export class AtlasScene {
   private height = 1;
   private pixelRatio = 1;
   private mobile = false;
+  private shortLandscape = false;
   private overlayOffsetX = 0;
   private overlayOffsetY = 0;
   private baseDistance = 4;
@@ -1602,13 +1604,14 @@ export class AtlasScene {
     this.overlayOffsetY = rect.top - overlayRect.top;
     const aspect = this.width / this.height;
     const wasMobile = this.mobile;
-    this.mobile = this.width <= 760;
+    this.shortLandscape = this.height <= 500 && this.width > this.height;
+    this.mobile = this.width <= 760 || this.shortLandscape;
     this.themeScale = clusterScaleForAspect(aspect);
     this.orbitScale = this.mobile ? 0.90 : 0.91;
 
-    const radiusPixels = this.mobile
-      ? clamp(Math.min(this.width * 0.41, this.height * 0.235), 108, 220)
-      : clamp(Math.min(this.height * 0.415, this.width * 0.29), 180, 520);
+    const radiusPixels = this.shortLandscape ? this.height * 0.34
+      : this.mobile ? clamp(Math.min(this.width * 0.41, this.height * 0.235), 108, 220)
+        : clamp(Math.min(this.height * 0.415, this.width * 0.29), 180, 520);
     const focalPixels = this.height / (2 * TAN_HALF);
     this.baseDistance = focalPixels / radiusPixels;
 
@@ -1650,6 +1653,7 @@ export class AtlasScene {
   }
 
   private composition(): CameraComposition {
+    if (this.shortLandscape) return LANDSCAPE_COMPOSITION;
     return this.mobile ? MOBILE_COMPOSITION : this.width < 1180 ? NARROW_COMPOSITION : DESKTOP_COMPOSITION;
   }
 
@@ -1679,7 +1683,7 @@ export class AtlasScene {
     const comp = this.composition();
     const layoutEase = smoothstep(0, 1, this.progress);
     const baseCx = this.mix(comp.cx, this.mobile ? 0.5 : 0.51, layoutEase);
-    const baseCy = this.mix(comp.cy, this.mobile ? 0.34 : 0.5, layoutEase);
+    const baseCy = this.mix(comp.cy, this.mobile && !this.shortLandscape ? 0.34 : 0.5, layoutEase);
     const aspect = this.width / this.height;
     const halfHeight = desiredDistance * TAN_HALF;
     const halfWidth = halfHeight * aspect;
@@ -1787,7 +1791,8 @@ export class AtlasScene {
       record.screenX = x;
       record.screenY = y;
       const inBounds = tmpVector.z > -1 && tmpVector.z < 1 && x > 6 && x < w - 6
-        && y > (this.mobile ? 108 : 115) && y < h - (this.mobile ? 124 : 135);
+        && y > (this.shortLandscape ? 64 : this.mobile ? 108 : 115)
+        && y < h - (this.shortLandscape ? 56 : this.mobile ? 124 : 135);
       const rightObscured = this.selectedId !== null
         ? x > w - 460 && y > 110
         : this.railOpen
@@ -1937,7 +1942,8 @@ export class AtlasScene {
       const x = this.overlayOffsetX + (tmpVector.x * 0.5 + 0.5) * this.width;
       const y = this.overlayOffsetY + (-tmpVector.y * 0.5 + 0.5) * this.height;
       const visible = tmpVector.z > -1 && tmpVector.z < 1 && x > 18 && x < this.width - 18
-        && y > (this.mobile ? 104 : 84) && y < this.height - (this.mobile ? 92 : 84);
+        && y > (this.shortLandscape ? 64 : this.mobile ? 104 : 84)
+        && y < this.height - (this.shortLandscape ? 56 : this.mobile ? 92 : 84);
       if (!visible) {
         btn.style.display = 'none';
         continue;

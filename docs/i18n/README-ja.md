@@ -23,6 +23,7 @@
 
 <p>
   <a href="https://archibald-nice.github.io/roche-letter/">ライブデモ</a> &nbsp;·&nbsp;
+  <a href="https://archibald-nice.github.io/roche-letter/about/">プロジェクト紹介</a> &nbsp;·&nbsp;
   <a href="#highlights">主な特長</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">自分のフィードを追加</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5分でデプロイ</a> &nbsp;·&nbsp;

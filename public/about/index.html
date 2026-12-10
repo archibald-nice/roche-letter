@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Discover Roche Letter: a local-first, globe-first reader for open news feeds, with evidence-based geolocation and a single-file offline app.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#091719">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23091719'/%3E%3Ccircle cx='32' cy='32' r='13' fill='none' stroke='%23e8bd7f' stroke-width='3'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='10' fill='none' stroke='%2380bdc0' stroke-width='2' transform='rotate(-24 32 32)'/%3E%3Ccircle cx='54' cy='21' r='3' fill='%23e8bd7f'/%3E%3C/svg%3E">
+  <title>About Roche Letter — Open signals, verifiable places</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #091719;
+      --surface: #102426;
+      --surface-soft: #0d1f21;
+      --text: #f0f5ef;
+      --muted: #b2c2bc;
+      --gold: #e8bd7f;
+      --gold-dark: #17211e;
+      --teal: #91c9c8;
+      --line: #2b4140;
+      --max: 70rem;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 85% 3%, rgb(58 108 105 / 18%), transparent 28rem),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 1rem;
+      line-height: 1.65;
+      text-rendering: optimizeLegibility;
+    }
+
+    a { color: inherit; text-underline-offset: .22em; }
+    a:hover { color: var(--gold); }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    button { font: inherit; }
+
+    :focus-visible {
+      outline: 3px solid var(--gold);
+      outline-offset: 4px;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: .75rem;
+      left: .75rem;
+      z-index: 10;
+      padding: .65rem 1rem;
+      background: var(--gold);
+      color: var(--gold-dark);
+      border-radius: .4rem;
+      transform: translateY(-180%);
+    }
+
+    .skip-link:focus { transform: translateY(0); }
+
+    .shell { width: min(calc(100% - 3rem), var(--max)); margin-inline: auto; }
+
+    .site-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      min-height: 6rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: .75rem;
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 700;
+      letter-spacing: -.02em;
+    }
+
+    .brand svg { width: 2.25rem; height: 2.25rem; flex: none; }
+    .brand small { display: block; color: var(--muted); font-size: .7rem; font-weight: 500; letter-spacing: .08em; }
+
+    .header-links { display: flex; align-items: center; gap: 1.5rem; font-size: .92rem; }
+    .header-links a { min-height: 2.75rem; display: inline-flex; align-items: center; }
+
+    .languages {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: .35rem;
+      padding-block: 1rem;
+    }
+
+    .languages[hidden] { display: none; }
+
+    .languages button {
+      min-height: 2.75rem;
+      padding: .45rem .75rem;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .languages button:hover { color: var(--text); border-color: var(--line); }
+    .languages button[aria-pressed="true"] { background: var(--surface); color: var(--gold); border-color: var(--line); }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(14rem, 23rem);
+      align-items: center;
+      gap: clamp(2rem, 6vw, 6rem);
+      padding-block: clamp(4rem, 10vw, 8rem) clamp(3.5rem, 8vw, 6rem);
+    }
+
+    .eyebrow {
+      margin: 0 0 1.25rem;
+      color: var(--teal);
+      font-size: .76rem;
+      font-weight: 750;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, p { overflow-wrap: break-word; }
+
+    h1 {
+      max-width: 12ch;
+      margin: 0;
+      font-size: clamp(2.8rem, 6.4vw, 5.6rem);
+      line-height: 1.02;
+      letter-spacing: -.055em;
+      font-weight: 680;
+    }
+
+    .hero-copy {
+      max-width: 39rem;
+      margin: 1.75rem 0 0;
+      color: var(--muted);
+      font-size: clamp(1.05rem, 2vw, 1.22rem);
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 2rem; }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 3.15rem;
+      padding: .75rem 1.2rem;
+      border: 1px solid var(--line);
+      border-radius: .55rem;
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .button-primary { background: var(--gold); border-color: var(--gold); color: var(--gold-dark); }
+    .button-primary:hover { background: #f3cf9a; color: var(--gold-dark); }
+    .button-secondary { background: var(--surface-soft); }
+    .button .arrow { margin-left: .65rem; }
+
+    .hero-note { margin: 1rem 0 0; color: var(--muted); font-size: .88rem; }
+
+    .orbit {
+      position: relative;
+      display: grid;
+      place-items: center;
+      aspect-ratio: 1;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgb(145 201 200 / 8%), transparent 66%);
+    }
+
+    .orbit::before, .orbit::after {
+      content: "";
+      position: absolute;
+      inset: 13%;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+    }
+
+    .orbit::after { inset: 28%; }
+    .orbit svg { width: 82%; height: 82%; overflow: visible; }
+
+    .facts {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin: 0;
+      padding: 1.5rem 0;
+      border-block: 1px solid var(--line);
+    }
+
+    .facts div { padding-inline: clamp(1rem, 3vw, 2.5rem); }
+    .facts div:first-child { padding-left: 0; }
+    .facts div + div { border-left: 1px solid var(--line); }
+    .facts dt { color: var(--gold); font-size: 1.65rem; font-weight: 700; letter-spacing: -.03em; }
+    .facts dd { margin: .2rem 0 0; color: var(--muted); font-size: .9rem; }
+
+    .section { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
+    .section + .section { border-top: 1px solid var(--line); }
+    .section-heading { max-width: 45rem; margin-bottom: 2.5rem; }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(2rem, 4vw, 3.25rem);
+      line-height: 1.12;
+      letter-spacing: -.04em;
+    }
+
+    .section-heading > p:last-child { margin: 1rem 0 0; color: var(--muted); font-size: 1.06rem; }
+
+    .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+
+    .card {
+      padding: clamp(1.35rem, 3vw, 2rem);
+      border: 1px solid var(--line);
+      border-radius: .85rem;
+      background: linear-gradient(145deg, var(--surface), var(--surface-soft));
+    }
+
+    .card-number { display: block; margin-bottom: 2.5rem; color: var(--teal); font-size: .75rem; letter-spacing: .12em; }
+    .card h3 { margin: 0 0 .7rem; font-size: 1.2rem; line-height: 1.3; }
+    .card p { margin: 0; color: var(--muted); }
+
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; margin: 0; padding: 0; list-style: none; counter-reset: steps; }
+    .steps li { counter-increment: steps; padding-top: 1.4rem; border-top: 2px solid var(--line); }
+    .steps li::before { content: "0" counter(steps); display: block; margin-bottom: 1.5rem; color: var(--gold); font-weight: 700; }
+    .steps h3 { margin: 0 0 .6rem; font-size: 1.12rem; }
+    .steps p { margin: 0; color: var(--muted); }
+
+    .local-panel {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: clamp(2rem, 6vw, 5rem);
+      align-items: center;
+      padding: clamp(1.6rem, 5vw, 3.5rem);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: var(--surface-soft);
+    }
+
+    .local-panel h2 { font-size: clamp(1.9rem, 3.6vw, 2.9rem); }
+    .local-panel p { color: var(--muted); }
+    .local-panel .button { margin-top: .6rem; }
+
+    .checklist { margin: 0; padding: 0; list-style: none; }
+    .checklist li { position: relative; padding: .85rem 0 .85rem 1.8rem; border-bottom: 1px solid var(--line); color: var(--muted); }
+    .checklist li:last-child { border-bottom: 0; }
+    .checklist li::before { content: "✓"; position: absolute; left: 0; color: var(--teal); font-weight: 800; }
+
+    .closing { text-align: center; }
+    .closing .section-heading { margin-inline: auto; }
+    .closing h2 { max-width: 16ch; margin-inline: auto; }
+    .closing .actions { justify-content: center; }
+    .closing-note { margin: 1.4rem 0 0; color: var(--muted); font-size: .9rem; }
+
+    .site-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.5rem;
+      padding-block: 2rem;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: .86rem;
+    }
+
+    .footer-links { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+    .footer-links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+
+    @media (max-width: 760px) {
+      .hero { grid-template-columns: 1fr; }
+      .orbit { display: none; }
+      .principles, .steps { grid-template-columns: 1fr; }
+      .card-number { margin-bottom: 1.25rem; }
+      .local-panel { grid-template-columns: 1fr; }
+      .languages { justify-content: flex-start; }
+    }
+
+    @media (max-width: 560px) {
+      .shell { width: min(calc(100% - 2rem), var(--max)); }
+      .site-header { align-items: flex-start; flex-direction: column; gap: .5rem; padding-block: 1.25rem; }
+      .header-links { width: 100%; justify-content: space-between; gap: 1rem; }
+      .hero { padding-top: 3.25rem; }
+      h1 { font-size: clamp(2.55rem, 13vw, 4rem); }
+      .actions { flex-direction: column; }
+      .button { width: 100%; }
+      .facts { grid-template-columns: 1fr; padding-block: .5rem; }
+      .facts div, .facts div:first-child { padding: 1rem 0; }
+      .facts div + div { border-left: 0; border-top: 1px solid var(--line); }
+      .facts dt { font-size: 1.35rem; }
+      .site-footer { align-items: flex-start; flex-direction: column; gap: .5rem; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+
+  <div class="shell">
+    <header class="site-header">
+      <a class="brand" href="../" aria-label="Roche Letter — open the globe" data-i18n-aria-label="brandLabel">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="10" fill="none" stroke="#e8bd7f" stroke-width="1.7"/>
+          <ellipse cx="24" cy="24" rx="22" ry="8" fill="none" stroke="#91c9c8" stroke-width="1.2" transform="rotate(-24 24 24)"/>
+          <circle cx="41" cy="15" r="2.2" fill="#e8bd7f"/>
+        </svg>
+        <span>Roche Letter<small>洛希来信</small></span>
+      </a>
+      <nav class="header-links" aria-label="Project links" data-i18n-aria-label="projectLinks">
+        <a href="../" data-i18n="navGlobe">Explore the globe</a>
+        <a href="https://github.com/archibald-nice/roche-letter" data-i18n="navSource">Source code</a>
+      </nav>
+    </header>
+
+    <nav id="languages" class="languages" aria-label="Choose language" data-i18n-aria-label="languageLabel" hidden>
+      <button type="button" data-lang="en" lang="en" aria-pressed="true">English</button>
+      <button type="button" data-lang="zh-CN" lang="zh-CN" aria-pressed="false">简体中文</button>
+      <button type="button" data-lang="ja" lang="ja" aria-pressed="false">日本語</button>
+      <button type="button" data-lang="es" lang="es" aria-pressed="false">Español</button>
+      <button type="button" data-lang="de" lang="de" aria-pressed="false">Deutsch</button>
+    </nav>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <p class="eyebrow" data-i18n="eyebrow">Open signals · Verifiable places</p>
+          <h1 id="hero-title" data-i18n="heroTitle">A clearer view of a world in motion.</h1>
+          <p class="hero-copy" data-i18n="heroCopy">Roche Letter is a local-first, globe-first reader for open news feeds. It places every dispatch in geographic context—without turning uncertainty into a pin.</p>
+          <div class="actions">
+            <a class="button button-primary" href="../"><span data-i18n="openGlobe">Open the globe</span><span class="arrow" aria-hidden="true">↗</span></a>
+            <a class="button button-secondary" href="https://github.com/archibald-nice/roche-letter/releases/latest" data-i18n="download">Get the offline app</a>
+          </div>
+          <p class="hero-note" data-i18n="heroNote">Free and open source · Apache-2.0 · No account required</p>
+        </div>
+        <div class="orbit" aria-hidden="true">
+          <svg viewBox="0 0 240 240">
+            <g fill="none" stroke="#91c9c8" stroke-width="1">
+              <circle cx="120" cy="120" r="52" opacity=".65"/>
+              <ellipse cx="120" cy="120" rx="105" ry="35" transform="rotate(-24 120 120)"/>
+              <ellipse cx="120" cy="120" rx="105" ry="35" transform="rotate(38 120 120)" opacity=".45"/>
+              <path d="M83 93c20 7 49 7 74 0M77 123c27 9 60 9 86 0M86 151c22-6 45-6 68 0M120 68c-16 18-23 65 0 104M120 68c16 18 23 65 0 104" opacity=".5"/>
+            </g>
+            <g fill="#e8bd7f">
+              <circle cx="120" cy="120" r="4"/>
+              <circle cx="202" cy="72" r="5"/>
+              <circle cx="58" cy="175" r="3"/>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <dl class="facts">
+        <div><dt data-i18n="factOneValue">5</dt><dd data-i18n="factOneLabel">interface languages</dd></div>
+        <div><dt data-i18n="factTwoValue">1 file</dt><dd data-i18n="factTwoLabel">for the complete offline app</dd></div>
+        <div><dt data-i18n="factThreeValue">0</dt><dd data-i18n="factThreeLabel">backend, tracking, or required sign-up</dd></div>
+      </dl>
+
+      <section class="section" aria-labelledby="principles-title">
+        <div class="section-heading">
+          <p class="eyebrow" data-i18n="principlesEyebrow">A quieter way to stay informed</p>
+          <h2 id="principles-title" data-i18n="principlesTitle">Read with evidence, not assumptions.</h2>
+          <p data-i18n="principlesCopy">The map is a way into the story, not a substitute for the source. Roche Letter keeps provenance, place, and reading context together.</p>
+        </div>
+        <div class="principles">
+          <article class="card">
+            <span class="card-number" aria-hidden="true">01</span>
+            <h3 data-i18n="principleOneTitle">Location with a reason</h3>
+            <p data-i18n="principleOneCopy">Event sites, publisher locations, and mentioned subjects stay distinct. When geographic evidence is missing, a dispatch remains unlocated rather than guessing a capital.</p>
+          </article>
+          <article class="card">
+            <span class="card-number" aria-hidden="true">02</span>
+            <h3 data-i18n="principleTwoTitle">Context that stays put</h3>
+            <p data-i18n="principleTwoCopy">Rotate the globe, change boards, or filter your reading without losing the open story. Source links, coordinate precision, and location evidence remain close at hand.</p>
+          </article>
+          <article class="card">
+            <span class="card-number" aria-hidden="true">03</span>
+            <h3 data-i18n="principleThreeTitle">Your feeds, your orbit</h3>
+            <p data-i18n="principleThreeCopy">Add RSS, Atom, GeoRSS, JSON Feed, or Point GeoJSON. Import and export OPML, organize personal boards, and keep reading state in your own browser.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="journey-title">
+        <div class="section-heading">
+          <p class="eyebrow" data-i18n="journeyEyebrow">From open web to personal atlas</p>
+          <h2 id="journey-title" data-i18n="journeyTitle">A direct path from signal to story.</h2>
+        </div>
+        <ol class="steps">
+          <li>
+            <h3 data-i18n="stepOneTitle">Choose your sources</h3>
+            <p data-i18n="stepOneCopy">Start with the included public catalog or bring subscriptions you already trust. There is no platform feed to join and no account to create.</p>
+          </li>
+          <li>
+            <h3 data-i18n="stepTwoTitle">See the geographic thread</h3>
+            <p data-i18n="stepTwoCopy">Move between a WebGL2 particle globe and thematic constellations. Anchor a country, inspect the evidence, then follow the original publisher.</p>
+          </li>
+          <li>
+            <h3 data-i18n="stepThreeTitle">Keep your reading portable</h3>
+            <p data-i18n="stepThreeCopy">Star and filter dispatches, export a Markdown brief, or share a view through its URL hash. Your subscriptions can travel as OPML or sources.json.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section" aria-labelledby="offline-title">
+        <div class="local-panel">
+          <div>
+            <p class="eyebrow" data-i18n="offlineEyebrow">Local-first by design</p>
+            <h2 id="offline-title" data-i18n="offlineTitle">One file. Your sources. Your device.</h2>
+            <p data-i18n="offlineCopy">The offline release packages the interface, globe geometry, and a verified snapshot into one HTML file. Open it directly from disk—no install, server, or remote request needed for the bundled edition.</p>
+            <a class="button button-secondary" href="https://github.com/archibald-nice/roche-letter/releases/latest" data-i18n="releaseLink">Browse official releases</a>
+          </div>
+          <ul class="checklist">
+            <li data-i18n="checkOne">React 19 and Three.js, bundled</li>
+            <li data-i18n="checkTwo">Keyboard-friendly dispatch reader</li>
+            <li data-i18n="checkThree">Browser-local reading preferences</li>
+            <li data-i18n="checkFour">Self-hostable with GitHub Pages</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section closing" aria-labelledby="closing-title">
+        <div class="section-heading">
+          <p class="eyebrow" data-i18n="closingEyebrow">The world is already speaking</p>
+          <h2 id="closing-title" data-i18n="closingTitle">Find your next dispatch in the globe.</h2>
+          <p data-i18n="closingCopy">No registration. No recommendation loop. Just open sources, visible evidence, and a reading space you control.</p>
+        </div>
+        <div class="actions">
+          <a class="button button-primary" href="../"><span data-i18n="closingButton">Enter Roche Letter</span><span class="arrow" aria-hidden="true">↗</span></a>
+          <a class="button button-secondary" href="https://github.com/archibald-nice/roche-letter" data-i18n="githubButton">View on GitHub</a>
+        </div>
+        <p class="closing-note" data-i18n="closingNote">Named after the Roche limit: distant signals, resolved into an orbiting ring of verifiable dispatches.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span data-i18n="footerText">Roche Letter · Open-source, local-first reading</span>
+      <nav class="footer-links" aria-label="More project links" data-i18n-aria-label="footerLinks">
+        <a href="../" data-i18n="footerGlobe">Web globe</a>
+        <a href="https://github.com/archibald-nice/roche-letter" data-i18n="footerRepo">Repository</a>
+        <a href="https://github.com/archibald-nice/roche-letter/releases/latest" data-i18n="footerReleases">Releases</a>
+        <a href="https://github.com/archibald-nice/roche-letter/blob/main/LICENSE" data-i18n="footerLicense">License</a>
+      </nav>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const messages = {
+        "zh-CN": {
+          metaTitle: "关于洛希来信 — 开放信号，可核查地点",
+          skip: "跳至正文",
+          brandLabel: "洛希来信 — 打开地球仪",
+          projectLinks: "项目链接",
+          languageLabel: "选择语言",
+          navGlobe: "探索地球仪",
+          navSource: "源代码",
+          eyebrow: "开放信号 · 可核查地点",
+          heroTitle: "更清晰地看见变化中的世界。",
+          heroCopy: "洛希来信是一款本地优先、以地球仪为入口的开放资讯阅读器。它将每条快讯放回地理语境，却不会把不确定性变成一枚随意的坐标。",
+          openGlobe: "打开地球仪",
+          download: "获取离线应用",
+          heroNote: "自由开源 · Apache-2.0 · 无需账户",
+          factOneValue: "5 种",
+          factOneLabel: "界面语言",
+          factTwoValue: "1 个文件",
+          factTwoLabel: "完整离线应用",
+          factThreeValue: "0",
+          factThreeLabel: "后端、追踪或强制注册",
+          principlesEyebrow: "更安静地了解世界",
+          principlesTitle: "依据证据阅读，而非依赖猜测。",
+          principlesCopy: "地图是进入报道的方式，而不是原始来源的替代品。洛希来信将出处、地点与阅读上下文保留在一起。",
+          principleOneTitle: "每个地点都有依据",
+          principleOneCopy: "事件发生地、发布机构所在地与被提及主体严格区分。缺少地理证据时，快讯会保留为未定位，而不是猜测某个首都。",
+          principleTwoTitle: "阅读上下文始终保留",
+          principleTwoCopy: "旋转地球、切换观察板或筛选内容，都不会关闭正在阅读的报道。原文链接、坐标精度与定位依据始终触手可及。",
+          principleThreeTitle: "你的信源，你的轨道",
+          principleThreeCopy: "接入 RSS、Atom、GeoRSS、JSON Feed 或 Point GeoJSON。导入导出 OPML、整理个人观察板，并将阅读状态留在自己的浏览器中。",
+          journeyEyebrow: "从开放网络到个人地图",
+          journeyTitle: "从信号到报道，路径直接而清晰。",
+          stepOneTitle: "选择你的信源",
+          stepOneCopy: "从内置公开目录开始，或带来你已经信任的订阅。无需加入平台信息流，也无需创建账户。",
+          stepTwoTitle: "看见地理线索",
+          stepTwoCopy: "在 WebGL2 粒子地球与主题星座之间切换。锚定国家、检查定位依据，再前往原始发布方阅读。",
+          stepThreeTitle: "让阅读保持可携带",
+          stepThreeCopy: "收藏并筛选快讯、导出 Markdown 简报，或通过 URL Hash 分享视图。你的订阅可随 OPML 或 sources.json 一起迁移。",
+          offlineEyebrow: "本地优先的设计",
+          offlineTitle: "一个文件。你的信源。你的设备。",
+          offlineCopy: "离线版将界面、地球几何数据与已校验快照打包进一个 HTML 文件。直接从磁盘打开即可，内置版本无需安装、服务器或远程请求。",
+          releaseLink: "浏览官方发布版本",
+          checkOne: "内置 React 19 与 Three.js",
+          checkTwo: "支持键盘操作的快讯阅读器",
+          checkThree: "阅读偏好保存在浏览器本地",
+          checkFour: "可通过 GitHub Pages 自托管",
+          closingEyebrow: "世界一直在发出信号",
+          closingTitle: "在地球仪上，找到你的下一封来信。",
+          closingCopy: "无需注册，没有推荐循环。只有开放信源、可见证据，以及由你掌控的阅读空间。",
+          closingButton: "进入洛希来信",
+          githubButton: "在 GitHub 查看",
+          closingNote: "取名自洛希极限：遥远信号化作环轨道运行、封封可核查的来信。",
+          footerText: "洛希来信 · 开源、本地优先的阅读",
+          footerLinks: "更多项目链接",
+          footerGlobe: "网页地球仪",
+          footerRepo: "代码仓库",
+          footerReleases: "发布版本",
+          footerLicense: "开源许可"
+        },
+        ja: {
+          metaTitle: "Roche Letterについて — オープンな信号、検証できる場所",
+          skip: "本文へ移動",
+          brandLabel: "Roche Letter — 地球儀を開く",
+          projectLinks: "プロジェクトリンク",
+          languageLabel: "言語を選択",
+          navGlobe: "地球儀を探索",
+          navSource: "ソースコード",
+          eyebrow: "オープンな信号 · 検証できる場所",
+          heroTitle: "動き続ける世界を、より鮮明に。",
+          heroCopy: "Roche Letterは、オープンなニュースフィードのためのローカルファーストな地球儀リーダーです。各記事を地理的文脈に置きながら、不確かな情報を安易な地図のピンには変えません。",
+          openGlobe: "地球儀を開く",
+          download: "オフライン版を入手",
+          heroNote: "無料のオープンソース · Apache-2.0 · アカウント不要",
+          factOneValue: "5言語",
+          factOneLabel: "インターフェース表示",
+          factTwoValue: "1ファイル",
+          factTwoLabel: "完全なオフラインアプリ",
+          factThreeValue: "0",
+          factThreeLabel: "バックエンド・トラッキング・必須登録",
+          principlesEyebrow: "静かに情報と向き合うために",
+          principlesTitle: "推測ではなく、根拠とともに読む。",
+          principlesCopy: "地図は記事への入口であり、一次ソースの代わりではありません。Roche Letterは出典、場所、閲覧の文脈を一緒に保ちます。",
+          principleOneTitle: "理由のある位置情報",
+          principleOneCopy: "事件の発生地、発行元の所在地、言及された主体を明確に区別。地理的根拠がない記事は首都を推測せず、未定位のまま保持します。",
+          principleTwoTitle: "失われない閲覧コンテキスト",
+          principleTwoCopy: "地球儀を回転させ、ボードを切り替え、絞り込んでも、開いた記事はそのまま。出典リンク、座標精度、位置根拠もすぐに確認できます。",
+          principleThreeTitle: "自分のフィード、自分の軌道",
+          principleThreeCopy: "RSS、Atom、GeoRSS、JSON Feed、Point GeoJSONを追加。OPMLの入出力、個人ボードの整理、閲覧状態のブラウザ内保存に対応します。",
+          journeyEyebrow: "オープンウェブから個人の地図へ",
+          journeyTitle: "信号から記事へ、直接つながる道筋。",
+          stepOneTitle: "ソースを選ぶ",
+          stepOneCopy: "付属の公開カタログから始めることも、信頼する既存の購読を持ち込むこともできます。プラットフォームへの参加やアカウント作成は不要です。",
+          stepTwoTitle: "地理的なつながりを見る",
+          stepTwoCopy: "WebGL2パーティクル地球儀とテーマ別の星座を行き来し、国をアンカーして根拠を確かめ、元の発行元へ移動できます。",
+          stepThreeTitle: "閲覧を持ち運ぶ",
+          stepThreeCopy: "記事のスター付けや絞り込み、Markdownブリーフの出力、URLハッシュによるビューの共有が可能。購読はOPMLやsources.jsonで持ち運べます。",
+          offlineEyebrow: "設計からローカルファースト",
+          offlineTitle: "1つのファイル。自分のソース。自分の端末。",
+          offlineCopy: "オフライン版は、インターフェース、地球儀のジオメトリ、検証済みスナップショットを1つのHTMLファイルに同梱。ディスクから直接開け、内蔵版の利用にインストール、サーバー、外部リクエストは不要です。",
+          releaseLink: "公式リリースを見る",
+          checkOne: "React 19とThree.jsを内蔵",
+          checkTwo: "キーボード操作に対応したリーダー",
+          checkThree: "閲覧設定はブラウザ内に保存",
+          checkFour: "GitHub Pagesでセルフホスト可能",
+          closingEyebrow: "世界はすでに発信している",
+          closingTitle: "地球儀から、次の一通信を見つけよう。",
+          closingCopy: "登録もレコメンドのループもなし。オープンなソース、目に見える根拠、自分で管理する読書空間だけがあります。",
+          closingButton: "Roche Letterへ",
+          githubButton: "GitHubで見る",
+          closingNote: "その名はロッシュ限界に由来します。遠くの信号が、検証できる記事の環となって軌道を描きます。",
+          footerText: "Roche Letter · オープンソースのローカルファーストリーダー",
+          footerLinks: "その他のプロジェクトリンク",
+          footerGlobe: "Web地球儀",
+          footerRepo: "リポジトリ",
+          footerReleases: "リリース",
+          footerLicense: "ライセンス"
+        },
+        es: {
+          metaTitle: "Acerca de Roche Letter — Señales abiertas, lugares verificables",
+          skip: "Saltar al contenido",
+          brandLabel: "Roche Letter — abrir el globo",
+          projectLinks: "Enlaces del proyecto",
+          languageLabel: "Elegir idioma",
+          navGlobe: "Explorar el globo",
+          navSource: "Código fuente",
+          eyebrow: "Señales abiertas · Lugares verificables",
+          heroTitle: "Una visión más clara de un mundo en movimiento.",
+          heroCopy: "Roche Letter es un lector local-first y centrado en el globo para fuentes de noticias abiertas. Sitúa cada noticia en su contexto geográfico sin convertir la incertidumbre en un marcador.",
+          openGlobe: "Abrir el globo",
+          download: "Obtener la app offline",
+          heroNote: "Gratuito y de código abierto · Apache-2.0 · Sin cuenta",
+          factOneValue: "5",
+          factOneLabel: "idiomas de interfaz",
+          factTwoValue: "1 archivo",
+          factTwoLabel: "para la app offline completa",
+          factThreeValue: "0",
+          factThreeLabel: "backend, rastreo o registro obligatorio",
+          principlesEyebrow: "Una forma más tranquila de informarse",
+          principlesTitle: "Lee con evidencia, no con suposiciones.",
+          principlesCopy: "El mapa es una entrada a la historia, no un sustituto de la fuente. Roche Letter mantiene unidos la procedencia, el lugar y el contexto de lectura.",
+          principleOneTitle: "Ubicaciones con fundamento",
+          principleOneCopy: "El lugar del evento, la sede del editor y los sujetos mencionados permanecen separados. Sin evidencia geográfica, la noticia queda sin ubicar en lugar de adivinar una capital.",
+          principleTwoTitle: "Un contexto que no se pierde",
+          principleTwoCopy: "Gira el globo, cambia de tablero o filtra sin cerrar la historia abierta. Los enlaces originales, la precisión de coordenadas y la evidencia siguen a mano.",
+          principleThreeTitle: "Tus fuentes, tu órbita",
+          principleThreeCopy: "Añade RSS, Atom, GeoRSS, JSON Feed o Point GeoJSON. Importa y exporta OPML, organiza tableros personales y conserva el estado de lectura en tu navegador.",
+          journeyEyebrow: "De la web abierta a tu atlas personal",
+          journeyTitle: "Un camino directo de la señal a la historia.",
+          stepOneTitle: "Elige tus fuentes",
+          stepOneCopy: "Empieza con el catálogo público incluido o trae suscripciones en las que ya confías. No hay ninguna plataforma a la que unirse ni una cuenta que crear.",
+          stepTwoTitle: "Descubre el hilo geográfico",
+          stepTwoCopy: "Alterna entre un globo de partículas WebGL2 y constelaciones temáticas. Fija un país, revisa la evidencia y sigue al editor original.",
+          stepThreeTitle: "Lleva tu lectura contigo",
+          stepThreeCopy: "Destaca y filtra noticias, exporta un resumen Markdown o comparte una vista mediante su hash URL. Tus suscripciones viajan como OPML o sources.json.",
+          offlineEyebrow: "Local-first desde el diseño",
+          offlineTitle: "Un archivo. Tus fuentes. Tu dispositivo.",
+          offlineCopy: "La versión offline reúne la interfaz, la geometría del globo y una instantánea verificada en un solo archivo HTML. Ábrelo directamente desde el disco: la edición integrada no necesita instalación, servidor ni peticiones remotas.",
+          releaseLink: "Ver versiones oficiales",
+          checkOne: "React 19 y Three.js integrados",
+          checkTwo: "Lector de noticias apto para teclado",
+          checkThree: "Preferencias guardadas en el navegador",
+          checkFour: "Autoalojamiento con GitHub Pages",
+          closingEyebrow: "El mundo ya está hablando",
+          closingTitle: "Encuentra tu próxima noticia en el globo.",
+          closingCopy: "Sin registro. Sin bucle de recomendaciones. Solo fuentes abiertas, evidencia visible y un espacio de lectura bajo tu control.",
+          closingButton: "Entrar en Roche Letter",
+          githubButton: "Ver en GitHub",
+          closingNote: "Su nombre rinde homenaje al límite de Roche: señales distantes convertidas en un anillo orbital de noticias verificables.",
+          footerText: "Roche Letter · Lectura abierta y local-first",
+          footerLinks: "Más enlaces del proyecto",
+          footerGlobe: "Globo web",
+          footerRepo: "Repositorio",
+          footerReleases: "Versiones",
+          footerLicense: "Licencia"
+        },
+        de: {
+          metaTitle: "Über Roche Letter — Offene Signale, überprüfbare Orte",
+          skip: "Zum Inhalt springen",
+          brandLabel: "Roche Letter — Globus öffnen",
+          projectLinks: "Projektlinks",
+          languageLabel: "Sprache wählen",
+          navGlobe: "Globus entdecken",
+          navSource: "Quellcode",
+          eyebrow: "Offene Signale · Überprüfbare Orte",
+          heroTitle: "Ein klarerer Blick auf eine Welt in Bewegung.",
+          heroCopy: "Roche Letter ist ein Local-First-Reader mit Globus für offene Nachrichten-Feeds. Er ordnet jede Meldung geografisch ein, ohne aus Unsicherheit einen Kartenpin zu machen.",
+          openGlobe: "Globus öffnen",
+          download: "Offline-App herunterladen",
+          heroNote: "Kostenlos und Open Source · Apache-2.0 · Kein Konto nötig",
+          factOneValue: "5",
+          factOneLabel: "Oberflächensprachen",
+          factTwoValue: "1 Datei",
+          factTwoLabel: "für die komplette Offline-App",
+          factThreeValue: "0",
+          factThreeLabel: "Backend, Tracking oder Pflichtregistrierung",
+          principlesEyebrow: "Ruhiger informiert bleiben",
+          principlesTitle: "Mit Belegen lesen statt mit Annahmen.",
+          principlesCopy: "Die Karte ist ein Einstieg in die Geschichte, kein Ersatz für die Quelle. Roche Letter hält Herkunft, Ort und Lesekontext zusammen.",
+          principleOneTitle: "Orte mit nachvollziehbarem Grund",
+          principleOneCopy: "Ereignisort, Herausgebersitz und erwähnte Akteure bleiben getrennt. Fehlen geografische Belege, bleibt die Meldung unplatziert, statt eine Hauptstadt zu raten.",
+          principleTwoTitle: "Kontext, der erhalten bleibt",
+          principleTwoCopy: "Drehe den Globus, wechsle Boards oder filtere, ohne den geöffneten Beitrag zu verlieren. Quellenlinks, Koordinatengenauigkeit und Ortsbelege bleiben griffbereit.",
+          principleThreeTitle: "Deine Feeds, deine Umlaufbahn",
+          principleThreeCopy: "Füge RSS, Atom, GeoRSS, JSON Feed oder Point GeoJSON hinzu. Importiere und exportiere OPML, organisiere persönliche Boards und behalte den Lesestatus im eigenen Browser.",
+          journeyEyebrow: "Vom offenen Web zum persönlichen Atlas",
+          journeyTitle: "Der direkte Weg vom Signal zur Geschichte.",
+          stepOneTitle: "Quellen auswählen",
+          stepOneCopy: "Beginne mit dem mitgelieferten öffentlichen Katalog oder bringe Abonnements mit, denen du bereits vertraust. Keine Plattformmitgliedschaft und kein Konto erforderlich.",
+          stepTwoTitle: "Geografische Zusammenhänge sehen",
+          stepTwoCopy: "Wechsle zwischen einem WebGL2-Partikelglobus und thematischen Konstellationen. Fixiere ein Land, prüfe die Belege und folge der Originalquelle.",
+          stepThreeTitle: "Lesestand mitnehmen",
+          stepThreeCopy: "Markiere und filtere Meldungen, exportiere ein Markdown-Briefing oder teile eine Ansicht per URL-Hash. Deine Abonnements reisen als OPML oder sources.json mit.",
+          offlineEyebrow: "Konsequent Local First",
+          offlineTitle: "Eine Datei. Deine Quellen. Dein Gerät.",
+          offlineCopy: "Die Offline-Version bündelt Oberfläche, Globusgeometrie und einen geprüften Snapshot in einer HTML-Datei. Direkt vom Datenträger öffnen: Die integrierte Ausgabe braucht weder Installation noch Server oder Remote-Anfragen.",
+          releaseLink: "Offizielle Releases ansehen",
+          checkOne: "React 19 und Three.js integriert",
+          checkTwo: "Tastaturfreundlicher Meldungs-Reader",
+          checkThree: "Leseeinstellungen lokal im Browser",
+          checkFour: "Selbsthosting mit GitHub Pages",
+          closingEyebrow: "Die Welt sendet bereits",
+          closingTitle: "Finde deine nächste Meldung im Globus.",
+          closingCopy: "Keine Registrierung. Keine Empfehlungsschleife. Nur offene Quellen, sichtbare Belege und ein Leseraum unter deiner Kontrolle.",
+          closingButton: "Roche Letter öffnen",
+          githubButton: "Auf GitHub ansehen",
+          closingNote: "Benannt nach der Roche-Grenze: Ferne Signale werden zu einem Ring überprüfbarer Meldungen in der Umlaufbahn.",
+          footerText: "Roche Letter · Open-Source-Lektüre, Local First",
+          footerLinks: "Weitere Projektlinks",
+          footerGlobe: "Web-Globus",
+          footerRepo: "Repository",
+          footerReleases: "Releases",
+          footerLicense: "Lizenz"
+        }
+      };
+
+      const textNodes = [...document.querySelectorAll("[data-i18n]")];
+      const labelNodes = [...document.querySelectorAll("[data-i18n-aria-label]")];
+      const buttons = [...document.querySelectorAll("[data-lang]")];
+      const english = Object.fromEntries(textNodes.map((node) => [node.dataset.i18n, node.textContent]));
+      const englishLabels = Object.fromEntries(labelNodes.map((node) => [node.dataset.i18nAriaLabel, node.getAttribute("aria-label")]));
+      const defaultTitle = document.title;
+      const languageNav = document.getElementById("languages");
+
+      function setLanguage(language) {
+        const copy = messages[language] || english;
+        const labels = messages[language] || englishLabels;
+        document.documentElement.lang = language;
+        document.title = language === "en" ? defaultTitle : copy.metaTitle;
+
+        for (const node of textNodes) {
+          const key = node.dataset.i18n;
+          node.textContent = copy[key] ?? english[key];
+        }
+
+        for (const node of labelNodes) {
+          const key = node.dataset.i18nAriaLabel;
+          node.setAttribute("aria-label", labels[key] ?? englishLabels[key]);
+        }
+
+        for (const button of buttons) {
+          button.setAttribute("aria-pressed", String(button.dataset.lang === language));
+        }
+      }
+
+      for (const button of buttons) {
+        button.addEventListener("click", () => setLanguage(button.dataset.lang));
+      }
+
+      const requested = new URLSearchParams(window.location.search).get("lang");
+      const browserLanguage = (navigator.language || "en").toLowerCase();
+      const detected = browserLanguage.startsWith("zh") ? "zh-CN" : browserLanguage.split("-")[0];
+      const initial = ["en", "zh-CN", "ja", "es", "de"].includes(requested)
+        ? requested
+        : (["en", "zh-CN", "ja", "es", "de"].includes(detected) ? detected : "en");
+
+      setLanguage(initial);
+      languageNav.hidden = false;
+    })();
+  </script>
+</body>
+</html>

@@ -23,6 +23,7 @@
 
 <p>
   <a href="https://archibald-nice.github.io/roche-letter/">Live-Demo</a> &nbsp;·&nbsp;
+  <a href="https://archibald-nice.github.io/roche-letter/about/">Über das Projekt</a> &nbsp;·&nbsp;
   <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
   <a href="#bring-your-own-feeds">Eigene Feeds (BYO)</a> &nbsp;·&nbsp;
   <a href="#deploy-your-own-atlas-in-5-minutes">5-Minuten-Deploy</a> &nbsp;·&nbsp;
