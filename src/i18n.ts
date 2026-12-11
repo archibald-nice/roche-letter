@@ -306,7 +306,7 @@ const zh = {
     cloudTitle: 'Roche Cloud（即将推出）',
     cloudBody: '当前开源离线版永久免费、零后端零追踪。如果你期待多端云同步、无坐标信源 AI 证据落点、多语种每日快照与时光机分析，欢迎加入候补名单。',
     cloudAction: '加入云端候补',
-    legal: '地球默认缓慢自转，阅读时会暂停。右上角的「脉动」可以一键切换画质、场景动效和自转。',
+    legal: '地球默认缓慢自转，阅读时会暂停。「脉动」可以一键切换画质、场景动效和自转。',
   },
   footer: {
     eventPlace: '事件地点',
@@ -824,7 +824,7 @@ const en: Messages = {
     cloudTitle: 'Roche Cloud (Coming Soon)',
     cloudBody: 'This local-first edition is free, offline-capable, and Apache-2.0 open source. Join the waitlist for hosted sync, AI geo-evidence, multilingual daily snapshots, and Time Machine.',
     cloudAction: 'Join Cloud Waitlist',
-    legal: 'The globe spins slowly by default and pauses while you read. Pulse in the top-right switches quality, scene motion, and spin together.',
+    legal: 'The globe spins slowly by default and pauses while you read. Pulse switches quality, scene motion, and spin together.',
   },
   footer: {
     eventPlace: 'Event location',

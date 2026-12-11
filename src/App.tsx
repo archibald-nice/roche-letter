@@ -938,6 +938,30 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     }
   } : undefined;
 
+  const sceneEffects = <div className="scene-effects" data-edge-chrome={mobileViewport ? undefined : 'right'} inert={chromeHidden} role="group" aria-label={t.scene.effectsGroup}>
+    <button type="button" className="icon-button scene-pulse" aria-label={t.scene.pulse} aria-pressed={pulseActive}
+      data-tooltip={pulseActive ? t.scene.disablePulseTip : t.scene.enablePulseTip} onClick={() => {
+        setQualityMode(pulseActive ? 'light' : 'auto');
+        setReducedMotion(pulseActive);
+        setAutoRotate(!pulseActive);
+      }}>
+      {pulseActive && <span className="scene-pulse-ring" aria-hidden="true" />}
+      <AnimatedIcon name="pulse" />
+    </button>
+    <button ref={qualityButton} type="button" className="icon-button" aria-label={t.scene.qualityFull} aria-pressed={quality === 'full'}
+      data-tooltip={quality === 'full' ? t.scene.qualityTipFull : t.scene.qualityTipLight} onClick={() => setQualityMode(quality === 'full' ? 'light' : 'full')}>
+      <AnimatedIcon name="quality" />
+    </button>
+    <button type="button" className="icon-button" aria-label={t.scene.motion} aria-pressed={!reducedMotion}
+      data-tooltip={reducedMotion ? t.scene.enableMotionTip : t.scene.reduceMotionTip} onClick={() => setReducedMotion(value => !value)}>
+      <AnimatedIcon name="motion" />
+    </button>
+    <button type="button" className="icon-button" aria-label={t.scene.spin} aria-pressed={autoRotate}
+      data-tooltip={autoRotate ? t.scene.stopSpinTip : t.scene.startSpinTip} onClick={() => setAutoRotate(value => !value)}>
+      <AnimatedIcon name="spin" />
+    </button>
+  </div>;
+
   return <div className={`app${selectedEvent ? ' has-reader' : ''}`} data-layout={layout} data-board={board} data-reduced-motion={reducedMotion} data-chrome={chromeHidden ? 'hidden' : 'visible'}>
     <div className="scene-layer" aria-hidden="true"><canvas ref={canvas} /></div>
     <div ref={overlay} className="atlas-overlay" aria-label={t.chrome.mapLabel} />
@@ -968,29 +992,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
     <div className="edition" data-edge-chrome="left" inert={chromeHidden}><span>{t.chrome.edition}</span><time dateTime={activeSnapshot.generatedAt}>{snapshotDay.toUpperCase()} <i>/</i> UTC</time></div>
 
-    <div className="scene-effects" data-edge-chrome="right" inert={chromeHidden} role="group" aria-label={t.scene.effectsGroup}>
-      <button type="button" className="icon-button scene-pulse" aria-label={t.scene.pulse} aria-pressed={pulseActive}
-        data-tooltip={pulseActive ? t.scene.disablePulseTip : t.scene.enablePulseTip} onClick={() => {
-          setQualityMode(pulseActive ? 'light' : 'auto');
-          setReducedMotion(pulseActive);
-          setAutoRotate(!pulseActive);
-        }}>
-        {pulseActive && <span className="scene-pulse-ring" aria-hidden="true" />}
-        <AnimatedIcon name="pulse" />
-      </button>
-      <button ref={qualityButton} type="button" className="icon-button" aria-label={t.scene.qualityFull} aria-pressed={quality === 'full'}
-        data-tooltip={quality === 'full' ? t.scene.qualityTipFull : t.scene.qualityTipLight} onClick={() => setQualityMode(quality === 'full' ? 'light' : 'full')}>
-        <AnimatedIcon name="quality" />
-      </button>
-      <button type="button" className="icon-button" aria-label={t.scene.motion} aria-pressed={!reducedMotion}
-        data-tooltip={reducedMotion ? t.scene.enableMotionTip : t.scene.reduceMotionTip} onClick={() => setReducedMotion(value => !value)}>
-        <AnimatedIcon name="motion" />
-      </button>
-      <button type="button" className="icon-button" aria-label={t.scene.spin} aria-pressed={autoRotate}
-        data-tooltip={autoRotate ? t.scene.stopSpinTip : t.scene.startSpinTip} onClick={() => setAutoRotate(value => !value)}>
-        <AnimatedIcon name="spin" />
-      </button>
-    </div>
+    {!mobileViewport && sceneEffects}
 
     <section className="hero-copy" data-edge-chrome="left" inert={chromeHidden} aria-label={t.chrome.heroAria}>
       <div className="hero-eyebrow"><span className="tiny-cross">+</span>{hero.eyebrow}</div>
@@ -1079,7 +1081,10 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           style={{ '--legend-color': themes[id].color } as CSSProperties} onClick={() => toggleThemeFilter(id)}><i />{label}<b>{themeCounts[id]}</b></button>;
       })}</div>
       <nav className="layout-toggle" aria-label={t.layout.aria}><button type="button" onClick={() => setLayout('globe')} className={layout === 'globe' ? 'active' : ''} aria-pressed={layout === 'globe'} data-tooltip={t.layout.globeTip}><AnimatedIcon name="globe" size={16} />{t.layout.globe}</button><button type="button" onClick={() => setLayout('themes')} className={layout === 'themes' ? 'active' : ''} aria-pressed={layout === 'themes'} data-tooltip={t.layout.themesTip}><AnimatedIcon name="clusters" size={16} />{t.layout.themes}</button></nav>
-      <button type="button" className="icon-button scene-reset" aria-label={t.scene.reset} data-tooltip={t.scene.resetTip} onClick={reset}><AnimatedIcon name="back" size={17} /></button>
+      <div className="scene-tools">
+        {mobileViewport && sceneEffects}
+        <button type="button" className="icon-button scene-reset" aria-label={t.scene.reset} data-tooltip={t.scene.resetTip} onClick={reset}><AnimatedIcon name="back" size={17} /></button>
+      </div>
     </div>
     <footer className="footnote" data-edge-chrome="bottom" inert={chromeHidden}>
       <span><span className="footnote-legend">● {t.footer.eventPlace} <i>◇ {t.footer.subjectLink}</i></span>{layout === 'globe' && unlocatedEvents.length > 0

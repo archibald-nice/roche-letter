@@ -144,18 +144,19 @@ async function findCanvasPoint(page, x, y) {
   return point;
 }
 
-async function verifySceneControlsLayout(page) {
+async function verifySceneControlsLayout(page, placement = 'top') {
   const result = await page.locator('.scene-effects').evaluate(group => {
     const frame = group.getBoundingClientRect();
     const topbar = document.querySelector('.topbar').getBoundingClientRect();
     const board = document.querySelector('.board-cluster').getBoundingClientRect();
-    const abovePanels = [...document.querySelectorAll('.reader,.dispatch-rail.is-open,.onboarding-pill,.rail-toggle,.waitlist-satellite--floating')]
+    const noOverlap = [...document.querySelectorAll('.reader,.dispatch-rail.is-open,.onboarding-pill,.rail-toggle,.waitlist-satellite--floating')]
       .filter(el => getComputedStyle(el).visibility !== 'hidden')
       .every(el => {
         const rect = el.getBoundingClientRect();
         return frame.top >= rect.bottom || frame.bottom <= rect.top || frame.left >= rect.right || frame.right <= rect.left;
       });
     const reset = document.querySelector('.bottom-interface .scene-reset').getBoundingClientRect();
+    const layout = document.querySelector('.layout-toggle').getBoundingClientRect();
     const buttons = [...group.querySelectorAll('button')].map(button => {
       const { left, right, width, height } = button.getBoundingClientRect();
       return {
@@ -167,11 +168,12 @@ async function verifySceneControlsLayout(page) {
     return {
       buttons,
       upperRight: frame.top >= Math.max(topbar.bottom, board.bottom) && frame.right > innerWidth / 2 && frame.bottom <= innerHeight / 2,
-      abovePanels,
+      lowerRight: frame.left >= layout.right && frame.right <= reset.left && frame.top > innerHeight / 2 && frame.bottom <= innerHeight,
+      noOverlap,
       resetAtBottom: reset.top > innerHeight / 2,
     };
   });
-  assert.ok(result.upperRight && result.abovePanels && result.resetAtBottom, JSON.stringify(result));
+  assert.ok((placement === 'top' ? result.upperRight : result.lowerRight) && result.noOverlap && result.resetAtBottom, JSON.stringify(result));
   assert.equal(result.buttons.length, 4);
   for (const button of result.buttons) assert.ok(button.name && button.fits && button.iconOnly, JSON.stringify(button));
 }
@@ -1013,7 +1015,7 @@ async function run() {
     assert.equal(await railDropdown.getAttribute('data-open'), 'false', 'Second Escape should close mobile source dropdown');
     assert.equal(await railTrigger.evaluate(button => button === document.activeElement), true, 'Escape should return focus to mobile source trigger');
     assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Mobile 390x844 horizontal overflow');
-    await verifySceneControlsLayout(mobilePage);
+    await verifySceneControlsLayout(mobilePage, 'bottom');
 
     // Mobile Reader scroll reachability + compact reading typography
     const mobileListTitleFont = await mobilePage.locator('.dispatch-list .event-title').first().evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
@@ -1190,7 +1192,7 @@ async function run() {
       assert.equal(await mobilePage.evaluate(() => document.documentElement.lang), loc, `Mobile should switch lang to ${loc}`);
       assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Mobile 390x844 horizontal overflow in ${loc}`);
       await verifyTopbarNoOverlap(mobilePage, `mobile-${loc}`);
-      await verifySceneControlsLayout(mobilePage);
+      await verifySceneControlsLayout(mobilePage, 'bottom');
     }
 
     // Mobile 390x844 Source Studio tabs & long URL wrapping
@@ -1250,7 +1252,7 @@ async function run() {
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Small iPhone 375x667 horizontal overflow');
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), false, 'Small iPhone 375x667 vertical overflow');
     await verifyTopbarNoOverlap(smallPage, 'small-iphone-zh-CN');
-    await verifySceneControlsLayout(smallPage);
+    await verifySceneControlsLayout(smallPage, 'bottom');
     const smallSat = smallPage.locator('.waitlist-satellite-trigger');
     assert.equal(await smallSat.count(), Number(officialDemo), 'Only the official demo shows a small-screen satellite');
     if (officialDemo) {
@@ -1288,7 +1290,7 @@ async function run() {
       const box = await landscapeReader.boundingBox();
       assert.ok(box && box.x > 0 && box.x + box.width <= width && box.y > 0 && box.y + box.height <= height && box.height >= 140,
         `Landscape reader must remain usable at ${width}×${height}`);
-      await verifySceneControlsLayout(landscapePage);
+      await verifySceneControlsLayout(landscapePage, 'bottom');
       const pt = await findCanvasPoint(landscapePage, 185, 200);
       await landscapePage.mouse.move(pt.x, pt.y);
       await landscapePage.mouse.wheel(0, -180);

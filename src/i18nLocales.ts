@@ -291,7 +291,7 @@ export const ja: Messages = {
     cloudTitle: 'Roche Cloud（近日公開）',
     cloudBody: 'ローカル版は永久無料・オフライン・Apache-2.0 です。複数端末同期、AI 地理根拠抽出、多言語スナップショット、Time Machine にご興味があれば先行登録へ。',
     cloudAction: 'Cloud 先行登録',
-    legal: '地球儀は通常ゆっくり自転し、記事の閲覧中は停止します。右上の「パルス」で画質、モーション、自転をまとめて切り替えられます。',
+    legal: '地球儀は通常ゆっくり自転し、記事の閲覧中は停止します。「パルス」で画質、モーション、自転をまとめて切り替えられます。',
   },
   footer: {
     eventPlace: '発生地点',
@@ -807,7 +807,7 @@ export const es: Messages = {
     cloudTitle: 'Roche Cloud (Próximamente)',
     cloudBody: 'Esta edición local es gratuita, offline y Apache-2.0. Únete a la lista si buscas sincronización en la nube, geo-evidencia IA, resúmenes multilingües y Time Machine.',
     cloudAction: 'Unirse a Cloud Waitlist',
-    legal: 'El globo gira despacio de forma predeterminada y se detiene durante la lectura. Pulso, arriba a la derecha, cambia juntos la calidad, el movimiento y el giro.',
+    legal: 'El globo gira despacio de forma predeterminada y se detiene durante la lectura. Pulso cambia juntos la calidad, el movimiento y el giro.',
   },
   footer: {
     eventPlace: 'Evento',
@@ -1323,7 +1323,7 @@ export const de: Messages = {
     cloudTitle: 'Roche Cloud (Demnächst)',
     cloudBody: 'Diese lokale Edition ist kostenlos, offline und Apache-2.0. Trage dich ein für Cloud-Sync, KI-Geobelege, mehrsprachige Snapshots und Time Machine.',
     cloudAction: 'Zur Cloud-Warteliste',
-    legal: 'Der Globus dreht sich standardmäßig langsam und hält beim Lesen an. „Puls“ oben rechts schaltet Qualität, Szenenanimationen und Drehung gemeinsam um.',
+    legal: 'Der Globus dreht sich standardmäßig langsam und hält beim Lesen an. „Puls“ schaltet Qualität, Szenenanimationen und Drehung gemeinsam um.',
   },
   footer: {
     eventPlace: 'Ereignis',
