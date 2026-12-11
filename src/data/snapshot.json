@@ -626,7 +626,54 @@
         "USGS 事件时间：2026-12-05T05:49:35.412Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 6.1 地震，southern East Pacific Rise，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 6.1。",
+            "USGS 标注位置：southern East Pacific Rise；震源深度 10 km。",
+            "USGS 事件时间：2026-12-05T05:49:35.412Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 6.1 earthquake; southern East Pacific Rise; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 6.1.",
+            "USGS location: southern East Pacific Rise; depth 10 km.",
+            "USGS event time: 2026-12-05T05:49:35.412Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 6.1 の地震、southern East Pacific Rise、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 6.1。",
+            "USGS による位置：southern East Pacific Rise；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-12-05T05:49:35.412Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 6.1; southern East Pacific Rise; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 6.1.",
+            "Ubicación indicada por el USGS: southern East Pacific Rise; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-12-05T05:49:35.412Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 6.1; southern East Pacific Rise; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 6.1.",
+            "Vom USGS angegebener Ort: southern East Pacific Rise; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-12-05T05:49:35.412Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "nasa-093c9744b86bc254",
@@ -742,7 +789,54 @@
         "USGS 事件时间：2026-12-04T22:15:57.515Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 6.4 地震，Fiji region，震源深度 571 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 6.4。",
+            "USGS 标注位置：Fiji region；震源深度 571 km。",
+            "USGS 事件时间：2026-12-04T22:15:57.515Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 6.4 earthquake; Fiji region; depth 571 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 6.4.",
+            "USGS location: Fiji region; depth 571 km.",
+            "USGS event time: 2026-12-04T22:15:57.515Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 6.4 の地震、Fiji region、震源の深さ 571 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 6.4。",
+            "USGS による位置：Fiji region；震源の深さ 571 km。",
+            "USGS イベント時刻：2026-12-04T22:15:57.515Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 6.4; Fiji region; profundidad 571 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 6.4.",
+            "Ubicación indicada por el USGS: Fiji region; profundidad 571 km.",
+            "Hora del evento del USGS: 2026-12-04T22:15:57.515Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 6.4; Fiji region; Tiefe 571 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 6.4.",
+            "Vom USGS angegebener Ort: Fiji region; Tiefe 571 km.",
+            "USGS-Ereigniszeit: 2026-12-04T22:15:57.515Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "fed-d3dd477fb5d57a9b",
@@ -947,7 +1041,54 @@
         "USGS 事件时间：2026-12-04T12:47:24.141Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.3 地震，113 km WNW of Lata, Solomon Islands，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.3。",
+            "USGS 标注位置：113 km WNW of Lata, Solomon Islands；震源深度 10 km。",
+            "USGS 事件时间：2026-12-04T12:47:24.141Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.3 earthquake; 113 km WNW of Lata, Solomon Islands; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.3.",
+            "USGS location: 113 km WNW of Lata, Solomon Islands; depth 10 km.",
+            "USGS event time: 2026-12-04T12:47:24.141Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.3 の地震、113 km WNW of Lata, Solomon Islands、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.3。",
+            "USGS による位置：113 km WNW of Lata, Solomon Islands；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-12-04T12:47:24.141Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.3; 113 km WNW of Lata, Solomon Islands; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.3.",
+            "Ubicación indicada por el USGS: 113 km WNW of Lata, Solomon Islands; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-12-04T12:47:24.141Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.3; 113 km WNW of Lata, Solomon Islands; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.3.",
+            "Vom USGS angegebener Ort: 113 km WNW of Lata, Solomon Islands; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-12-04T12:47:24.141Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "usgs-us6000ufli",
@@ -981,7 +1122,54 @@
         "USGS 事件时间：2026-12-04T11:07:07.348Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.1 地震，west of Macquarie Island，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.1。",
+            "USGS 标注位置：west of Macquarie Island；震源深度 10 km。",
+            "USGS 事件时间：2026-12-04T11:07:07.348Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.1 earthquake; west of Macquarie Island; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.1.",
+            "USGS location: west of Macquarie Island; depth 10 km.",
+            "USGS event time: 2026-12-04T11:07:07.348Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.1 の地震、west of Macquarie Island、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.1。",
+            "USGS による位置：west of Macquarie Island；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-12-04T11:07:07.348Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.1; west of Macquarie Island; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.1.",
+            "Ubicación indicada por el USGS: west of Macquarie Island; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-12-04T11:07:07.348Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.1; west of Macquarie Island; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.1.",
+            "Vom USGS angegebener Ort: west of Macquarie Island; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-12-04T11:07:07.348Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "eurostat-ecdae7495197a1a0",
@@ -1173,7 +1361,54 @@
         "USGS 事件时间：2026-12-04T03:23:21.690Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.4 地震，121 km S of Unalaska, Alaska，震源深度 17.5 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.4。",
+            "USGS 标注位置：121 km S of Unalaska, Alaska；震源深度 17.5 km。",
+            "USGS 事件时间：2026-12-04T03:23:21.690Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.4 earthquake; 121 km S of Unalaska, Alaska; depth 17.5 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.4.",
+            "USGS location: 121 km S of Unalaska, Alaska; depth 17.5 km.",
+            "USGS event time: 2026-12-04T03:23:21.690Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.4 の地震、121 km S of Unalaska, Alaska、震源の深さ 17.5 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.4。",
+            "USGS による位置：121 km S of Unalaska, Alaska；震源の深さ 17.5 km。",
+            "USGS イベント時刻：2026-12-04T03:23:21.690Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.4; 121 km S of Unalaska, Alaska; profundidad 17.5 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.4.",
+            "Ubicación indicada por el USGS: 121 km S of Unalaska, Alaska; profundidad 17.5 km.",
+            "Hora del evento del USGS: 2026-12-04T03:23:21.690Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.4; 121 km S of Unalaska, Alaska; Tiefe 17.5 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.4.",
+            "Vom USGS angegebener Ort: 121 km S of Unalaska, Alaska; Tiefe 17.5 km.",
+            "USGS-Ereigniszeit: 2026-12-04T03:23:21.690Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "eonet-EONET_10212",
@@ -1809,7 +2044,54 @@
         "USGS 事件时间：2026-12-03T12:01:41.826Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.4 地震，21 km ESE of Tosya, Turkey，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.4。",
+            "USGS 标注位置：21 km ESE of Tosya, Turkey；震源深度 10 km。",
+            "USGS 事件时间：2026-12-03T12:01:41.826Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.4 earthquake; 21 km ESE of Tosya, Turkey; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.4.",
+            "USGS location: 21 km ESE of Tosya, Turkey; depth 10 km.",
+            "USGS event time: 2026-12-03T12:01:41.826Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.4 の地震、21 km ESE of Tosya, Turkey、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.4。",
+            "USGS による位置：21 km ESE of Tosya, Turkey；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-12-03T12:01:41.826Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.4; 21 km ESE of Tosya, Turkey; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.4.",
+            "Ubicación indicada por el USGS: 21 km ESE of Tosya, Turkey; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-12-03T12:01:41.826Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.4; 21 km ESE of Tosya, Turkey; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.4.",
+            "Vom USGS angegebener Ort: 21 km ESE of Tosya, Turkey; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-12-03T12:01:41.826Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "usgs-us6000ufaj",
@@ -1843,7 +2125,54 @@
         "USGS 事件时间：2026-12-03T11:32:08.646Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.3 地震，64 km NNW of Ende, Indonesia，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.3。",
+            "USGS 标注位置：64 km NNW of Ende, Indonesia；震源深度 10 km。",
+            "USGS 事件时间：2026-12-03T11:32:08.646Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.3 earthquake; 64 km NNW of Ende, Indonesia; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.3.",
+            "USGS location: 64 km NNW of Ende, Indonesia; depth 10 km.",
+            "USGS event time: 2026-12-03T11:32:08.646Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.3 の地震、64 km NNW of Ende, Indonesia、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.3。",
+            "USGS による位置：64 km NNW of Ende, Indonesia；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-12-03T11:32:08.646Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.3; 64 km NNW of Ende, Indonesia; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.3.",
+            "Ubicación indicada por el USGS: 64 km NNW of Ende, Indonesia; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-12-03T11:32:08.646Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.3; 64 km NNW of Ende, Indonesia; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.3.",
+            "Vom USGS angegebener Ort: 64 km NNW of Ende, Indonesia; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-12-03T11:32:08.646Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "eurostat-4550bfcc64420f38",
@@ -1910,7 +2239,54 @@
         "USGS 事件时间：2026-12-03T02:57:05.510Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.6 地震，southeast of Easter Island，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.6。",
+            "USGS 标注位置：southeast of Easter Island；震源深度 10 km。",
+            "USGS 事件时间：2026-12-03T02:57:05.510Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.6 earthquake; southeast of Easter Island; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.6.",
+            "USGS location: southeast of Easter Island; depth 10 km.",
+            "USGS event time: 2026-12-03T02:57:05.510Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.6 の地震、southeast of Easter Island、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.6。",
+            "USGS による位置：southeast of Easter Island；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-12-03T02:57:05.510Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.6; southeast of Easter Island; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.6.",
+            "Ubicación indicada por el USGS: southeast of Easter Island; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-12-03T02:57:05.510Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.6; southeast of Easter Island; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.6.",
+            "Vom USGS angegebener Ort: southeast of Easter Island; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-12-03T02:57:05.510Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "minimax-releases-8ddfb5040faa29be",
@@ -2306,7 +2682,54 @@
         "USGS 事件时间：2026-12-02T20:07:10.219Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.4 地震，192 km NW of Tobelo, Indonesia，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.4。",
+            "USGS 标注位置：192 km NW of Tobelo, Indonesia；震源深度 10 km。",
+            "USGS 事件时间：2026-12-02T20:07:10.219Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.4 earthquake; 192 km NW of Tobelo, Indonesia; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.4.",
+            "USGS location: 192 km NW of Tobelo, Indonesia; depth 10 km.",
+            "USGS event time: 2026-12-02T20:07:10.219Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.4 の地震、192 km NW of Tobelo, Indonesia、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.4。",
+            "USGS による位置：192 km NW of Tobelo, Indonesia；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-12-02T20:07:10.219Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.4; 192 km NW of Tobelo, Indonesia; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.4.",
+            "Ubicación indicada por el USGS: 192 km NW of Tobelo, Indonesia; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-12-02T20:07:10.219Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.4; 192 km NW of Tobelo, Indonesia; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.4.",
+            "Vom USGS angegebener Ort: 192 km NW of Tobelo, Indonesia; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-12-02T20:07:10.219Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "usgs-us6000uf4y",
@@ -2340,7 +2763,54 @@
         "USGS 事件时间：2026-12-02T18:20:21.809Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.1 地震，southern Mid-Atlantic Ridge，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.1。",
+            "USGS 标注位置：southern Mid-Atlantic Ridge；震源深度 10 km。",
+            "USGS 事件时间：2026-12-02T18:20:21.809Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.1 earthquake; southern Mid-Atlantic Ridge; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.1.",
+            "USGS location: southern Mid-Atlantic Ridge; depth 10 km.",
+            "USGS event time: 2026-12-02T18:20:21.809Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.1 の地震、southern Mid-Atlantic Ridge、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.1。",
+            "USGS による位置：southern Mid-Atlantic Ridge；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-12-02T18:20:21.809Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.1; southern Mid-Atlantic Ridge; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.1.",
+            "Ubicación indicada por el USGS: southern Mid-Atlantic Ridge; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-12-02T18:20:21.809Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.1; southern Mid-Atlantic Ridge; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.1.",
+            "Vom USGS angegebener Ort: southern Mid-Atlantic Ridge; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-12-02T18:20:21.809Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "ecb-a7d89d8c63a45c5c",
@@ -2407,7 +2877,54 @@
         "USGS 事件时间：2026-12-02T16:51:04.571Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.1 地震，West Chile Rise，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.1。",
+            "USGS 标注位置：West Chile Rise；震源深度 10 km。",
+            "USGS 事件时间：2026-12-02T16:51:04.571Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.1 earthquake; West Chile Rise; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.1.",
+            "USGS location: West Chile Rise; depth 10 km.",
+            "USGS event time: 2026-12-02T16:51:04.571Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.1 の地震、West Chile Rise、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.1。",
+            "USGS による位置：West Chile Rise；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-12-02T16:51:04.571Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.1; West Chile Rise; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.1.",
+            "Ubicación indicada por el USGS: West Chile Rise; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-12-02T16:51:04.571Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.1; West Chile Rise; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.1.",
+            "Vom USGS angegebener Ort: West Chile Rise; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-12-02T16:51:04.571Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "ecb-eb2ccad0a0104a22",
@@ -2638,7 +3155,54 @@
         "USGS 事件时间：2026-12-02T11:07:30.222Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.2 地震，40 km SSE of Severo-Kuril’sk, Russia，震源深度 72.1 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.2。",
+            "USGS 标注位置：40 km SSE of Severo-Kuril’sk, Russia；震源深度 72.1 km。",
+            "USGS 事件时间：2026-12-02T11:07:30.222Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.2 earthquake; 40 km SSE of Severo-Kuril’sk, Russia; depth 72.1 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.2.",
+            "USGS location: 40 km SSE of Severo-Kuril’sk, Russia; depth 72.1 km.",
+            "USGS event time: 2026-12-02T11:07:30.222Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.2 の地震、40 km SSE of Severo-Kuril’sk, Russia、震源の深さ 72.1 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.2。",
+            "USGS による位置：40 km SSE of Severo-Kuril’sk, Russia；震源の深さ 72.1 km。",
+            "USGS イベント時刻：2026-12-02T11:07:30.222Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.2; 40 km SSE of Severo-Kuril’sk, Russia; profundidad 72.1 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.2.",
+            "Ubicación indicada por el USGS: 40 km SSE of Severo-Kuril’sk, Russia; profundidad 72.1 km.",
+            "Hora del evento del USGS: 2026-12-02T11:07:30.222Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.2; 40 km SSE of Severo-Kuril’sk, Russia; Tiefe 72.1 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.2.",
+            "Vom USGS angegebener Ort: 40 km SSE of Severo-Kuril’sk, Russia; Tiefe 72.1 km.",
+            "USGS-Ereigniszeit: 2026-12-02T11:07:30.222Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "usgs-us6000uf0v",
@@ -2672,7 +3236,54 @@
         "USGS 事件时间：2026-12-02T10:01:41.758Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.1 地震，225 km E of Kuril’sk, Russia，震源深度 35 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.1。",
+            "USGS 标注位置：225 km E of Kuril’sk, Russia；震源深度 35 km。",
+            "USGS 事件时间：2026-12-02T10:01:41.758Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.1 earthquake; 225 km E of Kuril’sk, Russia; depth 35 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.1.",
+            "USGS location: 225 km E of Kuril’sk, Russia; depth 35 km.",
+            "USGS event time: 2026-12-02T10:01:41.758Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.1 の地震、225 km E of Kuril’sk, Russia、震源の深さ 35 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.1。",
+            "USGS による位置：225 km E of Kuril’sk, Russia；震源の深さ 35 km。",
+            "USGS イベント時刻：2026-12-02T10:01:41.758Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.1; 225 km E of Kuril’sk, Russia; profundidad 35 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.1.",
+            "Ubicación indicada por el USGS: 225 km E of Kuril’sk, Russia; profundidad 35 km.",
+            "Hora del evento del USGS: 2026-12-02T10:01:41.758Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.1; 225 km E of Kuril’sk, Russia; Tiefe 35 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.1.",
+            "Vom USGS angegebener Ort: 225 km E of Kuril’sk, Russia; Tiefe 35 km.",
+            "USGS-Ereigniszeit: 2026-12-02T10:01:41.758Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "eurostat-7867c9c3b5de2d74",
@@ -2907,7 +3518,54 @@
         "USGS 事件时间：2026-12-02T02:57:25.806Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.2 地震，33 km WSW of Nanwalek, Alaska，震源深度 69.7 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.2。",
+            "USGS 标注位置：33 km WSW of Nanwalek, Alaska；震源深度 69.7 km。",
+            "USGS 事件时间：2026-12-02T02:57:25.806Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.2 earthquake; 33 km WSW of Nanwalek, Alaska; depth 69.7 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.2.",
+            "USGS location: 33 km WSW of Nanwalek, Alaska; depth 69.7 km.",
+            "USGS event time: 2026-12-02T02:57:25.806Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.2 の地震、33 km WSW of Nanwalek, Alaska、震源の深さ 69.7 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.2。",
+            "USGS による位置：33 km WSW of Nanwalek, Alaska；震源の深さ 69.7 km。",
+            "USGS イベント時刻：2026-12-02T02:57:25.806Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.2; 33 km WSW of Nanwalek, Alaska; profundidad 69.7 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.2.",
+            "Ubicación indicada por el USGS: 33 km WSW of Nanwalek, Alaska; profundidad 69.7 km.",
+            "Hora del evento del USGS: 2026-12-02T02:57:25.806Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.2; 33 km WSW of Nanwalek, Alaska; Tiefe 69.7 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.2.",
+            "Vom USGS angegebener Ort: 33 km WSW of Nanwalek, Alaska; Tiefe 69.7 km.",
+            "USGS-Ereigniszeit: 2026-12-02T02:57:25.806Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "nsf-engineering-a915b0c6e35ab70f",
@@ -3365,7 +4023,54 @@
         "USGS 事件时间：2026-11-30T13:36:01.024Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 6.8 地震，4 km ESE of Nueva Palestina, Mexico，震源深度 138.6 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 6.8。",
+            "USGS 标注位置：4 km ESE of Nueva Palestina, Mexico；震源深度 138.6 km。",
+            "USGS 事件时间：2026-11-30T13:36:01.024Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 6.8 earthquake; 4 km ESE of Nueva Palestina, Mexico; depth 138.6 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 6.8.",
+            "USGS location: 4 km ESE of Nueva Palestina, Mexico; depth 138.6 km.",
+            "USGS event time: 2026-11-30T13:36:01.024Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 6.8 の地震、4 km ESE of Nueva Palestina, Mexico、震源の深さ 138.6 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 6.8。",
+            "USGS による位置：4 km ESE of Nueva Palestina, Mexico；震源の深さ 138.6 km。",
+            "USGS イベント時刻：2026-11-30T13:36:01.024Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 6.8; 4 km ESE of Nueva Palestina, Mexico; profundidad 138.6 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 6.8.",
+            "Ubicación indicada por el USGS: 4 km ESE of Nueva Palestina, Mexico; profundidad 138.6 km.",
+            "Hora del evento del USGS: 2026-11-30T13:36:01.024Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 6.8; 4 km ESE of Nueva Palestina, Mexico; Tiefe 138.6 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 6.8.",
+            "Vom USGS angegebener Ort: 4 km ESE of Nueva Palestina, Mexico; Tiefe 138.6 km.",
+            "USGS-Ereigniszeit: 2026-11-30T13:36:01.024Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "statcan-daily-3e9b4bd87c2d6732",
@@ -3496,7 +4201,54 @@
         "USGS 事件时间：2026-11-30T10:33:59.363Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.3 地震，northern Mid-Atlantic Ridge，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.3。",
+            "USGS 标注位置：northern Mid-Atlantic Ridge；震源深度 10 km。",
+            "USGS 事件时间：2026-11-30T10:33:59.363Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.3 earthquake; northern Mid-Atlantic Ridge; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.3.",
+            "USGS location: northern Mid-Atlantic Ridge; depth 10 km.",
+            "USGS event time: 2026-11-30T10:33:59.363Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.3 の地震、northern Mid-Atlantic Ridge、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.3。",
+            "USGS による位置：northern Mid-Atlantic Ridge；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-11-30T10:33:59.363Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.3; northern Mid-Atlantic Ridge; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.3.",
+            "Ubicación indicada por el USGS: northern Mid-Atlantic Ridge; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-11-30T10:33:59.363Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.3; northern Mid-Atlantic Ridge; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.3.",
+            "Vom USGS angegebener Ort: northern Mid-Atlantic Ridge; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-11-30T10:33:59.363Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "usgs-us6000uee5",
@@ -3530,7 +4282,54 @@
         "USGS 事件时间：2026-11-30T03:07:41.480Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 7.4 地震，295 km ESE of Attu Station, Alaska，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 7.4。",
+            "USGS 标注位置：295 km ESE of Attu Station, Alaska；震源深度 10 km。",
+            "USGS 事件时间：2026-11-30T03:07:41.480Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 7.4 earthquake; 295 km ESE of Attu Station, Alaska; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 7.4.",
+            "USGS location: 295 km ESE of Attu Station, Alaska; depth 10 km.",
+            "USGS event time: 2026-11-30T03:07:41.480Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 7.4 の地震、295 km ESE of Attu Station, Alaska、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 7.4。",
+            "USGS による位置：295 km ESE of Attu Station, Alaska；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-11-30T03:07:41.480Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 7.4; 295 km ESE of Attu Station, Alaska; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 7.4.",
+            "Ubicación indicada por el USGS: 295 km ESE of Attu Station, Alaska; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-11-30T03:07:41.480Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 7.4; 295 km ESE of Attu Station, Alaska; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 7.4.",
+            "Vom USGS angegebener Ort: 295 km ESE of Attu Station, Alaska; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-11-30T03:07:41.480Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "usgs-us6000uee1",
@@ -3564,7 +4363,54 @@
         "USGS 事件时间：2026-11-30T02:48:30.339Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.1 地震，78 km NNW of Thang, India，震源深度 37.9 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.1。",
+            "USGS 标注位置：78 km NNW of Thang, India；震源深度 37.9 km。",
+            "USGS 事件时间：2026-11-30T02:48:30.339Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.1 earthquake; 78 km NNW of Thang, India; depth 37.9 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.1.",
+            "USGS location: 78 km NNW of Thang, India; depth 37.9 km.",
+            "USGS event time: 2026-11-30T02:48:30.339Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.1 の地震、78 km NNW of Thang, India、震源の深さ 37.9 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.1。",
+            "USGS による位置：78 km NNW of Thang, India；震源の深さ 37.9 km。",
+            "USGS イベント時刻：2026-11-30T02:48:30.339Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.1; 78 km NNW of Thang, India; profundidad 37.9 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.1.",
+            "Ubicación indicada por el USGS: 78 km NNW of Thang, India; profundidad 37.9 km.",
+            "Hora del evento del USGS: 2026-11-30T02:48:30.339Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.1; 78 km NNW of Thang, India; Tiefe 37.9 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.1.",
+            "Vom USGS angegebener Ort: 78 km NNW of Thang, India; Tiefe 37.9 km.",
+            "USGS-Ereigniszeit: 2026-11-30T02:48:30.339Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "japan-stat-bulletin-f09564f96d739498",
@@ -3793,7 +4639,54 @@
         "USGS 事件时间：2026-11-29T07:34:59.746Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.3 地震，central Mid-Atlantic Ridge，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.3。",
+            "USGS 标注位置：central Mid-Atlantic Ridge；震源深度 10 km。",
+            "USGS 事件时间：2026-11-29T07:34:59.746Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.3 earthquake; central Mid-Atlantic Ridge; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.3.",
+            "USGS location: central Mid-Atlantic Ridge; depth 10 km.",
+            "USGS event time: 2026-11-29T07:34:59.746Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.3 の地震、central Mid-Atlantic Ridge、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.3。",
+            "USGS による位置：central Mid-Atlantic Ridge；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-11-29T07:34:59.746Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.3; central Mid-Atlantic Ridge; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.3.",
+            "Ubicación indicada por el USGS: central Mid-Atlantic Ridge; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-11-29T07:34:59.746Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.3; central Mid-Atlantic Ridge; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.3.",
+            "Vom USGS angegebener Ort: central Mid-Atlantic Ridge; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-11-29T07:34:59.746Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "usgs-us6000ueh1",
@@ -3827,7 +4720,54 @@
         "USGS 事件时间：2026-11-29T06:51:55.548Z。未据震级推断伤亡、破坏或灾害严重程度。"
       ],
       "sourceId": "usgs",
-      "summaryMode": "metadata"
+      "summaryMode": "metadata",
+      "i18n": {
+        "zh-CN": {
+          "summary": "USGS 记录：M 5.3 地震，Prince Edward Islands region，震源深度 10 km。时间为 USGS 事件时间（UTC）。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS 记录震级 M 5.3。",
+            "USGS 标注位置：Prince Edward Islands region；震源深度 10 km。",
+            "USGS 事件时间：2026-11-29T06:51:55.548Z。未据震级推断伤亡、破坏或灾害严重程度。"
+          ]
+        },
+        "en": {
+          "summary": "USGS report: M 5.3 earthquake; Prince Edward Islands region; depth 10 km. Time is the USGS event time (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS reports magnitude M 5.3.",
+            "USGS location: Prince Edward Islands region; depth 10 km.",
+            "USGS event time: 2026-11-29T06:51:55.548Z. No casualties, damage, or disaster severity is inferred from magnitude."
+          ]
+        },
+        "ja": {
+          "summary": "USGS 記録：M 5.3 の地震、Prince Edward Islands region、震源の深さ 10 km。時刻は USGS のイベント時刻（UTC）です。",
+          "summaryMode": "metadata",
+          "facts": [
+            "USGS による記録：マグニチュード M 5.3。",
+            "USGS による位置：Prince Edward Islands region；震源の深さ 10 km。",
+            "USGS イベント時刻：2026-11-29T06:51:55.548Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。"
+          ]
+        },
+        "es": {
+          "summary": "Registro del USGS: terremoto de M 5.3; Prince Edward Islands region; profundidad 10 km. La hora es la del evento del USGS (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "El USGS registra una magnitud de M 5.3.",
+            "Ubicación indicada por el USGS: Prince Edward Islands region; profundidad 10 km.",
+            "Hora del evento del USGS: 2026-11-29T06:51:55.548Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud."
+          ]
+        },
+        "de": {
+          "summary": "USGS-Meldung: Erdbeben der Stärke M 5.3; Prince Edward Islands region; Tiefe 10 km. Die Zeit ist die USGS-Ereigniszeit (UTC).",
+          "summaryMode": "metadata",
+          "facts": [
+            "Das USGS meldet die Magnitude M 5.3.",
+            "Vom USGS angegebener Ort: Prince Edward Islands region; Tiefe 10 km.",
+            "USGS-Ereigniszeit: 2026-11-29T06:51:55.548Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
+          ]
+        }
+      }
     },
     {
       "id": "tdesign-vue-releases-7564a85c10a90309",

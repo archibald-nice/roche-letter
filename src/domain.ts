@@ -9,6 +9,7 @@ export const SUPPORTED_LOCALES: readonly SupportedLocale[] = ['zh-CN', 'en', 'ja
 export interface LocalizedEventContent {
   title?: string;
   summary?: string;
+  summaryMode?: 'metadata';
   facts?: string[];
 }
 
@@ -70,7 +71,9 @@ export interface SceneState {
   layout: Layout;
   selectedId: string | null;
   reducedMotion: boolean;
+  autoRotate: boolean;
   quality: 'full' | 'light';
+  watchFrameRate: boolean;
   railOpen: boolean;
 }
 
@@ -82,6 +85,7 @@ export interface SceneOptions {
   onError: (message: string) => void;
   onZoomChange?: (zoomTarget: number) => void;
   onViewReset?: () => void;
+  onSlowInteraction?: () => void;
 }
 
 export const themes: Record<ThemeId, { color: string }> = {
@@ -124,6 +128,7 @@ function validateLocalizedContent(value: unknown): void {
     for (const [field, text] of Object.entries(content)) {
       if (field === 'title' && typeof text === 'string' && text.length <= 400) continue;
       if (field === 'summary' && typeof text === 'string' && text.length <= 500) continue;
+      if (field === 'summaryMode' && text === 'metadata') continue;
       if (field === 'facts' && Array.isArray(text) && text.length <= 6 && Array.from(text).every(fact => typeof fact === 'string' && fact.length <= 240)) continue;
       throw new Error('事件多语言内容的字段格式无效。');
     }

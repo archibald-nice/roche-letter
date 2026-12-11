@@ -159,7 +159,7 @@ test('USGS: keeps event time for publishedAt and occurredAt, applies M4.5 floor 
       },
       {
         id: 'us-bad-coords',
-        properties: { mag: 6.1, time: Date.parse('2026-11-16T12:00:00Z'), place: 'Bad', url: 'https://earthquake.usgs.gov/earthquakes/eventpage/us-bad-coords' },
+        properties: { mag: 6.1, time: Date.parse('2026-11-16T12:00:00Z'), place: 'Bad', url: 'https://earthquake.usgs.gov/earthquakes/eventpage/us-bad-coords', title: 'M 6.1 - Bad' },
         geometry: { coordinates: [500, 100, 10] },
       },
     ],
@@ -178,6 +178,94 @@ test('USGS: keeps event time for publishedAt and occurredAt, applies M4.5 floor 
   assert.equal(event.sources[0].url, 'https://earthquake.usgs.gov/earthquakes/eventpage/us-ok');
   assert.ok(event.facts.length >= 2 && event.facts.length <= 3);
   assert.ok(event.facts.every(fact => !/伤亡|破坏/.test(fact) || /未据震级推断/.test(fact)));
+  assert.deepEqual(event.i18n, {
+    'zh-CN': {
+      summary: 'USGS 记录：M 5.6 地震，Example region，震源深度 30 km。时间为 USGS 事件时间（UTC）。',
+      summaryMode: 'metadata',
+      facts: [
+        'USGS 记录震级 M 5.6。',
+        'USGS 标注位置：Example region；震源深度 30 km。',
+        'USGS 事件时间：2026-11-16T11:00:00.000Z。未据震级推断伤亡、破坏或灾害严重程度。',
+      ],
+    },
+    en: {
+      summary: 'USGS report: M 5.6 earthquake; Example region; depth 30 km. Time is the USGS event time (UTC).',
+      summaryMode: 'metadata',
+      facts: [
+        'USGS reports magnitude M 5.6.',
+        'USGS location: Example region; depth 30 km.',
+        'USGS event time: 2026-11-16T11:00:00.000Z. No casualties, damage, or disaster severity is inferred from magnitude.',
+      ],
+    },
+    ja: {
+      summary: 'USGS 記録：M 5.6 の地震、Example region、震源の深さ 30 km。時刻は USGS のイベント時刻（UTC）です。',
+      summaryMode: 'metadata',
+      facts: [
+        'USGS による記録：マグニチュード M 5.6。',
+        'USGS による位置：Example region；震源の深さ 30 km。',
+        'USGS イベント時刻：2026-11-16T11:00:00.000Z。マグニチュードから犠牲者、被害、災害の深刻度は推定していません。',
+      ],
+    },
+    es: {
+      summary: 'Registro del USGS: terremoto de M 5.6; Example region; profundidad 30 km. La hora es la del evento del USGS (UTC).',
+      summaryMode: 'metadata',
+      facts: [
+        'El USGS registra una magnitud de M 5.6.',
+        'Ubicación indicada por el USGS: Example region; profundidad 30 km.',
+        'Hora del evento del USGS: 2026-11-16T11:00:00.000Z. No se infieren víctimas, daños ni la gravedad del desastre a partir de la magnitud.',
+      ],
+    },
+    de: {
+      summary: 'USGS-Meldung: Erdbeben der Stärke M 5.6; Example region; Tiefe 30 km. Die Zeit ist die USGS-Ereigniszeit (UTC).',
+      summaryMode: 'metadata',
+      facts: [
+        'Das USGS meldet die Magnitude M 5.6.',
+        'Vom USGS angegebener Ort: Example region; Tiefe 30 km.',
+        'USGS-Ereigniszeit: 2026-11-16T11:00:00.000Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet.',
+      ],
+    },
+  });
+});
+
+test('USGS: retains missing magnitude and localizes missing place and depth without zeroes', () => {
+  const payload = {
+    features: [{
+      id: 'us-missing-metadata',
+      properties: {
+        mag: null,
+        time: Date.parse('2026-11-16T11:00:00Z'),
+        place: null,
+        url: 'https://earthquake.usgs.gov/earthquakes/eventpage/us-missing-metadata',
+        title: 'Earthquake',
+      },
+      geometry: { coordinates: [100.5, -10.25] },
+    }],
+  };
+  const [event] = parseSource(JSON.stringify(payload), SOURCE_DEFINITIONS.find(source => source.id === 'usgs'));
+  assert.ok(event);
+  assert.equal(event.titleOriginal, 'Earthquake');
+  assert.equal(event.locations[0].label, '位置未标明');
+  const missingPlaces = {
+    'zh-CN': '位置未标明',
+    en: 'location not provided',
+    ja: '位置情報は提供されていません',
+    es: 'ubicación no proporcionada',
+    de: 'Ort nicht angegeben',
+  };
+  assert.deepEqual(Object.keys(event.i18n), Object.keys(missingPlaces));
+  for (const [locale, missingPlace] of Object.entries(missingPlaces)) {
+    const content = event.i18n[locale];
+    const text = [content.summary, ...content.facts].join('\n');
+    assert.equal(content.summaryMode, 'metadata');
+    assert.equal(Object.hasOwn(content, 'title'), false);
+    assert.ok(content.summary.includes(missingPlace));
+    assert.ok(content.facts[1].includes(missingPlace));
+    assert.ok(content.facts[2].includes(event.publishedAt));
+    assert.ok(!text.includes('M 0'));
+    assert.ok(!text.includes('0 km'));
+    assert.ok(!content.summary.includes(' km'));
+    if (locale !== 'zh-CN') assert.ok(!text.includes('位置未标明'));
+  }
 });
 
 test('USGS selection: caps the feed and avoids one coordinate cell dominating', () => {

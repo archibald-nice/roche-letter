@@ -16,6 +16,7 @@ export function WaitlistSatellite({
   target,
   triggerRef,
   variant = 'floating',
+  chromeHidden,
 }: {
   locale: Locale;
   reducedMotion: boolean;
@@ -24,6 +25,7 @@ export function WaitlistSatellite({
   target: WaitlistTarget;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   variant?: 'floating' | 'topbar';
+  chromeHidden?: boolean;
 }) {
   const copy = WAITLIST_COPY[locale];
   const id = useId();
@@ -132,6 +134,8 @@ export function WaitlistSatellite({
     className={`waitlist-satellite waitlist-satellite--${variant}`}
     data-open={open}
     data-reduced-motion={reducedMotion}
+    data-edge-chrome={variant === 'floating' ? 'right' : undefined}
+    inert={chromeHidden}
     onPointerDown={event => event.stopPropagation()}
   >
     <span className="waitlist-announcement" role="status">{record ? copy.receipt : ''}</span>

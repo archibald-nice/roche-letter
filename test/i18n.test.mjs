@@ -52,6 +52,7 @@ test('all 5 supported locales expose complete dictionaries, themes, kinds, and d
     const t = messages[locale];
     assert.ok(t.meta.title.length > 0);
     assert.ok(t.locale.contentLangLabel.length > 0);
+    assert.ok(t.reader.translationFallback.length > 0);
     assert.deepEqual(Object.keys(t.locale.contentLangModes), CONTENT_LANGUAGE_MODES);
     assert.ok(t.chrome.boards.all.length > 0);
     assert.ok(t.marker.unlocated.length > 0);
@@ -116,6 +117,19 @@ test('Match UI and English select translated fields independently of the interfa
   assert.deepEqual(eventFacts(localizedEvent, 'ja', 'native'), { items: ['日本語の事実'], lang: 'ja' });
   assert.deepEqual(eventFacts(localizedEvent, 'ja', 'en'), { items: ['English fact'], lang: 'en' });
   assert.deepEqual(eventFacts(localizedEvent, 'zh-CN', 'native'), { items: sampleEvent.facts });
+});
+
+test('structured translations retain metadata provenance while missing facts fall back independently', () => {
+  const event = {
+    ...sampleEvent,
+    summary: 'Available base summary',
+    summaryMode: 'metadata',
+    i18n: { en: { summary: 'Structured English summary', summaryMode: 'metadata' } },
+  };
+  assert.deepEqual(eventSummary(event, 'ja', 'en'), {
+    text: 'Structured English summary', mode: 'metadata', lang: 'en', localized: true,
+  });
+  assert.deepEqual(eventFacts(event, 'ja', 'en'), { items: sampleEvent.facts });
 });
 
 test('missing translations fall back field by field with the original summary attribution', () => {

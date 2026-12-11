@@ -74,13 +74,9 @@ import {
   spireVertexShader,
 } from './shaders';
 import {
-  AUTO_ROTATE_RAD_PER_SEC,
-  AUTO_ROTATE_RAMP_MS,
   DEFAULT_GLOBE_PITCH,
   DEFAULT_GLOBE_YAW,
-  INITIAL_AUTO_ROTATE_DELAY,
   applyDragToOrientation,
-  autoRotateSpeedFactor,
   clampGlobePitch,
   extractOrientationFromQuaternion,
   orientationForUnitVector,
@@ -89,7 +85,7 @@ import {
 import { buildRegionOutline, disposeRegionOutline } from './regionOutline';
 import type { RegionOutline } from './regionOutline';
 import type { AnchorRegion } from '../regions';
-import { effectivePixelRatio } from './renderBudget';
+import { effectivePixelRatio, InteractionFrameBudget } from './renderBudget';
 import landPointData from '../../assets/land-points.json';
 
 const LAND_POINTS = decodeLandPoints(landPointData);
@@ -103,6 +99,10 @@ const FLING_FRESH_MS = 20;
 const FLING_STALE_MS = 80;
 const INERTIA_DECAY = 2.8;
 const VELOCITY_STOP_EPSILON = 0.002;
+const AMBIENT_FRAME_MS = 1000 / 30;
+const AUTO_ROTATE_DELAY_MS = 1200;
+const AUTO_ROTATE_RAMP_MS = 1200;
+const AUTO_ROTATE_RAD_PER_SEC = 0.015;
 const MORPH_RATE = 2.25;
 const MAX_ORBIT_NODES = 14;
 const AXIAL_TILT_Z = -0.32;
@@ -214,6 +214,7 @@ export class AtlasScene {
   private readonly onError: SceneOptions['onError'];
   private readonly onZoomChange?: SceneOptions['onZoomChange'];
   private readonly onViewReset?: SceneOptions['onViewReset'];
+  private readonly onSlowInteraction?: SceneOptions['onSlowInteraction'];
 
   private readonly renderer!: WebGLRenderer;
   private readonly scene = new Scene();
@@ -286,6 +287,8 @@ export class AtlasScene {
   private intro = 0;
   private elapsed = 0;
   private reducedMotion = false;
+  private autoRotate = false;
+  private ambientSince: number | null = null;
   private locale: Locale = 'zh-CN';
   private contentLang: ContentLanguageMode = 'original';
   private quality: SceneState['quality'] = 'full';
@@ -294,8 +297,9 @@ export class AtlasScene {
   private layoutTarget: Layout = 'globe';
   private lastEventsRef: readonly NewsEvent[] | null = null;
   private lastFrame = 0;
-  private lastDraw = 0;
-  private lastInteraction = 0;
+  private lastGestureAt = -Infinity;
+  private readonly frameBudget = new InteractionFrameBudget();
+  private watchFrameRate = false;
   private lastDatasetPhase = -1;
   private lastDeclutter = 0;
   private hasSized = false;
@@ -343,12 +347,8 @@ export class AtlasScene {
 
   private readonly onVisibilityChange = (): void => {
     if (this.disposed || this.failed) return;
-    if (document.hidden) {
-      this.stopLoop();
-    } else {
-      this.lastFrame = 0;
-      this.wake();
-    }
+    if (document.hidden) this.stopLoop();
+    else this.wake();
   };
 
   private readonly onWindowResize = (): void => {
@@ -361,8 +361,9 @@ export class AtlasScene {
     event.preventDefault();
     const delta = event.deltaY;
     const factor = Math.exp(clamp(delta, -240, 240) * 0.00135);
-    this.setZoomTarget(this.zoomTarget * factor);
-    this.lastInteraction = performance.now();
+    const before = this.zoomTarget;
+    this.setZoomTarget(before * factor);
+    if (this.zoomTarget !== before) this.lastGestureAt = performance.now();
     this.velocityX = 0;
     this.velocityY = 0;
     this.wake();
@@ -390,7 +391,6 @@ export class AtlasScene {
   private beginTrackedPointer(id: number, x: number, y: number, timeStamp: number): void {
     this.pointers.push({ id, x, y });
     this.pointerLastTime = timeStamp;
-    this.lastInteraction = performance.now();
     if (this.pointers.length === 1) {
       this.hadMultiTouch = false;
       this.dragDistance = 0;
@@ -530,7 +530,7 @@ export class AtlasScene {
     if (dx === 0 && dy === 0) return;
     pointer.x = event.clientX;
     pointer.y = event.clientY;
-    this.lastInteraction = performance.now();
+    this.lastGestureAt = performance.now();
     const deltaSeconds = Math.max(8, event.timeStamp - this.pointerLastTime) / 1000;
     this.pointerLastTime = event.timeStamp;
 
@@ -607,7 +607,6 @@ export class AtlasScene {
     this.velocityX *= carry;
     this.velocityY *= carry;
     this.inertiaSince = event.timeStamp;
-    this.lastInteraction = performance.now();
     if (this.pointers.length === 0) {
       if (released && !this.hadMultiTouch && this.dragDistance <= 6 && this.layoutTarget === 'globe') {
         const now = performance.now();
@@ -655,6 +654,7 @@ export class AtlasScene {
     this.onError = options.onError;
     this.onZoomChange = options.onZoomChange;
     this.onViewReset = options.onViewReset;
+    this.onSlowInteraction = options.onSlowInteraction;
     this.canvas.dataset.ready = 'false';
     this.canvas.dataset.layout = 'globe';
     this.canvas.dataset.quality = 'full';
@@ -853,6 +853,11 @@ export class AtlasScene {
   update(state: SceneState): void {
     if (this.disposed || this.failed) return;
     this.reducedMotion = state.reducedMotion;
+    this.autoRotate = state.autoRotate;
+    if (this.watchFrameRate !== state.watchFrameRate) {
+      this.watchFrameRate = state.watchFrameRate;
+      this.frameBudget.reset();
+    }
     const qualityChanged = state.quality !== this.quality;
     this.quality = state.quality;
     if (qualityChanged) this.applyQuality();
@@ -922,7 +927,6 @@ export class AtlasScene {
     for (const marker of this.markers) this.updateMarkerText(marker);
     for (const label of this.themeLabels) label.element.textContent = themeLabel(label.theme, locale);
     this.updateAxisHandleText();
-    this.lastDraw = 0;
     this.lastDeclutter = -Infinity;
     this.wake();
   }
@@ -949,7 +953,6 @@ export class AtlasScene {
     this.savedGlobeYaw = DEFAULT_GLOBE_YAW;
     this.savedGlobeQuat.copy(this.defaultQuat);
     this.syncGlobeTargetFromAngles(false);
-    this.lastInteraction = performance.now();
     this.wake();
   }
 
@@ -1053,7 +1056,6 @@ export class AtlasScene {
     this.savedGlobeQuat.copy(this.globeTargetQuat);
     this.velocityX = 0;
     this.velocityY = 0;
-    this.lastInteraction = performance.now();
   }
 
   private clearAnchor(): void {
@@ -1111,7 +1113,6 @@ export class AtlasScene {
     this.markerRoot.replaceChildren();
     this.labelRects.length = 0;
     this.labelForced.length = 0;
-    this.lastDraw = 0;
     this.lastDeclutter = -Infinity;
 
     const accumulators = new Map<string, MarkerAccumulator>();
@@ -1742,18 +1743,14 @@ export class AtlasScene {
         this.syncGlobeTargetFromAngles(true);
         this.velocityX = this.axisLocked || stepped.clampedPitch ? 0 : this.velocityX * decay;
         this.velocityY *= decay;
-      } else {
-        if (speed > 0 && speed < VELOCITY_STOP_EPSILON) {
-          this.velocityX = 0;
-          this.velocityY = 0;
-        }
-        const factor = canMove && !this.anchorOutline
-          ? autoRotateSpeedFactor(performance.now() - this.lastInteraction, INITIAL_AUTO_ROTATE_DELAY, AUTO_ROTATE_RAMP_MS)
-          : 0;
-        if (factor > 0) {
-          this.globeYaw = wrapAngle(this.globeYaw + dt * AUTO_ROTATE_RAD_PER_SEC * factor);
-          this.syncGlobeTargetFromAngles(false);
-        }
+      } else if (speed > 0 && speed < VELOCITY_STOP_EPSILON) {
+        this.velocityX = 0;
+        this.velocityY = 0;
+      }
+      if (this.ambientSince !== null) {
+        const factor = smoothstep(0, AUTO_ROTATE_RAMP_MS, now - this.ambientSince - AUTO_ROTATE_DELAY_MS);
+        this.globeYaw += dt * AUTO_ROTATE_RAD_PER_SEC * factor;
+        this.syncGlobeTargetFromAngles(true);
       }
     }
 
@@ -1858,7 +1855,6 @@ export class AtlasScene {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       event.stopPropagation();
       this.axisDrag = { pole, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
-      this.lastInteraction = performance.now();
       try {
         button.setPointerCapture(event.pointerId);
       } catch {
@@ -1908,7 +1904,6 @@ export class AtlasScene {
       this.globePitch = DEFAULT_GLOBE_PITCH;
       this.syncGlobeTargetFromAngles(this.reducedMotion);
     }
-    this.lastInteraction = performance.now();
     this.updateAxisHandleText();
     this.wake();
   }
@@ -2118,41 +2113,18 @@ export class AtlasScene {
     this.rafHandle = 0;
     if (this.failed || this.contextLost) return;
     if (document.hidden) return;
-    if (this.lastFrame === 0) {
-      this.lastFrame = now;
-      this.wake();
+    const frameMs = this.lastFrame ? now - this.lastFrame : 0;
+    // Draw ambient spin at most about 30 fps; input invalidation restores the interactive cadence.
+    if (this.ambientSince !== null && (now - this.ambientSince <= AUTO_ROTATE_DELAY_MS || frameMs < AMBIENT_FRAME_MS - 1)) {
+      this.rafHandle = requestAnimationFrame(this.tick);
       return;
     }
-
-    const anchorTarget = this.anchorOutline ? (1 - smoothstep(0.16, 0.52, this.progress)) * this.intro : 0;
-    const anchorSettled = !this.anchorOutline || Math.abs(anchorTarget - this.anchorOpacity) < 0.004;
-    const axisTarget = this.axisLocked ? 1 : 0;
-    const axisSettled = Math.abs(axisTarget - this.axisLockProgress) < 0.004;
-    const idle = this.pointers.length === 0
-      && Math.abs(this.targetProgress - this.progress) < 0.002
-      && Math.abs(this.zoomTarget - this.zoom) < 0.002
-      && Math.abs(this.cameraDistance - this.desiredCameraDistance()) < 0.01
-      && Math.abs(this.cameraLookX - this.desiredLookX) < 0.006
-      && Math.abs(this.cameraLookY - this.desiredLookY) < 0.006
-      && Math.hypot(this.velocityX, this.velocityY) < VELOCITY_STOP_EPSILON
-      && anchorSettled
-      && axisSettled
-      && this.globeGroup.quaternion.angleTo(this.globeTargetQuat) < 0.002;
-    const autoRotateActive = this.layoutTarget === 'globe' && this.progress < 0.05
-      && !this.reducedMotion && !this.focusRecord && !this.selectedId && !this.anchorOutline
-      && this.pointers.length === 0 && performance.now() - this.lastInteraction > INITIAL_AUTO_ROTATE_DELAY;
-    const idleInterval = autoRotateActive ? 30 : 50;
-    if (idle && this.lastDraw > 0 && now - this.lastDraw < idleInterval) {
-      this.wake();
-      return;
-    }
-    const dt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
-    if (dt <= 0) {
-      this.wake();
-      return;
+    const dt = frameMs > 0 ? Math.min(0.05, frameMs / 1000) : 1 / 60;
+    if (this.watchFrameRate && this.frameBudget.sample(frameMs, this.intro === 1 && now - this.lastGestureAt < 250)) {
+      this.watchFrameRate = false;
+      this.onSlowInteraction?.();
     }
-    this.lastDraw = now;
     this.elapsed += this.reducedMotion ? 0 : dt;
     this.intro = this.reducedMotion ? 1 : Math.min(1, this.intro + dt / 1.15);
     if (this.reducedMotion) {
@@ -2170,11 +2142,30 @@ export class AtlasScene {
     this.updateDataset();
     this.projectMarkers(now);
     this.renderFrame(dt);
-    if (this.reducedMotion && idle && this.pointers.length === 0 && !this.contextLost) {
-      this.rafHandle = 0;
-      return;
+    if (this.failed || this.contextLost) return;
+    const anchorTarget = this.anchorOutline ? (1 - smoothstep(0.16, 0.52, this.progress)) * this.intro : 0;
+    const orbitTarget = (1 - smoothstep(0.05, 0.42, this.progress)) * this.intro * (this.mobile ? 0.42 : 0.30);
+    // Keep the final frame on screen unless the globe is free to spin.
+    if (this.intro === 1 && now - this.lastGestureAt >= 250
+      && Math.abs(this.targetProgress - this.progress) < 0.002
+      && Math.abs(this.zoomTarget - this.zoom) < 0.002
+      && Math.abs(this.cameraDistance - this.desiredCameraDistance()) < 0.01
+      && Math.abs(this.cameraLookX - this.desiredLookX) < 0.006
+      && Math.abs(this.cameraLookY - this.desiredLookY) < 0.006
+      && (this.pointers.length > 0 || Math.hypot(this.velocityX, this.velocityY) < VELOCITY_STOP_EPSILON)
+      && (!this.anchorOutline || Math.abs(anchorTarget - this.anchorOpacity) < 0.004)
+      && Math.abs(orbitTarget - this.orbit.uniforms.uOpacity.value) < 0.004
+      && Math.abs(Number(this.axisLocked) - this.axisLockProgress) < 0.004
+      && this.globeGroup.quaternion.angleTo(this.globeTargetQuat) < 0.002) {
+      if (this.autoRotate && this.layoutTarget === 'globe' && !this.focusRecord && !this.selectedId
+        && !this.anchorOutline && this.pointers.length === 0) {
+        this.ambientSince ??= now;
+      } else {
+        this.stopLoop();
+        return;
+      }
     }
-    this.wake();
+    if (this.rafHandle === 0) this.rafHandle = requestAnimationFrame(this.tick);
   };
 
   private layoutCameraDistance(): number {
@@ -2218,7 +2209,9 @@ export class AtlasScene {
   }
 
   private wake(): void {
-    if (this.disposed || this.failed || this.contextLost || this.rafHandle !== 0) return;
+    this.ambientSince = null;
+    if (this.disposed || this.failed || this.contextLost || document.hidden || this.rafHandle !== 0) return;
+    if (!this.lastFrame) this.canvas.dataset.rendering = 'true';
     this.rafHandle = requestAnimationFrame(this.tick);
   }
 
@@ -2227,5 +2220,10 @@ export class AtlasScene {
       cancelAnimationFrame(this.rafHandle);
       this.rafHandle = 0;
     }
+    this.lastFrame = 0;
+    this.ambientSince = null;
+    this.lastGestureAt = -Infinity;
+    this.frameBudget.reset();
+    delete this.canvas.dataset.rendering;
   }
 }

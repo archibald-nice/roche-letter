@@ -21,3 +21,30 @@ export function effectivePixelRatio(
   const minDpr = Math.min(maxDpr, MIN_PIXEL_RATIO);
   return Math.max(minDpr, Math.min(maxDpr, budgetDpr));
 }
+
+/** Requests a downgrade only after sustained slow frames during continuous interaction. */
+export class InteractionFrameBudget {
+  private elapsed = 0;
+  private samples = 0;
+  private slow = 0;
+
+  sample(frameMs: number, interacting: boolean): boolean {
+    if (!interacting || frameMs <= 0 || frameMs > 250) {
+      this.reset();
+      return false;
+    }
+    this.elapsed += frameMs;
+    this.samples++;
+    if (frameMs >= 40) this.slow++;
+    if (this.elapsed < 1_000) return false;
+    const overloaded = this.samples >= 6 && this.slow / this.samples >= 0.7;
+    this.reset();
+    return overloaded;
+  }
+
+  reset(): void {
+    this.elapsed = 0;
+    this.samples = 0;
+    this.slow = 0;
+  }
+}

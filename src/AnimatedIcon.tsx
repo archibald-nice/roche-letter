@@ -39,11 +39,27 @@ const iconPaths = {
       <path className="icon-part icon-layer-bottom" d="m3 16 9 5 9-5" />
     </>
   ),
+  pulse: (
+    <path className="icon-part icon-pulse-wave" d="M2.5 12h4.3L9.5 6l3.6 12 2.9-6h5.5" />
+  ),
+  quality: (
+    <>
+      <path className="icon-part icon-quality-corners" d="M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5" />
+      <path className="icon-part icon-quality-star" d="M12 7.5 13.3 10.7 16.5 12 13.3 13.3 12 16.5 10.7 13.3 7.5 12l3.2-1.3Z" />
+    </>
+  ),
   motion: (
     <>
       <path className="icon-part" d="M3 8h11a3 3 0 1 0-3-3" />
       <path className="icon-part" d="M3 12h15a3 3 0 1 1-3 3" />
       <path className="icon-part" d="M3 16h5" />
+    </>
+  ),
+  spin: (
+    <>
+      <ellipse className="icon-part icon-spin-meridian" cx="12" cy="12" rx="3.1" ry="7.5" />
+      <circle cx="12" cy="12" r="7.5" />
+      <path className="icon-part icon-spin-orbit" d="M4.5 12h12.8m-2.2-2.2 2.2 2.2-2.2 2.2" />
     </>
   ),
   info: (

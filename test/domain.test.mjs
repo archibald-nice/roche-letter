@@ -62,7 +62,7 @@ test('schema v1 accepts optional and partial translations for all five locales',
   assert.equal(validateSnapshot(next).events[0].i18n, undefined);
   next.events[0].i18n = {
     'zh-CN': { title: '中文', facts: ['事实'] },
-    en: { summary: 'English summary' },
+    en: { summary: 'English summary from structured facts', summaryMode: 'metadata' },
     ja: { title: '日本語' },
     es: {},
     de: { title: 'a'.repeat(400), summary: 'b'.repeat(500), facts: Array(6).fill('c'.repeat(240)) },
@@ -77,6 +77,7 @@ test('rejects unsupported locale keys and malformed localized content', () => {
     { en: null }, { en: [] }, { en: new Date() }, { en: 'title' },
     { en: { title: 1 } }, { en: { title: 'x'.repeat(401) } },
     { en: { summary: null } }, { en: { summary: 'x'.repeat(501) } },
+    { en: { summary: 'English summary', summaryMode: 'source' } },
     { en: { facts: 'fact' } }, { en: { facts: [false] } }, { en: { facts: Array(1) } },
     { en: { facts: ['x'.repeat(241)] } }, { en: { facts: Array(7).fill('x') } },
     { en: { location: 'Berlin' } },

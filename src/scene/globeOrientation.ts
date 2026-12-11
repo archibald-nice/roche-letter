@@ -6,9 +6,6 @@ export interface GlobeOrientation {
 export const MAX_GLOBE_PITCH = (74 * Math.PI) / 180;
 export const DEFAULT_GLOBE_PITCH = 0.23;
 export const DEFAULT_GLOBE_YAW = -2.75;
-export const INITIAL_AUTO_ROTATE_DELAY = 1200;
-export const AUTO_ROTATE_RAMP_MS = 1200;
-export const AUTO_ROTATE_RAD_PER_SEC = 0.015;
 
 const TAU = Math.PI * 2;
 
@@ -56,17 +53,4 @@ export function applyDragToOrientation(
 export function northPoleScreenX(_pitch: number, _yaw: number): number {
   // Under R_x(pitch) * R_y(yaw), R_y(yaw) leaves (0, 1, 0) fixed and R_x(pitch) rotates strictly in the Y-Z plane.
   return 0;
-}
-
-export function autoRotateSpeedFactor(
-  idleMs: number,
-  delayMs = INITIAL_AUTO_ROTATE_DELAY,
-  rampMs = AUTO_ROTATE_RAMP_MS,
-): number {
-  if (!Number.isFinite(idleMs) || idleMs <= delayMs) return 0;
-  if (rampMs <= 0) return 1;
-  const elapsed = idleMs - delayMs;
-  if (elapsed >= rampMs) return 1;
-  const t = elapsed / rampMs;
-  return t * t * (3 - 2 * t);
 }

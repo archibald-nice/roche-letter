@@ -2,11 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Euler, Quaternion, Vector3 } from 'three';
 import {
-  AUTO_ROTATE_RAMP_MS,
-  INITIAL_AUTO_ROTATE_DELAY,
   MAX_GLOBE_PITCH,
   applyDragToOrientation,
-  autoRotateSpeedFactor,
   extractOrientationFromQuaternion,
   orientationForUnitVector,
   wrapAngle,
@@ -84,15 +81,4 @@ test('orientationForUnitVector aims the target vector directly toward +Z camera 
     assert.ok(Math.abs(rotated.y) < 1e-10, `rotated.y=${rotated.y}`);
     assert.ok(rotated.z > 0.9999999999, `rotated.z=${rotated.z}`);
   }
-});
-
-test('autoRotateSpeedFactor stays zero during delay and ramps monotonically to 1', () => {
-  assert.equal(autoRotateSpeedFactor(0), 0);
-  assert.equal(autoRotateSpeedFactor(INITIAL_AUTO_ROTATE_DELAY), 0);
-  const mid = autoRotateSpeedFactor(INITIAL_AUTO_ROTATE_DELAY + AUTO_ROTATE_RAMP_MS * 0.5);
-  assert.ok(Math.abs(mid - 0.5) < 1e-12);
-  const quarter = autoRotateSpeedFactor(INITIAL_AUTO_ROTATE_DELAY + AUTO_ROTATE_RAMP_MS * 0.25);
-  assert.ok(quarter > 0 && quarter < mid);
-  assert.equal(autoRotateSpeedFactor(INITIAL_AUTO_ROTATE_DELAY + AUTO_ROTATE_RAMP_MS), 1);
-  assert.equal(autoRotateSpeedFactor(INITIAL_AUTO_ROTATE_DELAY + AUTO_ROTATE_RAMP_MS + 5000), 1);
 });

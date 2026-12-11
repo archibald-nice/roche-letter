@@ -175,7 +175,8 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
       <span className="section-kicker">{t.reader.summaryKicker}</span>
       <p className="reader-summary" lang={summaryInfo.lang}>{summaryInfo.text || (summaryInfo.mode === 'metadata' ? t.reader.metadataFallback : t.reader.summaryFallback)}</p>
       {(summaryInfo.text || summaryInfo.mode !== 'metadata') && <p className="summary-label">{t.reader.summaryLabels[summaryInfo.mode]}</p>}
-      {factsInfo.items.length > 0 && <section className="reader-section"><h3>{t.reader.facts}</h3><ul className="fact-list">{factsInfo.items.map((fact, i) => <li key={i} lang={factsInfo.lang ?? (locale !== 'zh-CN' && containsCjk(fact) ? 'zh-CN' : undefined)}>{fact}</li>)}</ul></section>}
+      {target && !summaryInfo.localized && <p className="context-notice translation-fallback">{t.reader.translationFallback}</p>}
+      {factsInfo.items.length > 0 && <section className="reader-section"><h3>{t.reader.facts}</h3>{target && !factsInfo.lang && <p className="context-notice translation-fallback">{t.reader.translationFallback}</p>}<ul className="fact-list">{factsInfo.items.map((fact, i) => <li key={i} lang={factsInfo.lang ?? (locale !== 'zh-CN' && containsCjk(fact) ? 'zh-CN' : undefined)}>{fact}</li>)}</ul></section>}
       <section className="reader-section"><h3>{t.reader.relationHeading}</h3>{event.locations.length ? event.locations.map((geo, i) => {
         const label = placeLabel(geo.label, locale);
         const evidence = placeEvidence(geo.evidence, locale);
@@ -331,7 +332,7 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open, handleEscape]);
 
-  return <section ref={root} className={`source-scope source-scope--${variant}${open ? ' is-open' : ''}`} aria-label={t.aria} inert={chromeHidden} data-edge-chrome={variant === 'desktop' ? '' : undefined} onKeyDown={handleEscape}>
+  return <section ref={root} className={`source-scope source-scope--${variant}${open ? ' is-open' : ''}`} aria-label={t.aria} inert={chromeHidden} data-edge-chrome={variant === 'desktop' ? 'left' : undefined} onKeyDown={handleEscape}>
     <div className="source-scope-anchor">
       <header className="source-scope-heading">
         <h2>{t.title}</h2>
@@ -451,8 +452,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [anchoredRegion, setAnchoredRegion] = useState(initialRegion);
   const [areaScope, setAreaScope] = useState(initialView.area ? initialRegion : null);
   const [railOpen, setRailOpen] = useState(() => (initialView.area && !!initialRegion) || railDefaultOpen());
-  const [quality, setQuality] = useState<'full' | 'light'>('full');
+  const [qualityMode, setQualityMode] = useState<'auto' | 'full' | 'light' | 'adaptive-light'>('auto');
+  const quality = qualityMode === 'light' || qualityMode === 'adaptive-light' ? 'light' : 'full';
+  const watchFrameRate = qualityMode === 'auto';
   const [reducedMotion, setReducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [autoRotate, setAutoRotate] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const pulseActive = quality === 'full' || !reducedMotion || autoRotate;
   const [sceneReady, setSceneReady] = useState(false);
   const [sceneError, setSceneError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
@@ -471,6 +476,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const rangeSelect = useRef<HTMLButtonElement>(null);
   const waitlistTriggerRef = useRef<HTMLButtonElement>(null);
   const chromeBookmark = useRef<HTMLButtonElement>(null);
+  const qualityButton = useRef<HTMLButtonElement>(null);
   const helpTrigger = useRef<HTMLButtonElement>(null);
   const localeRef = useRef(locale);
   localeRef.current = locale;
@@ -712,6 +718,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       scene.current = new AtlasScene({ canvas: canvas.current, overlay: overlay.current,
         onReady: () => setSceneReady(true), onError: message => setSceneError(message),
         onZoomChange: zoom => onSceneZoom(zoom),
+        onSlowInteraction: () => setQualityMode(mode => mode === 'auto' ? 'adaptive-light' : mode),
         onViewReset: () => {
           setZoomSubdued(false);
           setChromeOverride(null);
@@ -745,7 +752,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => { scene.current?.update({ events: sceneEvents, layout, selectedId, reducedMotion, quality, railOpen: sceneRailOpen }); }, [sceneEvents, layout, selectedId, reducedMotion, quality, sceneRailOpen]);
+  useEffect(() => { scene.current?.update({ events: sceneEvents, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, railOpen: sceneRailOpen }); }, [sceneEvents, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, sceneRailOpen]);
   useEffect(() => {
     if (!sceneReady || !restoreSceneView.current) return;
     restoreSceneView.current = false;
@@ -755,7 +762,11 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
-    const change = () => setReducedMotion(media.matches);
+    const change = () => {
+      if (!media.matches) return;
+      setReducedMotion(true);
+      setAutoRotate(false);
+    };
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
   }, []);
@@ -931,7 +942,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     <div className="scene-layer" aria-hidden="true"><canvas ref={canvas} /></div>
     <div ref={overlay} className="atlas-overlay" aria-label={t.chrome.mapLabel} />
     <div className="scene-vignette" aria-hidden="true" />
-    <header className="topbar" data-edge-chrome="" inert={chromeHidden}>
+    <header className="topbar" data-edge-chrome="top" inert={chromeHidden}>
       <button type="button" className="brand" onClick={reset} aria-label={t.brand.homeLabel} data-tooltip={t.brand.homeTip}><AtlasMark /><span className="brand-name">{t.brand.primary}<span>{t.brand.secondary}</span></span></button>
       <div className="board-cluster">
         {mobileViewport && <RegionAnchor locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
@@ -955,10 +966,33 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </div>
     </header>
 
-    <div className="edition" data-edge-chrome="" inert={chromeHidden}><span>{t.chrome.edition}</span><time dateTime={activeSnapshot.generatedAt}>{snapshotDay.toUpperCase()} <i>/</i> UTC</time></div>
-    <div className="view-caption" data-edge-chrome="" inert={chromeHidden}><span className="fine-line" /><span>{t.chrome.view[layout]}</span></div>
+    <div className="edition" data-edge-chrome="left" inert={chromeHidden}><span>{t.chrome.edition}</span><time dateTime={activeSnapshot.generatedAt}>{snapshotDay.toUpperCase()} <i>/</i> UTC</time></div>
 
-    <section className="hero-copy" data-edge-chrome="" inert={chromeHidden} aria-label={t.chrome.heroAria}>
+    <div className="scene-effects" data-edge-chrome="right" inert={chromeHidden} role="group" aria-label={t.scene.effectsGroup}>
+      <button type="button" className="icon-button scene-pulse" aria-label={t.scene.pulse} aria-pressed={pulseActive}
+        data-tooltip={pulseActive ? t.scene.disablePulseTip : t.scene.enablePulseTip} onClick={() => {
+          setQualityMode(pulseActive ? 'light' : 'auto');
+          setReducedMotion(pulseActive);
+          setAutoRotate(!pulseActive);
+        }}>
+        {pulseActive && <span className="scene-pulse-ring" aria-hidden="true" />}
+        <AnimatedIcon name="pulse" />
+      </button>
+      <button ref={qualityButton} type="button" className="icon-button" aria-label={t.scene.qualityFull} aria-pressed={quality === 'full'}
+        data-tooltip={quality === 'full' ? t.scene.qualityTipFull : t.scene.qualityTipLight} onClick={() => setQualityMode(quality === 'full' ? 'light' : 'full')}>
+        <AnimatedIcon name="quality" />
+      </button>
+      <button type="button" className="icon-button" aria-label={t.scene.motion} aria-pressed={!reducedMotion}
+        data-tooltip={reducedMotion ? t.scene.enableMotionTip : t.scene.reduceMotionTip} onClick={() => setReducedMotion(value => !value)}>
+        <AnimatedIcon name="motion" />
+      </button>
+      <button type="button" className="icon-button" aria-label={t.scene.spin} aria-pressed={autoRotate}
+        data-tooltip={autoRotate ? t.scene.stopSpinTip : t.scene.startSpinTip} onClick={() => setAutoRotate(value => !value)}>
+        <AnimatedIcon name="spin" />
+      </button>
+    </div>
+
+    <section className="hero-copy" data-edge-chrome="left" inert={chromeHidden} aria-label={t.chrome.heroAria}>
       <div className="hero-eyebrow"><span className="tiny-cross">+</span>{hero.eyebrow}</div>
       <h1>{hero.lines[0]}<br />{hero.lines[1]}<span>{hero.tail}</span></h1>
       <p>{hero.body[0]}<br />{hero.body[1]}</p>
@@ -971,7 +1005,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
     <SourceFilter variant="desktop" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} chromeHidden={chromeHidden} />
 
-    <div className={`rail-dock${selectedEvent ? ' behind-reader' : ''}`} data-edge-chrome="" data-open={railOpen} data-reduced-motion={reducedMotion} inert={!!selectedEvent || chromeHidden}>
+    <div className={`rail-dock${selectedEvent ? ' behind-reader' : ''}`} data-edge-chrome="right" data-open={railOpen} data-reduced-motion={reducedMotion} inert={!!selectedEvent || chromeHidden}>
       <button type="button" className="rail-toggle" aria-label={railOpen ? t.rail.collapse : t.rail.expand} aria-expanded={railOpen} aria-controls="dispatch-rail" data-tooltip={railOpen ? t.rail.collapseTip : t.rail.expandTip} onClick={() => setRailOpen(value => !value)}>
         <AnimatedIcon name="fold" size={20} />
         <AnimatedIcon name="globe" size={21} />
@@ -1036,7 +1070,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       onMarkUnread={() => updateReading(state => markUnread(state, selectedEvent.id))}
     />}
 
-    <div className="bottom-interface" data-edge-chrome="" inert={chromeHidden}>
+    <div className="bottom-interface" data-edge-chrome="bottom" inert={chromeHidden}>
       <div className="theme-legend" role="group" aria-label={t.themeFilter.aria}>{(Object.keys(themes) as ThemeId[]).map(id => {
         const active = themeFilter === id;
         const label = themeLabel(id, locale);
@@ -1045,9 +1079,9 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           style={{ '--legend-color': themes[id].color } as CSSProperties} onClick={() => toggleThemeFilter(id)}><i />{label}<b>{themeCounts[id]}</b></button>;
       })}</div>
       <nav className="layout-toggle" aria-label={t.layout.aria}><button type="button" onClick={() => setLayout('globe')} className={layout === 'globe' ? 'active' : ''} aria-pressed={layout === 'globe'} data-tooltip={t.layout.globeTip}><AnimatedIcon name="globe" size={16} />{t.layout.globe}</button><button type="button" onClick={() => setLayout('themes')} className={layout === 'themes' ? 'active' : ''} aria-pressed={layout === 'themes'} data-tooltip={t.layout.themesTip}><AnimatedIcon name="clusters" size={16} />{t.layout.themes}</button></nav>
-      <div className="scene-tools"><button type="button" className="subtle-button" onClick={() => setQuality(value => value === 'full' ? 'light' : 'full')} aria-pressed={quality === 'light'} data-tooltip={quality === 'full' ? t.scene.qualityTipFull : t.scene.qualityTipLight}>{quality === 'full' ? t.scene.qualityFull : t.scene.qualityLight}</button><button type="button" className="icon-button" aria-label={reducedMotion ? t.scene.enableMotion : t.scene.reduceMotion} aria-pressed={reducedMotion} data-tooltip={reducedMotion ? t.scene.enableMotionTip : t.scene.reduceMotionTip} onClick={() => setReducedMotion(value => !value)}><AnimatedIcon name="motion" size={17} /></button><button type="button" className="icon-button" aria-label={t.scene.reset} data-tooltip={t.scene.resetTip} onClick={reset}><AnimatedIcon name="back" size={17} /></button></div>
+      <button type="button" className="icon-button scene-reset" aria-label={t.scene.reset} data-tooltip={t.scene.resetTip} onClick={reset}><AnimatedIcon name="back" size={17} /></button>
     </div>
-    <footer className="footnote" data-edge-chrome="" inert={chromeHidden}>
+    <footer className="footnote" data-edge-chrome="bottom" inert={chromeHidden}>
       <span><span className="footnote-legend">● {t.footer.eventPlace} <i>◇ {t.footer.subjectLink}</i></span>{layout === 'globe' && unlocatedEvents.length > 0
         ? <button type="button" className="unlocated-entry" aria-controls="dispatch-rail" data-tooltip={t.footer.unlocatedTip} onClick={() => { setEventGroup({ kind: 'unlocated' }); openRail(); }}>◌ {t.footer.global} {unlocatedEvents.length}</button>
         : <i className="footnote-legend">◌ {t.footer.global} {unlocatedEvents.length}</i>}</span>
@@ -1070,9 +1104,9 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         <AnimatedIcon name="chevron" size={14} />
       </button>
     )}
-    <div className="gesture-hint" data-edge-chrome="" inert={chromeHidden}><span>{t.gesture.drag}</span><i />{t.gesture.zoom}<i />{t.gesture.click}</div>
-    {!onboardingDismissed && !sceneError && sceneReady && layout === 'globe' && !hasBlockingOverlay && !chromeHidden && !(placeCount === 0 && filtered.length > 0) && (
-      <div className="onboarding-pill" data-edge-chrome="" role="region" aria-label={t.onboarding.text}>
+    <div className="gesture-hint" data-edge-chrome="bottom" inert={chromeHidden}><span>{t.gesture.drag}</span><i />{t.gesture.zoom}<i />{t.gesture.click}</div>
+    {!onboardingDismissed && !sceneError && sceneReady && layout === 'globe' && !hasBlockingOverlay && !(placeCount === 0 && filtered.length > 0) && (
+      <div className="onboarding-pill" data-edge-chrome={mobileViewport ? 'left' : 'top'} inert={chromeHidden} role="region" aria-label={t.onboarding.text}>
         <span className="onboarding-dot" aria-hidden="true" />
         <span className="onboarding-text">{t.onboarding.text}</span>
         <button type="button" className="onboarding-action" onClick={() => setOnboardingOpen(true)}>{t.onboarding.startAction}</button>
@@ -1080,7 +1114,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </div>
     )}
     {layout === 'globe' && filtered.length > 0 && placeCount === 0 && !selectedEvent && !sceneError && (
-      <div className="globe-unlocated-banner" data-edge-chrome="" inert={chromeHidden} role="status">
+      <div className="globe-unlocated-banner" data-edge-chrome={mobileViewport ? 'left' : 'bottom'} inert={chromeHidden} role="status">
         <span className="globe-unlocated-icon" aria-hidden="true">◌</span>
         <span className="globe-unlocated-text">{t.scene.unlocatedOnly(filtered.length)}</span>
         <button type="button" className="globe-unlocated-action" onClick={() => setLayout('themes')}>
@@ -1089,7 +1123,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         </button>
       </div>
     )}
-    {waitlistTarget && mobileViewport && !sceneError && <div data-edge-chrome="" inert={chromeHidden}><WaitlistSatellite variant="floating" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} target={waitlistTarget} triggerRef={waitlistTriggerRef} /></div>}
+    {waitlistTarget && mobileViewport && !sceneError && <WaitlistSatellite variant="floating" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} target={waitlistTarget} triggerRef={waitlistTriggerRef} chromeHidden={chromeHidden} />}
     {!sceneReady && !sceneError && <div className="scene-loading" role="status"><span className="loading-orbit" />{t.scene.loading}</div>}
     {sceneError && <div className="gpu-notice" role="alert"><strong>{t.scene.errorTitle}</strong><span>{sceneError} {t.scene.errorSuffix}</span></div>}
 
@@ -1133,6 +1167,13 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <p className="modal-legal">{t.help.legal}</p>
     </Modal>}
     {onboardingOpen && <Modal title={t.onboarding.title} locale={locale} className="modal--onboarding" onClose={closeOnboarding}><OnboardingGuide locale={locale} onDone={closeOnboarding} /></Modal>}
+    {qualityMode === 'adaptive-light' && <div className="toast render-quality-notice">
+      <span role="status">{t.scene.adaptiveQualityNotice}</span>
+      <button type="button" className="subtle-button" onClick={() => {
+        setQualityMode('full');
+        (chromeHidden ? chromeBookmark.current : qualityButton.current)?.focus({ preventScroll: true });
+      }}>{t.scene.restoreFullQuality}</button>
+    </div>}
     {process.env.NODE_ENV === 'development' && notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-button" aria-label={t.notice.close} data-tooltip={t.notice.close} onClick={() => setNotice('')}><AnimatedIcon name="close" size={15} /></button></div>}
     <TooltipLayer />
   </div>;

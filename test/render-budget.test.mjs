@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   effectivePixelRatio,
+  InteractionFrameBudget,
   FULL_DPR_CAP,
   FULL_PIXEL_BUDGET,
   LIGHT_DPR_CAP,
@@ -51,4 +52,15 @@ test('effectivePixelRatio handles invalid or tiny inputs safely', () => {
     assert.ok(Number.isFinite(ratio));
     assert.equal(ratio, FULL_DPR_CAP);
   }
+});
+
+test('sustained slow interaction downgrades, but ordinary frames and pauses do not', () => {
+  const budget = new InteractionFrameBudget();
+  for (let i = 0; i < 90; i++) assert.equal(budget.sample(17, true), false);
+  budget.reset();
+  for (let i = 0; i < 30; i++) assert.equal(budget.sample(50, false), false);
+  for (let i = 0; i < 12; i++) assert.equal(budget.sample(50, true), false);
+  assert.equal(budget.sample(900, true), false);
+  for (let i = 0; i < 19; i++) assert.equal(budget.sample(50, true), false);
+  assert.equal(budget.sample(50, true), true);
 });

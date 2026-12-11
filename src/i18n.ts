@@ -23,7 +23,7 @@ const zh = {
     switchLabel: '切换界面语言',
     switchText: '中文',
     contentLangLabel: '资讯语言',
-    contentLangModes: { original: '原语', native: '同步界面', en: '英语' },
+    contentLangModes: { original: '原语', native: '同步界面', en: '英文（有译文时）' },
     hubAria: '界面与资讯语言设置',
     hubTip: '切换界面语言与资讯内容语言',
     uiColumnTitle: '界面语言',
@@ -33,7 +33,7 @@ const zh = {
     contentLangHints: {
       original: '保留信源原始语种',
       native: '跟随左侧界面语言',
-      en: '统一展示英文版本',
+      en: '优先显示英文；缺少译文时保留可用文本',
     },
   },
   brand: {
@@ -65,10 +65,6 @@ const zh = {
     sources: '信源与数据说明',
     help: '操作说明',
     edition: '全球观察',
-    view: {
-      globe: '01 / 地理视角',
-      themes: '02 / 主题空间',
-    },
     mapLabel: '地图中的资讯地点',
     heroAria: '当前观察范围',
     hero: {
@@ -207,6 +203,7 @@ const zh = {
     summaryKicker: '事件简述',
     summaryFallback: '来源未提供摘要。请从下方链接阅读原始材料。',
     metadataFallback: '此条目仅索引官方公开题录与元数据，不转载原文正文。请通过下方链接查看原始发布页。',
+    translationFallback: '此快照部分字段没有所选语言译文，现显示可用文本。',
     summaryLabels: {
       editorial: '中文编辑摘要 · 依据原始材料整理',
       source: '来源描述 · 保留原文，不冒充机器翻译',
@@ -309,7 +306,7 @@ const zh = {
     cloudTitle: 'Roche Cloud（即将推出）',
     cloudBody: '当前开源离线版永久免费、零后端零追踪。如果你期待多端云同步、无坐标信源 AI 证据落点、多语种每日快照与时光机分析，欢迎加入候补名单。',
     cloudAction: '加入云端候补',
-    legal: '减少动态效果可关闭自动运动；轻量画质降低绘制成本。未声称在所有设备达到同一帧率。',
+    legal: '地球默认缓慢自转，阅读时会暂停。右上角的「脉动」可以一键切换画质、场景动效和自转。',
   },
   footer: {
     eventPlace: '事件地点',
@@ -327,14 +324,21 @@ const zh = {
     themesTip: '切换到主题空间',
   },
   scene: {
+    effectsGroup: '地球渲染设置',
+    pulse: '脉动',
+    enablePulseTip: '激活脉动：开启精细画质、场景动效和自转',
+    disablePulseTip: '关闭脉动：切换轻量画质、减少场景动效并停止自转',
+    spin: '地球自转',
+    startSpinTip: '开启地球自转',
+    stopSpinTip: '停止地球自转，静置时不再重绘',
     qualityFull: '精细画质',
-    qualityLight: '轻量画质',
     qualityTipFull: '切换到轻量画质以降低绘制成本',
     qualityTipLight: '切换到精细画质以提升细节',
-    reduceMotion: '减少动态效果',
-    enableMotion: '开启动态效果',
-    reduceMotionTip: '减少自动运动与动态过渡',
-    enableMotionTip: '重新开启动态过渡与自动运动',
+    adaptiveQualityNotice: '画面持续卡顿，已切换到轻量画质。',
+    restoreFullQuality: '恢复精细画质',
+    motion: '场景动效',
+    reduceMotionTip: '减少场景动画与动态过渡',
+    enableMotionTip: '恢复场景动画与动态过渡',
     reset: '返回全球概览',
     resetTip: '返回全球概览并重置视图',
     loading: '正在展开世界',
@@ -537,7 +541,7 @@ const en: Messages = {
     switchLabel: 'Switch interface language',
     switchText: 'EN',
     contentLangLabel: 'Dispatch language',
-    contentLangModes: { original: 'Original', native: 'Match UI', en: 'English' },
+    contentLangModes: { original: 'Original', native: 'Match UI', en: 'English when available' },
     hubAria: 'Interface & dispatch language',
     hubTip: 'Switch interface & dispatch language',
     uiColumnTitle: 'Interface',
@@ -547,7 +551,7 @@ const en: Messages = {
     contentLangHints: {
       original: 'Keep source language',
       native: 'Follow UI language',
-      en: 'Always show English',
+      en: 'Show English translations when available; otherwise keep available text',
     },
   },
   brand: {
@@ -579,10 +583,6 @@ const en: Messages = {
     sources: 'Sources and data notes',
     help: 'How to use Roche Letter',
     edition: 'THE WORLD, IN PERSPECTIVE',
-    view: {
-      globe: '01 / GEOGRAPHIC VIEW',
-      themes: '02 / THEMATIC SPACE',
-    },
     mapLabel: 'News locations on the map',
     heroAria: 'Current scope',
     hero: {
@@ -721,6 +721,7 @@ const en: Messages = {
     summaryKicker: 'EVENT SUMMARY',
     summaryFallback: 'The source provided no summary. Read the original material through the links below.',
     metadataFallback: 'This entry indexes official metadata and link only without republishing source prose. Open the primary link below for full details.',
+    translationFallback: 'This snapshot has no translation for some fields. Showing available text.',
     summaryLabels: {
       editorial: 'Chinese editorial summary · based on original source material',
       source: 'Source description · original text retained, not presented as machine translation',
@@ -823,7 +824,7 @@ const en: Messages = {
     cloudTitle: 'Roche Cloud (Coming Soon)',
     cloudBody: 'This local-first edition is free, offline-capable, and Apache-2.0 open source. Join the waitlist for hosted sync, AI geo-evidence, multilingual daily snapshots, and Time Machine.',
     cloudAction: 'Join Cloud Waitlist',
-    legal: 'Reduced motion disables automatic movement; light quality lowers rendering cost. No claim is made that every device reaches the same frame rate.',
+    legal: 'The globe spins slowly by default and pauses while you read. Pulse in the top-right switches quality, scene motion, and spin together.',
   },
   footer: {
     eventPlace: 'Event location',
@@ -841,14 +842,21 @@ const en: Messages = {
     themesTip: 'Switch to thematic space',
   },
   scene: {
+    effectsGroup: 'Globe rendering controls',
+    pulse: 'Pulse',
+    enablePulseTip: 'Enable Pulse: turn on full quality, scene motion, and spin',
+    disablePulseTip: 'Disable Pulse: use light quality, reduce scene motion, and stop spin',
+    spin: 'Globe spin',
+    startSpinTip: 'Start globe spin',
+    stopSpinTip: 'Stop globe spin and let the scene rest when idle',
     qualityFull: 'Full quality',
-    qualityLight: 'Light quality',
     qualityTipFull: 'Switch to light quality to lower rendering cost',
     qualityTipLight: 'Switch to full quality for more detail',
-    reduceMotion: 'Reduce motion',
-    enableMotion: 'Enable motion',
-    reduceMotionTip: 'Reduce automatic movement and animated transitions',
-    enableMotionTip: 'Restore animated transitions and automatic movement',
+    adaptiveQualityNotice: 'The scene was consistently slow, so light quality is now on.',
+    restoreFullQuality: 'Restore full quality',
+    motion: 'Scene motion',
+    reduceMotionTip: 'Reduce scene animation and transitions',
+    enableMotionTip: 'Restore scene animation and transitions',
     reset: 'Return to global overview',
     resetTip: 'Return to the global overview and reset the view',
     loading: 'Unfolding the world',
@@ -1502,7 +1510,7 @@ export function eventSummary(event: NewsEvent, locale: Locale, contentLang: Cont
   const target = resolveTargetContentLocale(locale, contentLang);
   if (target) {
     const text = event.i18n?.[target]?.summary?.trim();
-    if (text) return { text, mode: 'ai', lang: target, localized: true };
+    if (text) return { text, mode: event.i18n?.[target]?.summaryMode ?? 'ai', lang: target, localized: true };
   }
   return {
     text: event.summary,

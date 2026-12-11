@@ -34,7 +34,7 @@ async function runIsolatedRefresh(t, options = {}) {
   await mkdir(path.join(root, 'src/data'), { recursive: true });
   for (const file of [
     'scripts/refresh.mjs', 'scripts/adapters.mjs', 'scripts/official-records.mjs', 'scripts/china-tech.mjs', 'scripts/global-feeds.mjs',
-    'scripts/city-statistics.mjs', 'scripts/regional-tech.mjs',
+    'scripts/city-statistics.mjs', 'scripts/regional-tech.mjs', 'scripts/usgs-i18n.mjs',
     'scripts/sources.json', 'src/domain.ts', 'src/entityGeo.ts', 'src/entityResolver.ts', 'src/data/snapshot.json', 'src/data/editorial-overrides.json',
   ]) {
     await cp(path.join(project, file), path.join(root, file));

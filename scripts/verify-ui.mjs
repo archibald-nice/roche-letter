@@ -107,7 +107,7 @@ async function launchChromium(chromium, softwareGl) {
 async function createOfflineContext(browser, options, errors, blockedRequests) {
   const context = await browser.newContext({
     ...options,
-    // Halts AtlasScene's continuous rAF loop after initial WebGL2 frame render.
+    // Keep the QA browser quiet by default; the render-budget case explicitly enables motion.
     reducedMotion: 'reduce',
   });
   context.setDefaultTimeout(5000);
@@ -142,6 +142,170 @@ async function findCanvasPoint(page, x, y) {
   }, { x, y });
   assert.ok(point, 'Expected exposed canvas near the center of the viewport');
   return point;
+}
+
+async function verifySceneControlsLayout(page) {
+  const result = await page.locator('.scene-effects').evaluate(group => {
+    const frame = group.getBoundingClientRect();
+    const topbar = document.querySelector('.topbar').getBoundingClientRect();
+    const board = document.querySelector('.board-cluster').getBoundingClientRect();
+    const abovePanels = [...document.querySelectorAll('.reader,.dispatch-rail.is-open,.onboarding-pill,.rail-toggle,.waitlist-satellite--floating')]
+      .filter(el => getComputedStyle(el).visibility !== 'hidden')
+      .every(el => {
+        const rect = el.getBoundingClientRect();
+        return frame.top >= rect.bottom || frame.bottom <= rect.top || frame.left >= rect.right || frame.right <= rect.left;
+      });
+    const reset = document.querySelector('.bottom-interface .scene-reset').getBoundingClientRect();
+    const buttons = [...group.querySelectorAll('button')].map(button => {
+      const { left, right, width, height } = button.getBoundingClientRect();
+      return {
+        name: button.getAttribute('aria-label'),
+        fits: left >= 0 && right <= window.innerWidth && width >= 36 && height >= 36,
+        iconOnly: !button.textContent.trim() && !!button.querySelector('.atlas-icon'),
+      };
+    });
+    return {
+      buttons,
+      upperRight: frame.top >= Math.max(topbar.bottom, board.bottom) && frame.right > innerWidth / 2 && frame.bottom <= innerHeight / 2,
+      abovePanels,
+      resetAtBottom: reset.top > innerHeight / 2,
+    };
+  });
+  assert.ok(result.upperRight && result.abovePanels && result.resetAtBottom, JSON.stringify(result));
+  assert.equal(result.buttons.length, 4);
+  for (const button of result.buttons) assert.ok(button.name && button.fits && button.iconOnly, JSON.stringify(button));
+}
+
+async function verifyRenderBudget(browser, targetUrl, errors, blockedRequests) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const session = await createOfflineContext(browser, { viewport, locale: 'en' }, errors, blockedRequests);
+    const page = await session.openPage(`render-budget-${viewport.width}`);
+    await page.addInitScript(() => {
+      const diagnostics = window.__renderQa = { draws: 0, slow: false };
+      for (const method of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+        const draw = WebGL2RenderingContext.prototype[method];
+        WebGL2RenderingContext.prototype[method] = function (...args) {
+          diagnostics.draws++;
+          return Reflect.apply(draw, this, args);
+        };
+      }
+      // Simulate a sustained slow display cadence without CPU throttling or GPU stress.
+      const raf = window.requestAnimationFrame.bind(window);
+      const cancel = window.cancelAnimationFrame.bind(window);
+      const delayed = new Map();
+      let id = -1;
+      window.requestAnimationFrame = callback => {
+        if (!diagnostics.slow) return raf(callback);
+        const key = id--;
+        const start = performance.now();
+        const step = now => {
+          if (now - start < 45) delayed.set(key, raf(step));
+          else {
+            delayed.delete(key);
+            callback(now);
+          }
+        };
+        delayed.set(key, raf(step));
+        return key;
+      };
+      window.cancelAnimationFrame = key => {
+        if (key >= 0) cancel(key);
+        else {
+          cancel(delayed.get(key));
+          delayed.delete(key);
+        }
+      };
+    });
+    await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+    const canvas = page.locator('canvas[data-ready=true]');
+    await canvas.waitFor();
+    assert.equal(await canvas.getAttribute('data-quality'), 'full', 'Fresh visits must start in full quality');
+    const pulse = page.getByRole('button', { name: 'Pulse', exact: true });
+    const quality = page.getByRole('button', { name: 'Full quality', exact: true });
+    const motion = page.getByRole('button', { name: 'Scene motion', exact: true });
+    const spin = page.getByRole('button', { name: 'Globe spin', exact: true });
+    const pressed = () => Promise.all([pulse, quality, motion, spin].map(button => button.getAttribute('aria-pressed')));
+    const waitUntilIdle = () => page.waitForSelector('canvas[data-rendering]', { state: 'detached' });
+    assert.deepEqual(await pressed(), ['true', 'true', 'false', 'false'], 'System reduced motion must not lower image quality or start spin');
+    assert.equal(await page.locator('.view-caption').count(), 0, 'The fixed view caption must not render');
+    const captureIdle = () => page.evaluate(async () => {
+      const before = window.__renderQa.draws;
+      await new Promise(resolve => setTimeout(resolve, 350));
+      return window.__renderQa.draws - before;
+    });
+    if (viewport.width === 1440) {
+      await pulse.hover();
+      await page.getByRole('tooltip').waitFor();
+      assert.match(await page.getByRole('tooltip').textContent(), /^Disable Pulse/);
+    }
+    await pulse.click();
+    assert.deepEqual(await pressed(), ['false', 'false', 'false', 'false']);
+    await page.waitForSelector('canvas[data-quality=light]', { state: 'attached' });
+    await waitUntilIdle();
+    assert.equal(await captureIdle(), 0, 'Turning Pulse off should stop idle draws');
+    await pulse.click();
+    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'true']);
+    await page.waitForSelector('canvas[data-quality=full]', { state: 'attached' });
+    const markerTransforms = () => [...document.querySelectorAll('.atlas-marker')].map(marker => marker.style.transform);
+    const initial = await page.evaluate(markerTransforms);
+    await page.waitForFunction(positions => [...document.querySelectorAll('.atlas-marker')]
+      .some((marker, index) => positions[index] && marker.style.transform !== positions[index]), initial);
+    assert.ok(await captureIdle() > 0, 'Ambient spin should redraw the globe');
+    await spin.click();
+    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'false']);
+    await motion.click();
+    assert.deepEqual(await pressed(), ['true', 'true', 'false', 'false']);
+    await motion.click();
+    await waitUntilIdle();
+    const idleDraws = await captureIdle();
+    assert.equal(idleDraws, 0, `Idle ${viewport.width}px full-quality globe should not submit WebGL draws`);
+    const before = await page.evaluate(() => window.__renderQa.draws);
+    const point = await findCanvasPoint(page, Math.round(viewport.width * 0.46), Math.round(viewport.height * 0.42));
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.wheel(0, -55);
+    await page.waitForFunction(count => window.__renderQa.draws > count, before);
+    await page.waitForSelector('canvas[data-rendering]', { state: 'detached' });
+    const driveSlowInteraction = () => canvas.evaluate(async el => {
+      window.__renderQa.slow = true;
+      try {
+        for (let n = 0; n < 28; n++) {
+          el.dispatchEvent(new WheelEvent('wheel', { deltaY: n % 2 ? -18 : 18, cancelable: true }));
+          await new Promise(resolve => setTimeout(resolve, 60));
+        }
+      } finally {
+        window.__renderQa.slow = false;
+      }
+    });
+    await driveSlowInteraction();
+    const notice = page.locator('.render-quality-notice');
+    await notice.waitFor();
+    assert.equal(await canvas.getAttribute('data-quality'), 'light');
+    const undo = notice.getByRole('button', { name: 'Restore full quality' });
+    const undoBox = await undo.boundingBox();
+    assert.ok(undoBox && undoBox.height >= 36 && undoBox.x >= 0 && undoBox.x + undoBox.width <= viewport.width);
+    await undo.click();
+    await page.waitForSelector('canvas[data-quality=full]', { state: 'attached' });
+    await driveSlowInteraction();
+    assert.equal(await canvas.getAttribute('data-quality'), 'full', 'Undo must prevent repeated automatic downgrades');
+    assert.equal(await notice.count(), 0);
+    await quality.click();
+    await page.waitForSelector('canvas[data-quality=light]', { state: 'attached' });
+    assert.deepEqual(await pressed(), ['true', 'false', 'true', 'false']);
+    await quality.click();
+    await page.waitForSelector('canvas[data-quality=full]', { state: 'attached' });
+    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'false']);
+    await spin.click();
+    assert.equal(await spin.getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('j');
+    const reader = page.locator('.reader');
+    await reader.waitFor();
+    await page.waitForSelector('canvas[data-rendering]', { state: 'detached' });
+    const readingDraws = await captureIdle();
+    assert.equal(readingDraws, 0);
+    assert.equal(await reader.isVisible(), true);
+    console.log(`[verify:ui] ${viewport.width}×${viewport.height} full quality: ${idleDraws} idle / ${readingDraws} reading WebGL draw calls per 350ms`);
+    await session.context.close();
+  }
 }
 
 async function verifyGlobeDrag(page) {
@@ -299,6 +463,7 @@ async function verifyDesktopSourceFilter(page) {
   await page.locator('.board-nav button').first().click();
 
   await page.setViewportSize({ width: 1440, height: 760 });
+  await verifySceneControlsLayout(page);
   const compactBox = await quick.boundingBox();
   const compactHeroBox = await page.locator('.hero-copy').boundingBox();
   assert.ok(compactBox && compactHeroBox && compactBox.height <= 74 && compactBox.y + compactBox.height <= compactHeroBox.y, 'Compact desktop pills should fit above the hero');
@@ -517,6 +682,14 @@ async function run() {
       onboardingBox.y >= anchorOrbBox.y + anchorOrbBox.height + 4,
       'Desktop onboarding pill should sit below the anchor orb without overlapping it',
     );
+    const guideBookmark = page.locator('.chrome-bookmark');
+    await guideBookmark.click();
+    assert.deepEqual(await onboarding.evaluate(el => {
+      const style = getComputedStyle(el);
+      return { inert: el.inert, opacity: style.opacity, translate: style.translate, scale: style.scale };
+    }), { inert: true, opacity: '0', translate: 'none', scale: 'none' }, 'Reduced motion should hide the guide without moving it');
+    await guideBookmark.click();
+    assert.equal(await onboarding.evaluate(el => el.inert), false, 'Restoring chrome should restore access to the guide');
     await onboarding.locator('.onboarding-action').click();
     const guide = page.locator('.modal--onboarding');
     await guide.waitFor();
@@ -775,6 +948,7 @@ async function run() {
     await page2.locator('.studio-form .studio-actions button').nth(1).click();
     assert.equal((await page2.locator('.studio-custom-list li strong').first().textContent())?.trim(), 'QA Feed Renamed');
     assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Desktop 1440x900 horizontal overflow');
+    await verifySceneControlsLayout(page2);
     await page2.keyboard.press('Escape');
     for (const loc of ['en', 'ja', 'es', 'de']) {
       await page2.locator('.lang-hub-trigger').click();
@@ -783,6 +957,7 @@ async function run() {
       assert.equal(await page2.evaluate(() => document.documentElement.lang), loc, `Desktop should switch lang to ${loc}`);
       assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Desktop 1440x900 horizontal overflow in ${loc}`);
       await verifyTopbarNoOverlap(page2, `desktop-${loc}`);
+      await verifySceneControlsLayout(page2);
     }
     await desktop.context.close();
 
@@ -838,6 +1013,7 @@ async function run() {
     assert.equal(await railDropdown.getAttribute('data-open'), 'false', 'Second Escape should close mobile source dropdown');
     assert.equal(await railTrigger.evaluate(button => button === document.activeElement), true, 'Escape should return focus to mobile source trigger');
     assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Mobile 390x844 horizontal overflow');
+    await verifySceneControlsLayout(mobilePage);
 
     // Mobile Reader scroll reachability + compact reading typography
     const mobileListTitleFont = await mobilePage.locator('.dispatch-list .event-title').first().evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
@@ -968,6 +1144,7 @@ async function run() {
     assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'visible');
     await bookmark.click();
     assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'hidden', 'Clicking bookmark should hide mobile chrome');
+    assert.equal(await mobilePage.locator('.scene-effects').evaluate(group => group.inert), true);
     await bookmark.click();
     assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'visible', 'Clicking bookmark again should restore mobile chrome');
 
@@ -1013,6 +1190,7 @@ async function run() {
       assert.equal(await mobilePage.evaluate(() => document.documentElement.lang), loc, `Mobile should switch lang to ${loc}`);
       assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Mobile 390x844 horizontal overflow in ${loc}`);
       await verifyTopbarNoOverlap(mobilePage, `mobile-${loc}`);
+      await verifySceneControlsLayout(mobilePage);
     }
 
     // Mobile 390x844 Source Studio tabs & long URL wrapping
@@ -1072,6 +1250,7 @@ async function run() {
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Small iPhone 375x667 horizontal overflow');
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), false, 'Small iPhone 375x667 vertical overflow');
     await verifyTopbarNoOverlap(smallPage, 'small-iphone-zh-CN');
+    await verifySceneControlsLayout(smallPage);
     const smallSat = smallPage.locator('.waitlist-satellite-trigger');
     assert.equal(await smallSat.count(), Number(officialDemo), 'Only the official demo shows a small-screen satellite');
     if (officialDemo) {
@@ -1109,6 +1288,7 @@ async function run() {
       const box = await landscapeReader.boundingBox();
       assert.ok(box && box.x > 0 && box.x + box.width <= width && box.y > 0 && box.y + box.height <= height && box.height >= 140,
         `Landscape reader must remain usable at ${width}×${height}`);
+      await verifySceneControlsLayout(landscapePage);
       const pt = await findCanvasPoint(landscapePage, 185, 200);
       await landscapePage.mouse.move(pt.x, pt.y);
       await landscapePage.mouse.wheel(0, -180);
@@ -1177,6 +1357,8 @@ async function run() {
       assert.equal(await aboutPage.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     }
     await about.context.close();
+
+    if (!officialDemo) await verifyRenderBudget(browser, targetUrl, errors, blockedRequests);
 
     assert.deepEqual(blockedRequests, [], `Expected zero external network requests, got: ${blockedRequests.join(', ')}`);
     assert.deepEqual(errors, [], `Expected zero browser errors, got: ${errors.join('; ')}`);

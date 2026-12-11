@@ -6,6 +6,7 @@ import { parseBcbCopom, parseJapanStatBulletin, parseStatcanDaily } from './glob
 import { parseCityStatistics } from './city-statistics.mjs';
 import { deepinReleaseRecords, parseEngineeringChangelog } from './regional-tech.mjs';
 import { resolveEntityLocations } from '../src/entityResolver.ts';
+import { createUsgsI18n } from './usgs-i18n.mjs';
 
 const USER_AGENT = 'GlobalNewsMap/0.1 (personal offline reader)';
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
@@ -342,7 +343,7 @@ export function parseUsgsEvents(payload, options = {}) {
     const lon = coordinates[0];
     const lat = coordinates[1];
     if (!validCoordinates(lat, lon)) continue;
-    const magnitudeValue = Number(properties.mag);
+    const magnitudeValue = coordinateNumber(properties.mag);
     const magnitude = Number.isFinite(magnitudeValue) ? magnitudeValue : null;
     if (magnitude !== null && magnitude < 4.5) continue;
     const publishedAt = parseDateValue(Number.isFinite(properties.time) ? new Date(properties.time).toISOString() : properties.time);
@@ -418,6 +419,7 @@ export function usgsToEvents(quakes) {
       facts,
       sourceId: 'usgs',
       summaryMode: 'metadata',
+      i18n: createUsgsI18n(quake),
     };
   });
 }
