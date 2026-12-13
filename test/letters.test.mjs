@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emptyLetters, followEvent, loadLetters, reconcileLetters, saveLetters, stopFollowing } from '../src/letters.ts';
+import { discoveryDue, discoverySignals, emptyLetters, followEvent, loadLetters, reconcileLetters, saveLetters, stopFollowing } from '../src/letters.ts';
+import { customSourceId } from '../src/customFeeds.ts';
 
 const now = Date.parse('2026-12-13T12:00:00Z');
 const event = (id, sourceId, overrides = {}) => ({ id, sourceId, title: 'Mission Aurora', titleOriginal: 'Mission Aurora', summary: '', theme: 'space', kind: 'news', publishedAt: '2026-12-12', occurredAt: null, locations: [], sources: [{ name: sourceId, url: `https://example.org/${id}`, publishedAt: '2026-12-12' }], facts: [], summaryMode: 'source', ...overrides });
@@ -68,6 +69,77 @@ test('watch without baseline initializes silently and ignores unrelated changes'
   assert.equal(initial.letters.length, 0);
   const unrelated = event('other', 'feed', { title: 'Other launch delayed', titleOriginal: 'Other launch delayed', publishedAt: '2026-12-13' });
   assert.equal(reconcile(initial, [unrelated]), initial);
+});
+
+test('watch detects new routine reports and strong revisions without duplicate alerts', () => {
+  const original = event('quake1', 'usgs', { title: 'M 4.0 - Pacific', titleOriginal: 'M 4.0 - Pacific', summary: 'Pacific report released' });
+  const state = followEvent(emptyLetters(), 'usgs', 'Pacific', original);
+  const repost = event('repost', 'usgs', { title: ' M 4.0 - Pacific ', titleOriginal: ' M 4.0 - Pacific ', publishedAt: '2026-12-13' });
+  assert.equal(reconcile(state, [repost]), state);
+  const older = event('older', 'usgs', { title: 'M 5.0 - Pacific', titleOriginal: 'M 5.0 - Pacific', publishedAt: '2026-12-11' });
+  assert.equal(reconcile(state, [older]), state);
+  const newest = event('quake2', 'usgs', { title: 'M 5.4 - Pacific', titleOriginal: 'M 5.4 - Pacific', publishedAt: '2026-12-13' });
+  const updated = reconcile(state, [older, newest]);
+  assert.equal(updated.letters[0].event.id, 'quake2');
+  assert.equal(reconcile(updated, [event('quake3', 'usgs', { title: 'M 6.0 - Pacific', titleOriginal: 'M 6.0 - Pacific', publishedAt: '2026-12-14' })]), updated);
+  const corrected = { ...original, summary: 'Pacific report released and corrected' };
+  assert.equal(reconcile(state, [corrected]).letters[0].event.summary, corrected.summary);
+  const dated = { ...original, occurredAt: '2026-12-21' };
+  assert.equal(reconcile(state, [dated]).letters[0].event.occurredAt, dated.occurredAt);
+  assert.equal(reconcile(state, [{ ...original, summary: '  PACIFIC report   released ' }]), state);
+});
+
+test('preview wins over snapshot, pending still processes watches, and invalid previews fall back', () => {
+  const original = event('baseline', 'watch');
+  const state = followEvent({ ...emptyLetters(), enabled: true, interests: ['space'] }, 'watch', 'Aurora', original);
+  const change = event('change', 'watch', { title: 'Aurora new event', titleOriginal: 'Aurora new event', publishedAt: '2026-12-13' });
+  const fallback = event('fallback', 'catalog', { publishedAt: '2026-12-13' });
+  const preview = event('preview', customSourceId('https://new.example/feed'), { publishedAt: '2026-12-11' });
+  const snap = snapshot([change, fallback], [source('catalog')]);
+  const pending = reconcileLetters(state, snap, [], new Set(), now, 'pending');
+  assert.deepEqual(pending.letters.map(l => l.kind), ['update']);
+  const result = reconcileLetters(state, snap, [], new Set(), now, preview);
+  assert.equal(result.letters[0].event.id, 'preview');
+  assert.equal(result.letters[1].kind, 'update');
+  for (const invalid of [
+    { ...preview, theme: 'ai' },
+    { ...preview, publishedAt: '2026-12-14' },
+    { ...preview, sourceId: 'catalog' },
+    { ...preview, i18n: { en: { summary: 123 } } },
+  ]) assert.equal(reconcileLetters(state, snap, [], new Set(), now, invalid).letters[0].event.id, 'fallback');
+  for (const altered of [
+    { ...state, muted: [preview.sourceId] },
+    { ...state, discovered: [preview.sourceId] },
+  ]) assert.equal(reconcileLetters(altered, snap, [], new Set(), now, preview).letters[0].event.id, 'fallback');
+  assert.equal(reconcileLetters(state, snap, [{ id: 'different', url: 'https://new.example/feed' }], new Set(), now, preview).letters[0].event.id, 'fallback');
+  assert.equal(reconcileLetters(state, snap, [], new Set([preview.id]), now, preview).letters[0].event.id, 'fallback');
+  assert.equal(reconcileLetters(result, snap, [], new Set(), now + 1000, preview), result);
+});
+
+test('discovery helpers share opt-in, cadence and interest signals', () => {
+  const star = event('star', 'mine', { theme: 'ai', tags: ['robotics'] });
+  const state = { ...emptyLetters(), enabled: true, interests: ['space'], modelEnabled: true, learned: ['earth'] };
+  assert.deepEqual(discoverySignals(state, snapshot([star]), [{ theme: 'economy', tags: ['markets'] }, { theme: 'space', watchOnly: true }], new Set(['star'])), ['space', 'earth', 'economy', 'markets', 'ai', 'robotics']);
+  assert.equal(discoveryDue(state, now), true);
+  assert.equal(discoveryDue({ ...state, enabled: false }, now), false);
+  assert.equal(discoveryDue({ ...state, lastDiscoveryAt: new Date(now).toISOString() }, now + 1000), false);
+  assert.equal(discoveryDue({ ...state, lastDiscoveryAt: new Date(now).toISOString() }, now + 86400000), true);
+  assert.equal(discoveryDue(state, NaN), false);
+});
+
+test('persisted localized content is validated before reader reuse', t => {
+  const values = new Map();
+  globalThis.window = { localStorage: { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) } };
+  t.after(() => { delete globalThis.window; });
+  const localized = event('localized', 'feed', { i18n: { en: { summary: 'Translated', facts: ['Fact'] } } });
+  const state = reconcile({ ...emptyLetters(), enabled: true, interests: ['space'] }, [localized]);
+  saveLetters(state);
+  assert.equal(loadLetters().letters[0].event.i18n.en.summary, 'Translated');
+  const key = [...values.keys()][0];
+  const raw = JSON.parse(values.get(key));
+  raw.letters[0].event.i18n.en.summary = {};
+  values.set(key, JSON.stringify(raw));
+  assert.equal(loadLetters().letters.length, 0);
 });
 
 test('storage handles malformed content, unavailable storage and round trips', t => {

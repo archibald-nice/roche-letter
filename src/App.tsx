@@ -7,16 +7,17 @@ import { clearCustomSource, loadCustomState, saveCustomState, updateCustomSource
 import type { CustomFeedState, CustomSourceConfig } from './customFeeds';
 import { downloadTextFile, SourceStudio } from './SourceStudio';
 import { Observatory } from './Observatory';
+import { catalogResult } from './catalog';
 import { observatoryCopy } from './observatoryCopy';
-import { loadLetters, reconcileLetters, saveLetters } from './letters';
+import { loadLetters, saveLetters } from './letters';
+import { EventDates, EventSummary } from './EventEvidence';
+import { useLetterDelivery } from './useLetterDelivery';
 import type { Letter } from './letters';
 import { useFeedRefresh } from './useFeedRefresh';
 import { LanguageHub } from './LanguageHub';
 import { OnboardingGuide } from './OnboardingGuide';
 import {
   containsCjk,
-  eventFacts,
-  eventSummary,
   eventTitle,
   formatEditionDay,
   formatLocaleDate,
@@ -135,8 +136,6 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
   const primaryTitle = eventTitle(event, locale, contentLang);
   const target = resolveTargetContentLocale(locale, contentLang);
   const titleLang = target && event.i18n?.[target]?.title?.trim() ? target : undefined;
-  const summaryInfo = eventSummary(event, locale, contentLang);
-  const factsInfo = eventFacts(event, locale, contentLang);
   const secondaryTitle = primaryTitle !== event.titleOriginal.trim() && event.titleOriginal.trim()
     ? { label: t.reader.originalTitleLabel, text: event.titleOriginal }
     : primaryTitle !== event.title.trim() && event.title.trim()
@@ -173,15 +172,12 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
       <div className="reader-kind"><i />{themeLabel(event.theme, locale)}<span>/</span>{kindLabel(event.kind, locale)}</div>
       <h2 id="reader-title" ref={heading} tabIndex={-1} lang={titleLang}>{primaryTitle}</h2>
       {secondaryTitle && <p className="original-title">{secondaryTitle.label} · <span lang={secondaryTitle.lang}>{secondaryTitle.text}</span></p>}
-      <div className="reader-dates"><span>{/^\d{4}-\d{2}-\d{2}$/.test(event.publishedAt) ? <>{t.reader.publishedDay} <time dateTime={event.publishedAt}>{event.publishedAt}</time> · {t.reader.timeMissing}</> : <>{t.reader.published} <time dateTime={event.publishedAt}>{formatLocaleDate(event.publishedAt, locale, true)} UTC</time></>}</span>{event.occurredAt && <span>{t.reader.occurred} <time dateTime={event.occurredAt}>{/^\d{4}-\d{2}-\d{2}$/.test(event.occurredAt) ? event.occurredAt : `${formatLocaleDate(event.occurredAt, locale, true)} UTC`}</time></span>}</div>
+      <EventDates event={event} locale={locale} />
       {(locked || filteredOut) && <p className="context-notice">{locked ? t.reader.lockedNotice : t.reader.filteredNotice}</p>}
       {retainedAt && !locked && <p className="context-notice">{t.reader.retainedNotice(formatUtcStamp(retainedAt, locale))}</p>}
       <div className="reader-divider" />
       <span className="section-kicker">{t.reader.summaryKicker}</span>
-      <p className="reader-summary" lang={summaryInfo.lang}>{summaryInfo.text || (summaryInfo.mode === 'metadata' ? t.reader.metadataFallback : t.reader.summaryFallback)}</p>
-      {(summaryInfo.text || summaryInfo.mode !== 'metadata') && <p className="summary-label">{t.reader.summaryLabels[summaryInfo.mode]}</p>}
-      {target && !summaryInfo.localized && <p className="context-notice translation-fallback">{t.reader.translationFallback}</p>}
-      {factsInfo.items.length > 0 && <section className="reader-section"><h3>{t.reader.facts}</h3>{target && !factsInfo.lang && <p className="context-notice translation-fallback">{t.reader.translationFallback}</p>}<ul className="fact-list">{factsInfo.items.map((fact, i) => <li key={i} lang={factsInfo.lang ?? (locale !== 'zh-CN' && containsCjk(fact) ? 'zh-CN' : undefined)}>{fact}</li>)}</ul></section>}
+      <EventSummary event={event} locale={locale} contentLang={contentLang} />
       <section className="reader-section"><h3>{t.reader.relationHeading}</h3>{event.locations.length ? event.locations.map((geo, i) => {
         const label = placeLabel(geo.label, locale);
         const evidence = placeEvidence(geo.evidence, locale);
@@ -448,7 +444,6 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [eventGroup, setEventGroup] = useState<EventGroup | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  const [studioOpen, setStudioOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [langHubOpen, setLangHubOpen] = useState(false);
@@ -457,10 +452,23 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [mail, setMail] = useState(loadLetters);
   const [modelAvailable, setModelAvailable] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
-  const [observing, setObserving] = useState<true | Letter | null>(null);
-  const unread = useMemo(() => new Set(mail.letters.filter(item => !item.read).map(item => item.event.id)), [mail.letters]);
-  const letterRef = useRef(mail.letters);
-  letterRef.current = mail.letters;
+  const [observing, setObserving] = useState<'find' | 'manage' | Letter | null>(null);
+  const [observationEvent, setObservationEvent] = useState<NewsEvent | null>(null);
+  const { unread, unreadCount, unreadKind } = useMemo(() => {
+    const unread = new Map<string, Letter>();
+    let unreadCount = 0;
+    let unreadKind: Letter['kind'] | undefined;
+    for (const item of mail.letters) {
+      if (item.read) continue;
+      unreadCount++;
+      if (unreadKind !== 'update') unreadKind = item.kind;
+      const prior = unread.get(item.event.id);
+      if (!prior || (prior.kind === 'discovery' && item.kind === 'update')) unread.set(item.event.id, item);
+    }
+    return { unread, unreadCount, unreadKind };
+  }, [mail.letters]);
+  const letterRef = useRef(unread);
+  letterRef.current = unread;
   const [tagFilter, setTagFilter] = useState<string | null>(initialView.tag ?? null);
   const [anchoredRegion, setAnchoredRegion] = useState(initialRegion);
   const [areaScope, setAreaScope] = useState(initialView.area ? initialRegion : null);
@@ -552,19 +560,20 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const selectedSource = selectedEvent ? sourceMap.get(selectedEvent.sourceId) : undefined;
   const selectedRef = useRef(selectedEvent);
   selectedRef.current = selectedEvent;
-  const syncFailed = useFeedRefresh(customState, setCustomState, companion, () => setPinnedEvent(current => current ?? selectedRef.current));
+  const feedRefresh = useFeedRefresh(customState, setCustomState, companion, () => setPinnedEvent(current => current ?? selectedRef.current));
   const scopeEvents = useMemo(() => activeSnapshot.events.filter(event => matchesScope(event, board, techTrack)), [activeSnapshot.events, board, techTrack]);
   const areaPlaces = useMemo(() => areaScope ? indexRegionLocations(activeSnapshot.events, areaScope) : null, [areaScope, activeSnapshot.events]);
-  const editionEnd = useMemo(() => {
-    let end = Date.parse(snapshot.generatedAt);
-    const visible = new Set(customState.configs.filter(cfg => !cfg.watchOnly).map(cfg => cfg.id));
+  const editionEnd = Date.parse(snapshot.generatedAt);
+  // A live subscription may be newer than the offline edition. It must not age unrelated feeds out of view.
+  const feedEnds = useMemo(() => {
+    const latest = new Map<string, number>();
     const now = Date.now();
     for (const event of customState.events) {
       const time = Date.parse(event.publishedAt);
-      if (visible.has(event.sourceId) && time > end && time <= now) end = time;
+      if (time <= now && time > (latest.get(event.sourceId) ?? editionEnd)) latest.set(event.sourceId, time);
     }
-    return end;
-  }, [snapshot.generatedAt, customState]);
+    return latest;
+  }, [editionEnd, customState.events]);
   const matchingEvents = useMemo(() => {
     const text = query.trim().toLocaleLowerCase();
     const target = resolveTargetContentLocale(locale, contentLang);
@@ -572,7 +581,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       if (areaPlaces && !areaPlaces.has(event.id)) return false;
       if (tagFilter && !(event.tags ?? []).includes(tagFilter)) return false;
       const localized = target ? event.i18n?.[target] : undefined;
-      return Date.parse(event.publishedAt) <= editionEnd + 300_000 && (!text || [
+      return Date.parse(event.publishedAt) <= (feedEnds.get(event.sourceId) ?? editionEnd) + 300_000 && (!text || [
         event.title,
         event.titleOriginal,
         event.summary,
@@ -592,11 +601,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         ...event.sources.map(s => providerLabel(s.name, 'en')),
       ].join(' ').toLocaleLowerCase().includes(text));
     });
-  }, [scopeEvents, areaPlaces, editionEnd, query, tagFilter, locale, contentLang]);
+  }, [scopeEvents, areaPlaces, editionEnd, feedEnds, query, tagFilter, locale, contentLang]);
   const candidates = useMemo(() => {
-    const start = activePeriod === 'all' ? -Infinity : editionEnd - (activePeriod === 'day' ? 1 : 7) * 86_400_000;
-    return matchingEvents.filter(event => Date.parse(event.publishedAt) >= start).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
-  }, [matchingEvents, editionEnd, activePeriod]);
+    const duration = (activePeriod === 'day' ? 1 : 7) * 86_400_000;
+    return matchingEvents.filter(event => activePeriod === 'all' || Date.parse(event.publishedAt) >= (feedEnds.get(event.sourceId) ?? editionEnd) - duration)
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  }, [matchingEvents, editionEnd, feedEnds, activePeriod]);
   const sourceMatched = useMemo(() => sourceFilter.size === 0 ? candidates : candidates.filter(event => sourceFilter.has(event.sourceId)), [candidates, sourceFilter]);
   const themeMatched = useMemo(() => themeFilter ? sourceMatched.filter(event => event.theme === themeFilter) : sourceMatched, [sourceMatched, themeFilter]);
   const readIds = useMemo(() => new Set(readingState.readIds), [readingState.readIds]);
@@ -635,17 +645,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     }, 1000);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [modelAvailable, mail.enabled, mail.modelEnabled, mail.interests, starredIds, eventMap, customState.configs]);
-  useEffect(() => {
-    if (!mail.enabled && !mail.watches.length) return;
-    const pool = customState.events.length ? { ...snapshot, events: [...snapshot.events, ...customState.events] } : snapshot;
-    const reconcile = () => setMail(current => reconcileLetters(current, pool, customState.configs, starredIds, Date.now()));
-    reconcile();
-    if (!mail.enabled || !mail.lastDiscoveryAt) return;
-    const delay = Date.parse(mail.lastDiscoveryAt) + 86400000 - Date.now();
-    if (delay <= 0) return;
-    const timer = setTimeout(reconcile, delay + 1);
-    return () => clearTimeout(timer);
-  }, [mail, snapshot, customState, starredIds]);
+  const delivery = useLetterDelivery(mail, setMail, snapshot, customState, starredIds, companion);
   const readingCounts = useMemo(() => ({
     all: themeMatched.length,
     unread: themeMatched.filter(event => !readIds.has(event.id)).length,
@@ -661,10 +661,17 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const filtered = useMemo(() => applyReadingFilter(themeMatched), [applyReadingFilter, themeMatched]);
   const readingMatched = useMemo(() => applyReadingFilter(sourceMatched), [applyReadingFilter, sourceMatched]);
 
-  const sceneEvents = useMemo(() => areaPlaces ? filtered.map(event => {
-    const locations = areaPlaces.get(event.id)!;
-    return locations.length === event.locations.length ? event : { ...event, locations };
-  }) : filtered, [areaPlaces, filtered]);
+  const sceneEvents = useMemo(() => {
+    const visible = areaPlaces ? filtered.map(event => {
+      const locations = areaPlaces.get(event.id)!;
+      return locations.length === event.locations.length ? event : { ...event, locations };
+    }) : filtered;
+    // A letter can refer to an older edition, a watch-only feed or an unsaved preview.
+    if (observationEvent && observationEvent === selectedEvent && !visible.some(event => event.id === observationEvent.id)) {
+      return [...visible, observationEvent];
+    }
+    return visible;
+  }, [areaPlaces, filtered, observationEvent, selectedEvent]);
   const sourceOptions = useMemo(() => {
     const boardSourceIds = new Set(scopeEvents.map(event => event.sourceId));
     const stats = new Map<string, { count: number; latestAt?: number }>();
@@ -763,7 +770,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   useEffect(() => { storeContentLang(contentLang); }, [contentLang]);
 
   const hasBlockingOverlay = Boolean(selectedEvent || (mobileViewport && railOpen) || eventGroup || searchOpen
-    || sourcesOpen || studioOpen || observing || helpOpen || onboardingOpen || waitlistOpen || langHubOpen);
+    || sourcesOpen || observing || helpOpen || onboardingOpen || waitlistOpen || langHubOpen);
   const chromeHidden = !hasBlockingOverlay && !sceneError && (
     chromeOverride === 'hidden' ? true : chromeOverride === 'shown' ? false : zoomSubdued
   );
@@ -793,7 +800,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           setChromeOverride(null);
         },
         onPick: (id, groupIds) => {
-          const letter = letterRef.current.find(item => !item.read && groupIds.includes(item.event.id));
+          const letter = groupIds.length === 1 && letterRef.current.get(groupIds[0]);
           if (letter) { setObserving(letter); return; }
           if (groupIds.length > 1) {
             setSelectedId(null);
@@ -989,7 +996,28 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     setAreaScope(null);
     setEventGroup(null);
   };
-  const renderRow = (event: NewsEvent) => <EventRow key={event.id} event={event} active={selectedId === event.id} isRead={readIds.has(event.id)} isStarred={starredIds.has(event.id)} retained={sourceMap.get(event.sourceId)?.status === 'error'} locale={locale} contentLang={contentLang} places={areaPlaces?.get(event.id)} onClick={() => selectEvent(event.id)} />;
+  const renderRow = (event: NewsEvent) => {
+    const row = <EventRow key={event.id} event={event} active={selectedId === event.id} isRead={readIds.has(event.id)} isStarred={starredIds.has(event.id)} retained={sourceMap.get(event.sourceId)?.status === 'error'} locale={locale} contentLang={contentLang} places={areaPlaces?.get(event.id)} onClick={() => selectEvent(event.id)} />;
+    const letter = eventGroup && unread.get(event.id);
+    return letter ? <div key={event.id} className="group-letter-row">{row}
+      <button className="group-letter" data-letter={letter.kind} onClick={() => setObserving(letter)}>
+        {letter.kind === 'update' ? t.tagFilter.update : t.tagFilter.mail} →
+      </button>
+    </div> : row;
+  };
+  const openObservation = (event: NewsEvent) => {
+    setObserving(null);
+    setLayout('globe');
+    setObservationEvent(event);
+    setPinnedEvent(eventMap.get(event.id) === event ? null : event);
+    const { id } = event;
+    setSelectedId(id);
+    markEventRead(id);
+    scene.current?.focusEvent(id);
+    if (selectedId === id) requestAnimationFrame(() => document.getElementById('reader-title')?.focus({ preventScroll: true }));
+  };
+  const openWaitlist = waitlistTarget && !sceneError ? () => { setObserving(null); setWaitlistOpen(true); } : undefined;
+  const mailLabel = unreadKind === 'update' ? t.tagFilter.update : unreadKind ? t.tagFilter.mail : observatoryCopy[locale].inbox;
   const exportBrief = () => {
     const generatedAt = activeSnapshot.generatedAt;
     const contents = formatMarkdownBrief(railEvents, { title: t.brief.title, generatedAt, locale, contentLang, scopeNote: railTitle });
@@ -1049,11 +1077,10 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       {!mobileViewport && <RegionAnchor className="region-anchor--divider" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
       <div className="topbar-tools">
         {waitlistTarget && !mobileViewport && !sceneError && <WaitlistSatellite variant="topbar" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} target={waitlistTarget} triggerRef={waitlistTriggerRef} />}
-        <button type="button" className="icon-button observe-trigger" aria-label={`${observatoryCopy[locale].title} · ${observatoryCopy[locale].inbox} ${unread.size}`} data-tooltip={observatoryCopy[locale].find} onClick={() => setObserving(true)}>
+        <button type="button" className="icon-button observe-trigger" data-letter={unreadKind} aria-label={`${observatoryCopy[locale].title} · ${mailLabel} ${unreadCount}`} data-tooltip={unreadKind ? mailLabel : observatoryCopy[locale].find} onClick={() => setObserving('find')}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="11" ry="3.6" transform="rotate(-35 12 12)"/><circle cx="19" cy="5" r="1.7" fill="currentColor"/></svg>
-          <span>{observatoryCopy[locale].title}</span>{unread.size > 0 && <b>!</b>}
+          <span>{observatoryCopy[locale].title}</span>{unreadKind && <b aria-hidden="true">{unreadKind === 'update' ? '!' : '•'}</b>}
         </button>
-        <button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><AnimatedIcon name="plus" /></button>
         <button ref={searchToggle} type="button" className="icon-button search-toggle" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><AnimatedIcon name="search" /></button>
         <button type="button" className="icon-button sources-trigger" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><AnimatedIcon name="layers" /></button>
         <button ref={helpTrigger} type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><AnimatedIcon name="info" /></button>
@@ -1100,7 +1127,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           {board === 'tech' && <div className="tech-tracks" role="group" aria-label={t.rail.techTracksAria}>
             {techTracks.map(track => <button key={track} type="button" aria-pressed={techTrack === track} onClick={() => changeScope('tech', track)}>{t.rail.techTracks[track]}</button>)}
           </div>}
-          <div className="rail-options"><AtlasSelect triggerRef={rangeSelect} className="rail-range-select" ariaLabel={t.rail.rangeAria} tooltip={t.rail.rangeTip} value={activePeriod} options={[{ value: 'day', label: t.rail.ranges.day }, { value: 'week', label: t.rail.ranges.week }, { value: 'all', label: isReleaseTrack ? t.rail.releaseHistory : t.rail.ranges.all }]} onChange={changePeriod} /><SourceFilter variant="rail" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} /><span>{t.rail.rangeNote}</span></div>
+          <div className="rail-options"><AtlasSelect triggerRef={rangeSelect} className="rail-range-select" ariaLabel={t.rail.rangeAria} tooltip={feedEnds.size ? t.rail.liveRangeTip : t.rail.rangeTip} value={activePeriod} options={[{ value: 'day', label: t.rail.ranges.day }, { value: 'week', label: t.rail.ranges.week }, { value: 'all', label: isReleaseTrack ? t.rail.releaseHistory : t.rail.ranges.all }]} onChange={changePeriod} /><SourceFilter variant="rail" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} /><span>{feedEnds.size ? t.rail.liveRangeNote : t.rail.rangeNote}</span></div>
           {(tags.length > 0 || tagFilter) && <div className="tag-filter-bar" role="group" aria-label={t.tagFilter.aria}>
             <button type="button" aria-pressed={!tagFilter} onClick={() => { setTagFilter(null); setEventGroup(null); }}>{t.tagFilter.all}</button>
             {(tagFilter && !tags.includes(tagFilter) ? [tagFilter, ...tags] : tags).map(tag => <button type="button" key={tag} aria-pressed={tagFilter === tag} onClick={() => { setTagFilter(tagFilter === tag ? null : tag); setEventGroup(null); }}>{t.tagFilter.prefix}{tag}</button>)}
@@ -1218,7 +1245,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         <div><dt>{t.sources.totalDispatches}</dt><dd>{activeSnapshot.events.length.toLocaleString(locale)}</dd></div>
         <div><dt>{t.sources.healthySources}</dt><dd>{sourceOk.toLocaleString(locale)}</dd></div>
       </dl>
-      <div className="studio-actions"><button type="button" className="subtle-button" onClick={() => { setSourcesOpen(false); setStudioOpen(true); }}>+ {t.chrome.addSource}</button></div>
+      <div className="studio-actions"><button type="button" className="subtle-button" data-tooltip={t.chrome.addSourceTip} onClick={() => { setSourcesOpen(false); setObserving('manage'); }}>{t.chrome.addSource}</button></div>
       <div className="source-catalog">{activeSnapshot.sources.map(source => {
         const rights = sourceRights(source.rights, locale);
         return <section key={source.id}>
@@ -1238,12 +1265,18 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <p className="modal-legal">{t.sources.legal}</p>
     </Modal>}
     {observing && <Modal className="modal--observe" title={observatoryCopy[locale].title} locale={locale} onClose={() => setObserving(null)}>
-      <Observatory locale={locale} contentLang={contentLang} snapshot={snapshot} custom={customState} companion={companionAvailable} syncFailed={syncFailed}
-        modelAvailable={modelAvailable} modelFailed={modelFailed}
-        mail={mail} setMail={setMail} initialLetter={observing === true ? undefined : observing} stars={starredIds} onStar={starEvent}
-        onSave={saveCustomFeed} onEdit={saveCustomMetadata} onRemove={removeCustomFeed} onManage={() => { setObserving(null); setStudioOpen(true); }} />
+      <Observatory locale={locale} contentLang={contentLang} snapshot={snapshot} custom={customState} companion={companionAvailable} refresh={feedRefresh}
+        modelAvailable={modelAvailable} modelFailed={modelFailed} delivery={delivery}
+        mail={mail} setMail={setMail} initial={observing} stars={starredIds} onStar={starEvent}
+        onSave={saveCustomFeed} onEdit={saveCustomMetadata} onRemove={removeCustomFeed} onOpenEvent={openObservation} onOpenWaitlist={openWaitlist}>
+        <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState}
+          onSaveFeed={(config, source, events) => {
+            const accepted = catalogResult(config, { source, events });
+            saveCustomFeed(config, accepted.source, accepted.events);
+          }}
+          onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onOpenWaitlist={openWaitlist} refresh={feedRefresh} />
+      </Observatory>
     </Modal>}
-    {studioOpen && <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState} onSaveFeed={saveCustomFeed} onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onOpenWaitlist={waitlistTarget && !sceneError ? () => { setStudioOpen(false); setWaitlistOpen(true); } : undefined} onClose={() => setStudioOpen(false)} />}
     {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}>
       <div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div>
       <div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div>

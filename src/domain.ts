@@ -68,7 +68,7 @@ export interface Snapshot {
 
 export interface SceneState {
   events: readonly NewsEvent[];
-  unread: ReadonlySet<string>;
+  unread: ReadonlyMap<string, { kind: 'discovery' | 'update' }>;
   layout: Layout;
   selectedId: string | null;
   reducedMotion: boolean;

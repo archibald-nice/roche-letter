@@ -296,7 +296,7 @@ export class AtlasScene {
   private selectedId: string | null = null;
   private layoutTarget: Layout = 'globe';
   private lastEventsRef: readonly NewsEvent[] | null = null;
-  private unread: ReadonlySet<string> = new Set();
+  private unread: SceneState['unread'] = new Map();
   private lastFrame = 0;
   private lastGestureAt = -Infinity;
   private readonly frameBudget = new InteractionFrameBudget();
@@ -1444,10 +1444,16 @@ export class AtlasScene {
         : t.marker.detailSingle(name, title, relation);
     record.labelElement.textContent = name;
     record.labelWidth = estimateLabelWidth(name) + (count > 1 ? 28 : 0);
-    const hasMail = record.eventIds.some(id => this.unread.has(id));
-    record.button.toggleAttribute('data-letter', hasMail);
-    record.button.setAttribute('aria-label', hasMail ? `${t.tagFilter.mail} · ${detail}` : `${detail}${t.marker.openHint(group)}`);
-    record.button.dataset.tooltip = hasMail ? t.tagFilter.mail : t.marker.tooltip(name, group);
+    let kind: 'discovery' | 'update' | undefined;
+    for (const id of record.eventIds) {
+      kind = this.unread.get(id)?.kind ?? kind;
+      if (kind === 'update') break;
+    }
+    if (kind) record.button.dataset.letter = kind;
+    else delete record.button.dataset.letter;
+    const suffix = kind ? ` · ${kind === 'update' ? t.tagFilter.update : t.tagFilter.mail}` : '';
+    record.button.setAttribute('aria-label', `${detail}${t.marker.openHint(group)}${suffix}`);
+    record.button.dataset.tooltip = `${t.marker.tooltip(name, group)}${group ? ` · ${count}` : ''}${suffix}`;
   }
 
   private buildThemeLabels(): void {

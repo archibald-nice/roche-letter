@@ -505,6 +505,14 @@ async function verifyTopbarNoOverlap(page, label) {
       }
     }
     const problems = [];
+    const anchor = document.querySelector('.region-anchor-trigger');
+    const button = anchor.getBoundingClientRect();
+    const pin = anchor.querySelector('svg').getBoundingClientRect();
+    const label = anchor.querySelector('.region-anchor-label').getBoundingClientRect();
+    const dx = (pin.left + (label.width ? label.right : pin.right) - button.left - button.right) / 2;
+    const dy = (pin.top + pin.bottom - button.top - button.bottom) / 2;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) problems.push(`country anchor content offset: ${dx}, ${dy}`);
+    if (button.width < 36 || button.height < 36) problems.push(`country anchor too small: ${button.width}×${button.height}`);
     for (const item of rects) {
       if (item.left < -1 || item.right > vw + 1) {
         problems.push(`out-of-bounds(${item.desc}: [${item.left.toFixed(1)}, ${item.right.toFixed(1)}] vs ${vw})`);
@@ -524,6 +532,190 @@ async function verifyTopbarNoOverlap(page, label) {
   assert.deepEqual(issues, [], `Topbar layout issues in ${label}: ${issues.join('; ')}`);
 }
 
+async function openStudio(page) {
+  await page.locator('.observe-trigger').click();
+  assert.equal(await page.locator('.observatory nav button').count(), 4);
+  await page.locator('[data-tab=manage]').click();
+  await page.waitForSelector('.studio-shell');
+  assert.equal(await page.locator('dialog[open]').count(), 1);
+}
+
+async function verifyCatalogDelivery(browser, targetUrl, errors, blockedRequests) {
+  const session = await createOfflineContext(browser, { viewport: { width: 375, height: 667 }, locale: 'en', hasTouch: true }, errors, blockedRequests);
+  const page = await session.openPage('catalog-delivery');
+  const catalog = JSON.parse(await fsp.readFile(path.join(root, 'presets/discoverable-catalog.json'), 'utf8'));
+  const entry = catalog.find(item => item.theme === 'space' && item.direct);
+  const edition = JSON.parse(await fsp.readFile(path.join(root, 'src/data/snapshot.json'), 'utf8'));
+  const published = new Date(Date.parse(edition.generatedAt) + 10 * 86400000);
+  await page.clock.setFixedTime(published);
+  let requests = 0;
+  await page.route(entry.url, async route => {
+    requests++;
+    assert.equal(route.request().headers().referer, undefined);
+    assert.equal(route.request().headers().cookie, undefined);
+    const body = '<rss version="2.0"><channel><item><title>Catalog QA</title><link>https://example.org/sky</link><pubDate>' + published.toUTCString() + '</pubDate><description>Excluded content</description></item></channel></rss>';
+    await route.fulfill({ headers: { 'access-control-allow-origin': '*', 'content-type': 'application/rss+xml' }, body });
+  });
+  await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+  await page.locator('canvas[data-ready=true]').waitFor();
+  const markers = page.locator('.atlas-marker');
+  const initialCount = await markers.count();
+  await page.locator('.observe-trigger').tap();
+  await page.locator('[data-tab=inbox]').tap();
+  assert.equal(requests, 0);
+  await page.locator('.observe-check input').check();
+  await page.locator('[data-topic=space]').tap();
+  await page.locator('.letter-row').filter({ hasText: 'Catalog QA' }).tap();
+  assert.equal(await markers.count(), initialCount);
+  assert.doesNotMatch(await page.locator('.open-letter').innerText(), /Excluded content/);
+  await page.locator('.letter-actions .observe-primary').tap();
+  await page.locator('.observe-saved').waitFor();
+  await page.waitForFunction(n => document.querySelectorAll('.atlas-marker').length === n + 1, initialCount);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('atlas-custom-sources-v1')));
+  assert.equal(saved.configs[0].url, entry.url);
+  assert.equal(saved.events[0].sourceId, saved.configs[0].id);
+  assert.equal(saved.events[0].locations.length, 0);
+  assert.equal(saved.events[0].summary, '');
+  await page.locator('.observe-open').tap();
+  assert.equal(await page.locator('.reader .source-link').getAttribute('href'), 'https://example.org/sky');
+  await session.context.setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.observe-trigger').tap();
+  await page.locator('[data-tab=inbox]').tap();
+  await page.locator('.letter-row').filter({ hasText: 'Catalog QA' }).tap();
+  assert.equal(await page.locator('.letter-evidence a').getAttribute('href'), 'https://example.org/sky');
+  assert.equal(requests, 1);
+  await session.context.close();
+}
+
+async function verifyFeedChecks(browser, targetUrl, errors, blockedRequests) {
+  const session = await createOfflineContext(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'en' }, errors, blockedRequests);
+  const page = await session.openPage('feed-checks');
+  const url = 'https://example.org/observatory.xml';
+  let body = '<html><head></head><body>Page without a feed</body></html>';
+  let release;
+  let hold;
+  await page.route(url, async route => {
+    if (hold) await hold;
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body });
+  });
+  await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+  await page.locator('.observe-trigger').tap();
+  const input = page.locator('.observe-input input');
+  const find = page.locator('.observe-input button');
+  await input.fill('not a URL');
+  await find.tap();
+  assert.match(await page.locator('.observatory [role=alert]').textContent(), /HTTPS/);
+  await input.fill(url);
+  await find.tap();
+  await page.getByText(/No supported feed/).waitFor();
+  await page.locator('.observe-manual').tap();
+  const feed = (title, day) => '<rss version="2.0"><channel><title>Orbit</title><item><title>' + title + '</title><link>https://example.org/' + day + '</link><pubDate>2026-01-0' + day + 'T03:20:00Z</pubDate></item></channel></rss>';
+  body = feed('Orbit first', 1);
+  await page.locator('.studio-form input[type=url]').fill(url);
+  await page.locator('.studio-form button[type=submit]').tap();
+  await page.locator('.studio-custom-list li').waitFor();
+  await page.locator('[data-tab=find]').tap();
+  await find.tap();
+  await page.locator('.observe-settings .observe-check input').last().check();
+  await page.locator('.observe-query').fill('Orbit');
+  await page.locator('.observe-settings button').tap();
+  await page.locator('.observe-saved').waitFor();
+  await page.locator('[data-tab=follow]').tap();
+  const check = page.locator('.observe-refresh');
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('atlas-custom-sources-v1')));
+  const prior = await stored();
+  hold = new Promise(resolve => { release = resolve; });
+  const request = page.waitForRequest(url);
+  await check.tap();
+  await request;
+  await page.getByText('Checking…', { exact: true }).waitFor();
+  await check.tap();
+  await page.getByText('Check now', { exact: true }).waitFor();
+  release(); hold = undefined;
+  assert.deepEqual(await stored(), prior, 'Cancellation must not record a check or erase the previous edition');
+  body = '<rss><channel></channel></rss>';
+  await check.tap();
+  await page.locator('.watch-status').filter({ hasText: 'Check failed' }).waitFor();
+  const failed = await stored();
+  assert.ok(failed.configs[0].lastError && failed.configs[0].lastAttemptedAt);
+  assert.deepEqual(failed.events, prior.events);
+  body = feed('Orbit second', 2);
+  await check.tap();
+  await page.locator('.observe-watch .letter-evidence h3').filter({ hasText: 'Orbit second' }).waitFor();
+  assert.equal((await stored()).configs[0].lastError, undefined);
+  await page.locator('[data-tab=inbox]').tap();
+  await page.locator('.letter-group[data-kind=update] .letter-row').tap();
+  assert.doesNotMatch(await page.locator('.open-letter').innerText(), /T\d\d:\d\d:.*Z/);
+  await page.locator('.observe-open').tap();
+  assert.equal(await page.locator('#reader-title').textContent(), 'Orbit second');
+  assert.equal(await page.locator('.reader .source-link').getAttribute('href'), 'https://example.org/2');
+  await session.context.close();
+}
+
+async function verifyGroupedLetters(browser, targetUrl, errors, blockedRequests, viewport) {
+  const session = await createOfflineContext(browser, { viewport, locale: 'en', hasTouch: true, isMobile: viewport.width < 760 }, errors, blockedRequests);
+  const page = await session.openPage('grouped-letters');
+  await page.addInitScript(() => {
+    const url = 'https://example.org/orbit.xml';
+    const publishedAt = '2026-01-01';
+    const source = { id: 'custom-orbit', name: 'Orbit', url, policyUrl: url, rights: 'test', status: 'ok', fetchedAt: publishedAt, count: 3, error: null };
+    const events = ['Normal', 'Discovery', 'Update'].map(title => ({
+      id: 'custom-orbit-' + title, sourceId: source.id, title, titleOriginal: title, summary: 'Original', summaryMode: 'source',
+      i18n: { en: { summary: 'Local summary', facts: ['Local fact'] } },
+      theme: 'earth', kind: 'news', tags: ['orbit-qa'], publishedAt, occurredAt: '2026-01-01T12:32:00.000Z', facts: [],
+      locations: [{ label: 'Orbit QA', lat: 14, lon: 68, relation: 'event', precision: 'point', evidence: 'Fixture' }],
+      sources: [{ name: 'Orbit', url: 'https://example.org/' + title, publishedAt }],
+    }));
+    const configs = [{ id: source.id, url, name: source.name, theme: 'earth', tag: 'orbit-qa', format: 'feed', maxEvents: 15 }];
+    localStorage.setItem('atlas-content-lang-v1', 'native');
+    localStorage.setItem('atlas-custom-sources-v1', JSON.stringify({ configs, sources: [source], events }));
+    const letters = events.slice(1).map(event => ({ id: event.id, kind: event.title.toLowerCase(), event, reason: 'earth', read: false, createdAt: publishedAt }));
+    localStorage.setItem('roche-letters-v1', JSON.stringify({ letters }));
+  });
+  await page.goto(targetUrl + '#period=all&tag=orbit-qa', { waitUntil: 'domcontentloaded' });
+  const marker = page.locator('.atlas-marker[data-letter=update][data-count="3"]');
+  await marker.waitFor();
+  const tooltip = await marker.getAttribute('data-tooltip');
+  for (const name of [tooltip, await marker.getAttribute('aria-label')]) {
+    assert.match(name, /Orbit QA/);
+    assert.match(name, /3/);
+    assert.match(name, /tracking update/i);
+  }
+  assert.equal(await page.locator('.observe-trigger b').textContent(), '!');
+  if (viewport.width > 760) {
+    await marker.hover();
+    await page.getByRole('tooltip').waitFor();
+    assert.equal(await page.getByRole('tooltip').textContent(), tooltip);
+    await marker.click();
+  } else await marker.tap();
+  const rail = page.locator('.dispatch-rail.is-open');
+  await rail.locator('.return-link').waitFor();
+  assert.equal(await rail.locator('.event-row').count(), 3);
+  assert.equal(await rail.locator('.group-letter').count(), 2);
+  assert.equal(await page.locator('.modal--observe').count(), 0);
+  await rail.locator('.event-row').filter({ hasText: 'Normal' }).tap();
+  assert.equal(await page.locator('#reader-title').textContent(), 'Normal');
+  await page.keyboard.press('Escape');
+  await rail.locator('.group-letter[data-letter=update]').tap();
+  const opened = page.locator('.open-letter');
+  await opened.waitFor();
+  assert.equal(await opened.locator('.reader-summary[lang=en]').textContent(), 'Local summary');
+  assert.equal(await opened.locator('.fact-list li').textContent(), 'Local fact');
+  assert.equal(await opened.locator('time').first().textContent(), '2026-01-01');
+  assert.doesNotMatch(await opened.innerText(), /T\d\d:\d\d:.*Z/);
+  await page.locator('.observe-trigger[data-letter=discovery]').waitFor();
+  assert.notEqual(await page.locator('.observe-trigger b').textContent(), '!');
+  await page.waitForSelector('.atlas-marker[data-letter=discovery]', { state: 'attached' });
+  await opened.locator('.observe-open').tap();
+  assert.equal(await page.locator('.modal--observe').count(), 0);
+  assert.equal(await page.locator('#reader-title').textContent(), 'Update');
+  assert.equal(await page.locator('.reader .source-link').getAttribute('href'), 'https://example.org/Update');
+  assert.match(await page.locator('.reader .geo-card').textContent(), /Orbit QA/);
+  assert.match(page.url(), /tag=orbit-qa/);
+  await session.context.close();
+}
+
 async function verifyModalNoOverflow(page, label) {
   const result = await page.evaluate(() => {
     const modal = document.querySelector('.modal');
@@ -536,11 +728,14 @@ async function verifyModalNoOverflow(page, label) {
     if (document.documentElement.scrollWidth > window.innerWidth) {
       issues.push(`doc scrollWidth=${document.documentElement.scrollWidth} > innerWidth=${window.innerWidth}`);
     }
-    for (const el of modal.querySelectorAll('button, input, textarea, select, .studio-custom-list li')) {
+    for (const el of modal.querySelectorAll('button, input, textarea, select, .studio-custom-list li, .observe-check, .studio-checkbox, .studio-opml-preview label, .observatory a')) {
       const style = getComputedStyle(el);
       if (style.display === 'none' || style.visibility === 'hidden') continue;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
+      if (modal.matches('.modal--observe') && !el.matches('input[type=checkbox],li') && (rect.width < 36 || rect.height < 36)) {
+        issues.push('small target ' + el.outerHTML.slice(0, 75) + ': ' + rect.width + '×' + rect.height);
+      }
       if (rect.left < mRect.left - 1 || rect.right > mRect.right + 1) {
         const name = el.getAttribute('aria-label') || el.textContent?.trim() || el.tagName;
         issues.push(`child-overflow(${name.slice(0, 32)}: [${rect.left.toFixed(1)}, ${rect.right.toFixed(1)}] vs [${mRect.left.toFixed(1)}, ${mRect.right.toFixed(1)}])`);
@@ -612,6 +807,7 @@ async function run() {
     await orbTrigger.hover();
     const expandedBox = await orbTrigger.boundingBox();
     assert.ok(expandedBox && expandedBox.width > orbBox.width + 20, 'Hovering anchor orb should expand to show label');
+    await verifyTopbarNoOverlap(page, 'desktop-anchor-expanded');
     await orbTrigger.click();
     await page.waitForSelector('.region-anchor--divider .region-anchor-panel');
     await page.keyboard.press('Escape');
@@ -907,8 +1103,7 @@ async function run() {
     }
 
     // Source Studio: 6 built-in presets, persistent right-side deck & invariant width across all 3 tabs
-    await page.locator('.add-source-trigger').click();
-    await page.waitForSelector('.modal--studio');
+    await openStudio(page);
     assert.equal(await page.locator('.studio-main-card').count(), 1, 'Expected Source Studio main card');
     assert.equal(await page.locator('.studio-side-card').count(), 1, 'Expected independent right-side custom list card');
     assert.equal(await page.locator('.studio-tabs button').count(), 3, 'Expected 3 studio tabs');
@@ -927,10 +1122,9 @@ async function run() {
     if (officialDemo) {
       await studioWaitlist.click();
       await page.waitForSelector('.waitlist-form input[type=email]');
-      assert.equal(await page.locator('.modal--studio').count(), 0, 'Source Studio must close when the waitlist opens');
+      assert.equal(await page.locator('.modal--observe').count(), 0, 'Source Studio must close when the waitlist opens');
       await page.keyboard.press('Escape');
-      await page.locator('.add-source-trigger').click();
-      await page.waitForSelector('.modal--studio');
+      await openStudio(page);
     }
     await page.locator('.studio-tabs button').nth(0).click();
     await verifyModalNoOverflow(page, 'desktop-studio');
@@ -947,13 +1141,37 @@ async function run() {
     await page2.goto(`${targetUrl}#board=tech&layout=themes`, { waitUntil: 'domcontentloaded' });
     await page2.waitForSelector('.app[data-board="tech"][data-layout="themes"]');
     await page2.waitForSelector('canvas[data-ready="true"]');
-    await page2.locator('.add-source-trigger').click();
+    await openStudio(page2);
     await page2.waitForSelector('.studio-custom-list li');
     assert.equal(await page2.locator('.studio-custom-list header button').count(), 1, 'Expected Refresh All button');
     await page2.locator('.studio-item-actions button').first().click();
     await page2.locator('.studio-form input[type="text"]').first().fill('QA Feed Renamed');
+    await page2.locator('.studio-checkbox input').check();
+    await page2.locator('.studio-row--3 input[type=text]').fill('QA publisher');
+    await page2.locator('.studio-row--3 input[type=number]').first().fill('12.3');
+    await page2.locator('.studio-row--3 input[type=number]').last().fill('45.6');
     await page2.locator('.studio-form .studio-actions button').nth(1).click();
     assert.equal((await page2.locator('.studio-custom-list li strong').first().textContent())?.trim(), 'QA Feed Renamed');
+    const savedFeeds = () => page2.evaluate(() => JSON.parse(localStorage.getItem('atlas-custom-sources-v1')));
+    const publisher = (await savedFeeds()).events[0].locations.find(loc => loc.relation === 'publisher');
+    assert.deepEqual([publisher.label, publisher.lat, publisher.lon], ['QA publisher', 12.3, 45.6]);
+    await page2.locator('#studio-tab-opml').click();
+    await page2.locator('.studio-textarea').fill('<opml version="2.0"><body><outline text="Orbit OPML" xmlUrl="https://example.org/orbit.xml"/></body></opml>');
+    await page2.locator('#studio-panel-opml .studio-actions button').last().click();
+    await page2.locator('.studio-opml-preview input').first().check();
+    await page2.locator('.studio-opml-preview .subtle-button').click();
+    const imported = page2.locator('.studio-custom-list li').filter({ hasText: 'Orbit OPML' });
+    await imported.waitFor();
+    await page2.locator('#studio-tab-export').click();
+    for (const [index, filename] of ['sources.json', 'atlas-feeds.opml'].entries()) {
+      const download = page2.waitForEvent('download');
+      await page2.locator('#studio-panel-export .studio-actions button').nth(index).click();
+      const file = await download;
+      assert.equal(file.suggestedFilename(), filename);
+      assert.match(await fsp.readFile(await file.path(), 'utf8'), /example.org\/orbit.xml/);
+    }
+    await imported.locator('.studio-item-actions button').last().click();
+    assert.equal((await savedFeeds()).configs.length, 1);
     assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Desktop 1440x900 horizontal overflow');
     await verifySceneControlsLayout(page2);
     await page2.keyboard.press('Escape');
@@ -1223,10 +1441,8 @@ async function run() {
       }));
     });
     await mobileStudioPage.reload({ waitUntil: 'domcontentloaded' });
-    await mobileStudioPage.waitForSelector('.add-source-trigger');
-    await mobileStudioPage.locator('.add-source-trigger').click();
-    await mobileStudioPage.waitForSelector('.modal--studio');
-    const mobileHeadingFont = await mobileStudioPage.locator('.modal--studio .modal-heading h2').evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+    await openStudio(mobileStudioPage);
+    const mobileHeadingFont = await mobileStudioPage.locator('.modal--observe .modal-heading h2').evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
     assert.ok(mobileHeadingFont <= 18, `Mobile modal heading should stay compact <= 18px, got ${mobileHeadingFont}`);
     assert.equal((await mobileStudioPage.locator('.studio-error-badge').first().textContent())?.trim(), '!', 'Failed custom source should render red ! badge');
     await mobileStudioPage.locator('.studio-form input[type="url"]').fill('https://feeds.example.org/another/extremely/long/feed/endpoint/with/query?token=abcdef1234567890');
@@ -1238,7 +1454,7 @@ async function run() {
     assert.equal(await mobileStudioPage.locator('.studio-cloud-card button').count(), Number(officialDemo), 'Only the official demo shows the mobile Source Studio waitlist');
     assert.equal(await mobileStudioPage.locator('.studio-dev-details').getAttribute('open'), null, 'Developer self-host details should start collapsed');
     await mobileStudioPage.keyboard.press('Escape');
-    assert.equal(await mobileStudioPage.locator('.modal--studio').count(), 0, 'Escape should close mobile Source Studio');
+    assert.equal(await mobileStudioPage.locator('.modal--observe').count(), 0, 'Escape should close mobile Source Studio');
     await mobile.context.close();
 
     // 3. Small iPhone 375x667 offline QA (unobstructed globe + drawer toggle)
@@ -1369,6 +1585,7 @@ async function run() {
     await about.context.close();
 
     const observatory = await createOfflineContext(browser, { viewport: { width: 1440, height: 900 }, locale: 'en', hasTouch: true }, errors, blockedRequests);
+    await observatory.context.setOffline(true);
     const sky = await observatory.openPage('observatory');
     await sky.goto(targetUrl, { waitUntil: 'domcontentloaded' });
     for (const [width, height] of [[1440, 900], [390, 844], [375, 667]]) {
@@ -1381,26 +1598,36 @@ async function run() {
         const box = await sky.locator('.observe-trigger').boundingBox();
         assert.ok(box && box.width >= 36 && box.height >= 36 && box.y >= 0 && box.x + box.width <= width);
         await sky.locator('.observe-trigger').tap();
-        await sky.locator('.observe-example').tap();
+        assert.equal(await sky.locator('.observe-example').count(), 2);
+        await sky.locator('.observe-example').nth(locale === 'ja' ? 1 : 0).tap();
         await sky.locator('.observe-input button').tap();
         await sky.locator('.observe-results button[aria-pressed=true]').waitFor();
         await verifyModalNoOverflow(sky, `observatory-${width}-${locale}`);
         assert.equal(await sky.locator('.modal--observe').evaluate(el => getComputedStyle(el).touchAction), 'pan-y');
+        await sky.locator('.observe-manual').tap();
+        await sky.waitForSelector('.studio-form');
+        await verifyModalNoOverflow(sky, 'manage-' + width + '-' + locale);
+        await sky.locator('[data-tab=follow]').tap();
+        await sky.locator('.observatory .observe-primary').tap();
+        await sky.locator('.observe-input').waitFor();
         await sky.keyboard.press('Escape');
       }
     }
     await sky.locator('.observe-trigger').tap();
-    await sky.locator('.observe-example').tap();
+    await sky.locator('.observe-example').first().tap();
     await sky.locator('.observe-input button').tap();
     await sky.locator('.observe-tags input').fill('field, oceans');
     await sky.locator('.observe-settings select').last().selectOption('120');
     await sky.locator('.observe-settings .observe-check input').last().check();
     await sky.locator('.observe-query').fill('Pacific');
     await sky.locator('.observe-settings button').tap();
-    await sky.locator('.observe-saved').waitFor();
+    await sky.locator('.observe-saved .observe-open').tap();
+    await sky.locator('.reader .source-link').first().waitFor();
+    await sky.keyboard.press('Escape');
+    await sky.locator('.observe-trigger').tap();
     await sky.locator('[data-tab=follow]').tap();
     assert.equal(await sky.locator('.observe-watch strong').textContent(), 'Pacific');
-    await sky.locator('.observe-watch button').tap();
+    await sky.locator('.observe-watch .observe-stop').tap();
     await sky.locator('[data-tab=inbox]').tap();
     await sky.locator('.observe-check input').check();
     await sky.locator('.letter-row').first().tap();
@@ -1413,6 +1640,11 @@ async function run() {
     await sky.locator('.tag-filter-bar button').filter({ hasText: '#oceans' }).tap();
     assert.ok(await sky.locator('.event-row').count() > 0);
     await observatory.context.close();
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await verifyGroupedLetters(browser, targetUrl, errors, blockedRequests, viewport);
+    }
+    await verifyFeedChecks(browser, targetUrl, errors, blockedRequests);
+    await verifyCatalogDelivery(browser, targetUrl, errors, blockedRequests);
 
     if (!officialDemo) await verifyRenderBudget(browser, targetUrl, errors, blockedRequests);
 

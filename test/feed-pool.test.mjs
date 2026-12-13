@@ -33,3 +33,33 @@ test('Companion keeps refreshing after disconnect, preserves the last success an
   assert.equal(calls, 2);
   assert.throws(() => pool.sync({ profile, configs: [{ ...configs[0], refreshMinutes: 1 }] }), /Invalid task/);
 });
+
+test('replacing or removing a busy task cannot overlap or return its obsolete result', async () => {
+  let now = Date.parse('2026-01-01T00:00:00Z');
+  const pending = [];
+  const pool = createFeedPool(config => new Promise(resolve => pending.push({ config, resolve })), () => now);
+  const profile = 'a'.repeat(36);
+  const initial = { id: 'a', url: 'https://example.org/feed', refreshMinutes: 15, addedAt: new Date(now).toISOString() };
+  pool.sync({ profile, configs: [initial] });
+  now += 900000;
+  pool.tick();
+  const edited = { ...initial, url: 'https://example.org/new' };
+  pool.sync({ profile, configs: [edited] });
+  pool.tick();
+  assert.equal(pending.length, 1);
+  pending[0].resolve({ source: { id: 'a' }, events: [{ title: 'obsolete' }] });
+  await setImmediate();
+  assert.deepEqual(pool.sync({ profile, configs: [edited] }), []);
+  assert.equal(pending.length, 2);
+  pool.sync({ profile, configs: [] });
+  pool.sync({ profile, configs: [initial] });
+  assert.equal(pending.length, 2);
+  pending[1].resolve({ source: { id: 'a' }, events: [{ title: 'removed' }] });
+  await setImmediate();
+  assert.deepEqual(pool.sync({ profile, configs: [initial] }), []);
+  assert.equal(pending.length, 3);
+  pending[2].resolve({ source: { id: 'a' }, events: [{ title: 'current' }] });
+  await setImmediate();
+  const [change] = pool.sync({ profile, configs: [initial] });
+  assert.equal(change.result.events[0].title, 'current');
+});

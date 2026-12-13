@@ -1,0 +1,131 @@
+[
+  {
+    "name": "Hugging Face Transformers",
+    "url": "https://pypi.org/rss/project/transformers/releases.xml",
+    "theme": "ai",
+    "format": "feed",
+    "tags": [
+      "Transformers",
+      "machine learning"
+    ],
+    "direct": true,
+    "policyUrl": "https://policies.python.org/pypi.org/Terms-of-Service/",
+    "rights": "PyPI Project Releases RSS: factual package name, version, publication date and release URL only. No package code, descriptions or release notes are redistributed."
+  },
+  {
+    "name": "vLLM",
+    "url": "https://pypi.org/rss/project/vllm/releases.xml",
+    "theme": "ai",
+    "format": "feed",
+    "tags": [
+      "inference",
+      "vLLM"
+    ],
+    "direct": true,
+    "policyUrl": "https://policies.python.org/pypi.org/Terms-of-Service/",
+    "rights": "PyPI Project Releases RSS: factual package name, version, publication date and release URL only. No package code, descriptions or release notes are redistributed."
+  },
+  {
+    "name": "OpenAI Python SDK",
+    "url": "https://pypi.org/rss/project/openai/releases.xml",
+    "theme": "ai",
+    "format": "feed",
+    "tags": [
+      "OpenAI",
+      "Python SDK"
+    ],
+    "direct": true,
+    "policyUrl": "https://policies.python.org/pypi.org/Terms-of-Service/",
+    "rights": "PyPI Project Releases RSS: factual package name, version, publication date and release URL only. No package code, descriptions or release notes are redistributed."
+  },
+  {
+    "name": "NASA Science",
+    "url": "https://science.nasa.gov/feed/",
+    "theme": "space",
+    "format": "feed",
+    "tags": ["science", "space"],
+    "direct": true,
+    "policyUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rights": "NASA material is generally not subject to US copyright; credit NASA, do not imply endorsement, and exclude third-party material."
+  },
+  {
+    "name": "NASA Missions",
+    "url": "https://www.nasa.gov/missions/feed/",
+    "theme": "space",
+    "format": "feed",
+    "tags": ["missions", "space"],
+    "direct": true,
+    "policyUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rights": "NASA material is generally not subject to US copyright; credit NASA, do not imply endorsement, and exclude third-party material."
+  },
+  {
+    "name": "NASA Humans in Space",
+    "url": "https://www.nasa.gov/humans-in-space/feed/",
+    "theme": "space",
+    "format": "feed",
+    "tags": ["astronauts", "space"],
+    "direct": true,
+    "policyUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rights": "NASA material is generally not subject to US copyright; credit NASA, do not imply endorsement, and exclude third-party material."
+  },
+  {
+    "name": "NASA Earth",
+    "url": "https://www.nasa.gov/earth/feed/",
+    "theme": "earth",
+    "format": "feed",
+    "tags": ["earth", "climate"],
+    "direct": true,
+    "policyUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rights": "NASA material is generally not subject to US copyright; credit NASA, do not imply endorsement, and exclude third-party material."
+  },
+  {
+    "name": "NASA Earth Observatory",
+    "url": "https://science.nasa.gov/feed/?science_org=19791%2C22453",
+    "theme": "earth",
+    "format": "feed",
+    "tags": ["earth observation", "climate"],
+    "direct": true,
+    "policyUrl": "https://www.nasa.gov/nasa-brand-center/images-and-media/",
+    "rights": "NASA material is generally not subject to US copyright; credit NASA, do not imply endorsement, and exclude third-party material."
+  },
+  {
+    "name": "USGS M2.5+ Earthquakes",
+    "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson",
+    "theme": "earth",
+    "format": "geojson",
+    "tags": ["earthquakes", "geology"],
+    "direct": true,
+    "policyUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+    "rights": "USGS-produced data is public domain in the United States; credit USGS and respect separately identified third-party rights. Magnitude is not a measure of damage."
+  },
+  {
+    "name": "Federal Reserve Monetary Policy",
+    "url": "https://www.federalreserve.gov/feeds/press_monetary.xml",
+    "theme": "economy",
+    "format": "feed",
+    "tags": ["monetary policy", "central banking"],
+    "direct": false,
+    "policyUrl": "https://www.federalreserve.gov/disclaimer.htm",
+    "rights": "Board material is public domain unless otherwise indicated; cite the Federal Reserve Board and exclude third-party material."
+  },
+  {
+    "name": "Federal Reserve Banking Regulation",
+    "url": "https://www.federalreserve.gov/feeds/press_bcreg.xml",
+    "theme": "economy",
+    "format": "feed",
+    "tags": ["banking", "regulation"],
+    "direct": false,
+    "policyUrl": "https://www.federalreserve.gov/disclaimer.htm",
+    "rights": "Board material is public domain unless otherwise indicated; cite the Federal Reserve Board and exclude third-party material."
+  },
+  {
+    "name": "Reserve Bank of Australia Speeches",
+    "url": "https://www.rba.gov.au/rss/rss-cb-speeches.xml",
+    "theme": "economy",
+    "format": "feed",
+    "tags": ["economics", "central banking"],
+    "direct": false,
+    "policyUrl": "https://www.rba.gov.au/copyright/",
+    "rights": "RBA material is generally CC BY 4.0; credit Reserve Bank of Australia and year, link the license, indicate modifications and do not imply endorsement. Third-party and specially excluded material are not covered."
+  }
+]

@@ -97,7 +97,7 @@ export function isPrivateOrLanHost(rawHost: string): boolean {
     || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
 
-function safeCustomEventUrl(value: string): boolean {
+export function safeCustomEventUrl(value: string): boolean {
   if (safeExternalUrl(value)) return true;
   try {
     const parsed = new URL(value);
@@ -671,6 +671,8 @@ async function fetchCustomFeed(
   try {
     const res = await fetch(cleanUrl, {
       redirect: 'follow',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       signal: requestSignal(timeoutMs),
       headers: { accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/json, application/xml, text/xml;q=0.8' },
     });

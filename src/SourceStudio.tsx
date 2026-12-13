@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { AtlasSelect } from './AtlasSelect';
-import { AnimatedIcon } from './AnimatedIcon';
+import type { FeedRefresh } from './useFeedRefresh';
 import { themes } from './domain';
 import type { SourceStatus, ThemeId } from './domain';
 import {
@@ -116,7 +116,7 @@ export function SourceStudio({
   onUpdateCustomMetadata,
   onRemoveCustom,
   onOpenWaitlist,
-  onClose,
+  refresh,
 }: {
   locale: Locale;
   companionAvailable: boolean;
@@ -127,12 +127,11 @@ export function SourceStudio({
   onUpdateCustomMetadata: (config: CustomSourceConfig) => void;
   onRemoveCustom: (id: string) => void;
   onOpenWaitlist?: () => void;
-  onClose: () => void;
+  refresh: FeedRefresh;
 }) {
   const t = messages[locale];
   const s = t.studio;
   const r = refreshMessages[locale];
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const focusEditInput = useRef(false);
   const requests = useRef<AbortController | null>(null);
@@ -161,11 +160,9 @@ export function SourceStudio({
   const [opmlSelected, setOpmlSelected] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    const node = dialogRef.current;
     const controller = new AbortController();
     requests.current = controller;
-    node?.showModal();
-    return () => { controller.abort(); if (node?.open) node.close(); };
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -247,9 +244,8 @@ export function SourceStudio({
     maxEvents: customState.configs.find(cfg => cfg.id === editingId)?.maxEvents,
   } : undefined;
 
-  const connectConfig = async (cfg: CustomSourceConfig, resetOnSuccess: boolean) => {
+  const connectConfig = async (cfg: CustomSourceConfig) => {
     const signal = requests.current?.signal;
-    const inList = !resetOnSuccess;
     setBusy(true);
     setStatusMsg(null);
     setCorsConfig(null);
@@ -258,19 +254,16 @@ export function SourceStudio({
     setBusy(false);
     if (result.ok) {
       onSaveFeed(result.config, result.source, result.events);
-      if (resetOnSuccess) resetForm();
-      setStatusMsg({ kind: 'ok', text: s.addedOk(result.source.name, result.events.length), inList });
+      resetForm();
+      setStatusMsg({ kind: 'ok', text: s.addedOk(result.source.name, result.events.length) });
       return;
     }
     const reason = formatFetchError(result, s);
-    if (inList) {
-      onSaveConfigOnly({ ...cfg, lastError: reason, lastAttemptedAt: new Date().toISOString() });
-    }
     if (result.corsBlocked) {
       setCorsConfig({ ...cfg, lastError: reason, lastAttemptedAt: new Date().toISOString() });
-      setStatusMsg({ kind: 'err', text: `${s.corsTitle} (${reason})`, inList });
+      setStatusMsg({ kind: 'err', text: `${s.corsTitle} (${reason})` });
     } else {
-      setStatusMsg({ kind: 'err', text: reason, inList });
+      setStatusMsg({ kind: 'err', text: reason });
     }
   };
 
@@ -281,7 +274,7 @@ export function SourceStudio({
       return;
     }
     const cfg = buildConfig(editOverride);
-    if (cfg) await connectConfig(cfg, true);
+    if (cfg) await connectConfig(cfg);
   };
 
   const saveMetadata = () => {
@@ -300,7 +293,7 @@ export function SourceStudio({
     const { label: name, ...fields } = preset;
     const cfg: CustomSourceConfig = { ...fields, name, maxEvents: 15 };
     populateForm(cfg);
-    await connectConfig(cfg, true);
+    await connectConfig(cfg);
   };
 
   const refreshAll = async () => {
@@ -314,16 +307,10 @@ export function SourceStudio({
     let completed = 0;
     let ok = 0;
     await runWithConcurrency(configs, 4, async cfg => {
-      const result = await tryFetchCustomFeed(cfg, companionAvailable, signal);
+      if (await refresh.refresh(cfg.id, signal)) ok++;
       if (signal?.aborted) return;
       completed++;
       setProgress({ current: completed, total: configs.length, kind: 'refresh' });
-      if (result.ok) {
-        onSaveFeed(result.config, result.source, result.events);
-        ok++;
-      } else {
-        onSaveConfigOnly({ ...cfg, lastError: formatFetchError(result, s), lastAttemptedAt: new Date().toISOString() });
-      }
     });
     if (signal?.aborted) return;
     setProgress(null);
@@ -444,16 +431,6 @@ export function SourceStudio({
   );
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="modal modal--studio"
-      aria-label={s.title}
-      onCancel={e => { e.preventDefault(); onClose(); }}
-      onClick={e => {
-        const target = e.target;
-        if (target === dialogRef.current || (target instanceof Element && target.matches('.studio-shell, .studio-layout'))) onClose();
-      }}
-    >
       <div className="studio-shell">
         <div className="studio-exterior-notes">
           <p className="modal-lede">{s.lede}</p>
@@ -463,17 +440,6 @@ export function SourceStudio({
         </div>
         <div className="studio-layout">
           <div className="studio-main-card">
-            <div className="modal-inner">
-              <header className="modal-heading">
-                <div>
-                  <span className="eyebrow">{t.modal.eyebrow}</span>
-                  <h2>{s.title}</h2>
-                </div>
-                <button type="button" className="icon-button" aria-label={t.modal.close} data-tooltip={t.modal.close} onClick={onClose}>
-                  <AnimatedIcon name="close" />
-                </button>
-              </header>
-
               <div className="studio-folder">
                 <nav className="studio-tabs" role="tablist" aria-label={s.title}>
                   {(['add', 'opml', 'export'] as const).map(id => (
@@ -695,7 +661,6 @@ export function SourceStudio({
                   </div>
                 )}
               </div>
-            </div>
           </div>
           <div className="studio-side-card">
             <section className="studio-custom-list">
@@ -715,7 +680,6 @@ export function SourceStudio({
                 </div>
               )}
               {statusMsg?.inList && <p className={`studio-status is-${statusMsg.kind}`} role="status">{statusMsg.text}</p>}
-              {statusMsg?.inList && corsCard}
               {customState.configs.length === 0 ? <p className="studio-empty">{s.customEmpty}</p> : (
                 <ul>
                   {customState.configs.map(cfg => {
@@ -732,7 +696,7 @@ export function SourceStudio({
                         </div>
                         <div className="studio-item-actions">
                           <button type="button" disabled={busy} onClick={() => editSource(cfg)}>{s.edit}</button>
-                          <button type="button" disabled={busy} onClick={() => connectConfig(cfg, false)}>{s.refreshOne}</button>
+                          <button type="button" disabled={busy} onClick={() => refresh.refreshing.has(cfg.id) ? refresh.cancel(cfg.id) : void refresh.refresh(cfg.id)}>{refresh.refreshing.has(cfg.id) ? r.cancel : s.refreshOne}</button>
                           <button type="button" disabled={busy} onClick={() => {
                             if (editingId === cfg.id) resetForm();
                             onRemoveCustom(cfg.id);
@@ -747,6 +711,5 @@ export function SourceStudio({
           </div>
         </div>
       </div>
-    </dialog>
   );
 }

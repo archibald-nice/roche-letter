@@ -16,7 +16,7 @@ const workingSnapshot = path.join(root, 'src/data/snapshot.json');
 const notices = path.join(root, 'THIRD_PARTY_NOTICES.txt');
 const validId = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[a-f0-9]{8}$/;
 const validHash = /^[a-f0-9]{64}$/;
-const trackedInputs = ['src', 'assets', 'scripts', 'package.json', 'package-lock.json', 'tsconfig.json', 'THIRD_PARTY_NOTICES.txt', ':(exclude)src/data/snapshot.json'];
+const trackedInputs = ['src', 'assets', 'scripts', 'presets/discoverable-catalog.json', 'package.json', 'package-lock.json', 'tsconfig.json', 'THIRD_PARTY_NOTICES.txt', ':(exclude)src/data/snapshot.json'];
 const usage = `用法：npm run release -- <命令>
   status                             查看当前版、上一个启用版与最近版本
   prepare                            复用当前版快照（首次用工作快照），不联网

@@ -1,4 +1,4 @@
-import { canonicalizeFeedUrl } from './customFeeds.ts';
+import { canonicalizeFeedUrl, customSourceId, safeCustomEventUrl } from './customFeeds.ts';
 import type { CustomSourceConfig } from './customFeeds.ts';
 import { isCatalogFeed } from './discovery.ts';
 import type { NewsEvent, Snapshot } from './domain.ts';
@@ -45,6 +45,18 @@ function stringList(value: unknown, limit: number): string[] {
   return Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string' && !!item.trim() && item.length <= 256))].slice(0, limit) : [];
 }
 
+function validLocalizedContent(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  return Object.entries(value).every(([locale, content]) => {
+    if (!['zh-CN', 'en', 'ja', 'es', 'de'].includes(locale) || !content || typeof content !== 'object' || Array.isArray(content)) return false;
+    return Object.entries(content).every(([key, item]) =>
+      (key === 'title' && typeof item === 'string' && item.length <= 400) ||
+      (key === 'summary' && typeof item === 'string' && item.length <= 500) ||
+      (key === 'summaryMode' && item === 'metadata') ||
+      (key === 'facts' && Array.isArray(item) && item.length <= 6 && item.every(fact => typeof fact === 'string' && fact.length <= 240)));
+  });
+}
+
 function isEvent(value: unknown): value is NewsEvent {
   if (!value || typeof value !== 'object') return false;
   const e = value as NewsEvent;
@@ -53,10 +65,11 @@ function isEvent(value: unknown): value is NewsEvent {
     Object.hasOwn(themes, e.theme) && typeof e.kind === 'string' && typeof e.publishedAt === 'string' &&
     Number.isFinite(Date.parse(e.publishedAt)) && (e.occurredAt === null || (typeof e.occurredAt === 'string' && Number.isFinite(Date.parse(e.occurredAt)))) &&
     Array.isArray(e.locations) && e.locations.every(p => p && typeof p.label === 'string' && typeof p.lat === 'number' && typeof p.lon === 'number' && typeof p.relation === 'string' && typeof p.precision === 'string' && typeof p.evidence === 'string') &&
-    Array.isArray(e.sources) && e.sources.every(s => s && typeof s.name === 'string' && typeof s.url === 'string' && typeof s.publishedAt === 'string') &&
+    Array.isArray(e.sources) && e.sources.every(s => s && typeof s.name === 'string' && typeof s.url === 'string' && safeCustomEventUrl(s.url) && typeof s.publishedAt === 'string') &&
     Array.isArray(e.facts) && e.facts.every(f => typeof f === 'string') &&
     ['editorial', 'source', 'metadata', 'ai'].includes(e.summaryMode) &&
-    (e.tags === undefined || (Array.isArray(e.tags) && e.tags.every(t => typeof t === 'string')));
+    (e.tags === undefined || (Array.isArray(e.tags) && e.tags.every(t => typeof t === 'string'))) &&
+    (e.i18n === undefined || validLocalizedContent(e.i18n));
 }
 
 function sanitize(value: unknown): LetterState {
@@ -143,20 +156,32 @@ function sameArticle(a: NewsEvent, b: NewsEvent): boolean {
   return b.sources.some(s => { const url = canonicalizeFeedUrl(s.url); return !!url && urls.has(url); });
 }
 
-const changeWords = /\b(?:correct(?:ion|ed|s)?|retract(?:ion|ed|s)?|updat(?:e|ed|es)|revis(?:ed|ion)|postpon(?:ed|ement)|delay(?:ed)?|reschedul(?:ed|es)|launch(?:ed|es)?|releas(?:ed|e)|announc(?:ed|ement)|cancel(?:led|ed|lation)|confirm(?:ed|s)?)\b|修正|訂正|纠正|更正|撤回|延期|推迟|延后|取消|发布|發佈|発表|打ち上げ|lanzamiento|correcci[oó]n|verschoben|korrektur/iu;
+const revisionWords = /\b(?:correct(?:ion|ed|s|ing)?|retract(?:ion|ed|s|ing)?|revis(?:e|ed|es|ion|ing)|postpon(?:e|ed|es|ement|ing)|delay(?:ed|s|ing)?|reschedul(?:e|ed|es|ing)|cancel(?:led|ed|s|lation|ing)?)\b|修正|订正|訂正|纠正|糾正|更正|撤回|延期|推迟|推遲|延后|延後|取消|取り消|取(?:り)?消し|遅延|中止|corregid|correcci[oó]n|rectific|retract|aplaz|retras|cancelaci[oó]n|cancelad|korrig|korrektur|zurückgezog|widerruf|verschieb|verzöger|abgesagt/iu;
 function meaningful(previous: NewsEvent, next: NewsEvent, query: string): boolean {
   if (sameArticle(previous, next)) {
     if (previous.occurredAt !== next.occurredAt && !!next.occurredAt) return true;
     const before = normalized(eventText(previous)), after = normalized(eventText(next));
-    return before !== after && changeWords.test(eventText(next)) && !changeWords.test(eventText(previous));
+    return before !== after && revisionWords.test(after) && !revisionWords.test(before);
   }
   const prevTime = Date.parse(previous.publishedAt), nextTime = Date.parse(next.publishedAt);
   if (!(nextTime > prevTime) || !containsTerm(eventText(next), query)) return false;
   if (normalized(previous.titleOriginal || previous.title) === normalized(next.titleOriginal || next.title)) return false;
-  return changeWords.test(eventText(next));
+  return true;
 }
 
-export function reconcileLetters(state: LetterState, snapshot: Snapshot, configs: readonly CustomSourceConfig[], starredIds: ReadonlySet<string>, now: number): LetterState {
+export function discoverySignals(state: LetterState, snapshot: Snapshot, configs: readonly CustomSourceConfig[], starredIds: ReadonlySet<string>): string[] {
+  const signals = [...state.interests, ...(state.modelEnabled ? state.learned ?? [] : [])];
+  for (const config of configs) if (!config.watchOnly && config.theme) signals.push(config.theme, ...(config.tags ?? []));
+  for (const event of snapshot.events) if (starredIds.has(event.id)) signals.push(event.theme, ...(event.tags ?? []));
+  return signals;
+}
+
+export function discoveryDue(state: LetterState, now: number): boolean {
+  return Number.isFinite(now) && Math.abs(now) <= 8.64e15 && state.enabled &&
+    (!state.lastDiscoveryAt || now - Date.parse(state.lastDiscoveryAt) >= DISCOVERY_INTERVAL);
+}
+
+export function reconcileLetters(state: LetterState, snapshot: Snapshot, configs: readonly CustomSourceConfig[], starredIds: ReadonlySet<string>, now: number, preview?: NewsEvent | 'pending'): LetterState {
   if (!Number.isFinite(now) || Math.abs(now) > 8.64e15) return state;
   const createdAt = new Date(now).toISOString();
   let letters = state.letters;
@@ -184,17 +209,18 @@ export function reconcileLetters(state: LetterState, snapshot: Snapshot, configs
   }
   let discovered = state.discovered ?? [];
   let lastDiscoveryAt = state.lastDiscoveryAt;
-  if (state.enabled && (!lastDiscoveryAt || now - Date.parse(lastDiscoveryAt) >= DISCOVERY_INTERVAL)) {
+  if (preview !== 'pending' && discoveryDue(state, now)) {
     const ownIds = new Set(configs.map(config => config.id));
-    const ownUrls = new Set(configs.map(config => canonicalizeFeedUrl(config.url)).filter(Boolean));
-    const eligible = new Set(snapshot.sources.filter(source => source.status === 'ok' && !ownIds.has(source.id)
-      && !ownUrls.has(canonicalizeFeedUrl(source.url)) && isCatalogFeed(source.url)
-      && !state.muted.includes(source.id) && !discovered.includes(source.id)
-      && !letters.some(letter => letter.kind === 'discovery' && letter.event.sourceId === source.id)).map(source => source.id));
-    const signals = [...state.interests, ...(state.modelEnabled ? state.learned ?? [] : [])];
-    for (const config of configs) if (!config.watchOnly && config.theme) signals.push(config.theme, ...(config.tags ?? []));
-    for (const event of snapshot.events) if (starredIds.has(event.id)) signals.push(event.theme, ...(event.tags ?? []));
+    const ownUrls = new Set(configs.map(config => canonicalizeFeedUrl(config.url)).filter((url): url is string => !!url));
+    for (const url of ownUrls) ownIds.add(customSourceId(url));
+    const available = (id: string) => !ownIds.has(id) && !state.muted.includes(id) && !discovered.includes(id)
+      && !letters.some(letter => letter.kind === 'discovery' && letter.event.sourceId === id);
+    const eligible = new Set(snapshot.sources.filter(source => source.status === 'ok' && available(source.id)
+      && !ownUrls.has(canonicalizeFeedUrl(source.url) ?? '') && isCatalogFeed(source.url)).map(source => source.id));
+    const signals = discoverySignals(state, snapshot, configs, starredIds);
     const candidates = signals.length ? snapshot.events.filter(event => eligible.has(event.sourceId) && !starredIds.has(event.id) && Date.parse(event.publishedAt) <= now).sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt) || a.id.localeCompare(b.id)) : [];
+    if (preview && isEvent(preview) && available(preview.sourceId) && !snapshot.sources.some(source => source.id === preview.sourceId)
+      && !starredIds.has(preview.id) && Date.parse(preview.publishedAt) <= now && matchingReason(preview, signals)) candidates.unshift(preview);
     for (const event of candidates) {
       const reason = matchingReason(event, signals);
       if (!reason) continue;

@@ -71,7 +71,7 @@
     <td width="50%" valign="middle">
       <h3>Curate Your Private Roche Letter</h3>
       <ul>
-        <li>Add any open feed via the <strong>+</strong> button and assign custom <code>#board-tags</code> (filtered in real time in the dispatch rail).</li>
+        <li>Add an open feed via <strong>Observatory → Manage</strong> and assign custom <code>#board-tags</code> (filtered in real time in the dispatch rail).</li>
         <li>Bulk-import subscriptions from Feedly / Inoreader / NetNewsWire via <strong>OPML 2.0</strong> — folder names automatically become board tags.</li>
         <li>Export your personal bundle as portable <code>sources.json</code> or <strong>OPML 2.0</strong> for self-hosting on GitHub Pages.</li>
         <li>Optional <code>npm run companion</code> local server adds HTML <code>&lt;link rel="alternate"&gt;</code> auto-discovery and SSRF-guarded CORS relay for desktop use.</li>
@@ -87,9 +87,9 @@
 > [!TIP]
 > **CORS-Free Desktop Mode:** Static hosting works immediately with CORS-enabled feeds (NASA EONET, USGS GeoJSON, Fediverse/GitHub/Cloudflare blogs, etc.). For personal reading of any standard RSS/Atom site without CORS headers, run `npm run companion` locally — requests go through an SSRF-guarded local proxy on `127.0.0.1`.
 
-**Observatory (ringed planet):** Paste a public article or feed link. This edition is checked first; otherwise the app requests the page for feed declarations. Up to three suggestions explain their match, not a credibility score. Choose a topic, comma-separated tags and a refresh interval. Catalog feeds start with the saved edition; other feeds must connect successfully. Use **+** to edit, pause (Manual) or remove a feed.
+**Observatory (ringed planet):** Paste a public article or feed link. This edition is checked first; otherwise the app requests the page for feed declarations. Up to three suggestions explain their match, not a credibility score. Choose a topic, comma-separated tags and a refresh interval. Catalog feeds start with the saved edition; other feeds must connect successfully. Use **Observatory → Manage** to add, edit, pause (Manual) or remove feeds, or to import and export OPML.
 
-**Letters** is opt-in. Topics, stars and subscriptions match other supported feeds in the edition locally, at most once per day. A keyword watch is independent: it compares matching evidence from one source and can run without adding that feed to the reading list. These are heuristic leads, not verified conclusions. No cloud profile or external model is required.
+**Letters** is opt-in. Topics, stars and subscriptions are matched locally for at most one discovery per day. Online, the app requests a matching public feed without sending your profile. If offline or unavailable, it falls back to this edition. Extra feeds join the globe only when saved. Track lets you check now or cancel a check. A keyword watch is independent: it compares matching evidence from one source and can run without adding that feed to the reading list. These are heuristic leads, not verified conclusions. No cloud profile or external model is required.
 
 Static pages refresh while visible and online. Open the page served by `npm run companion` at `http://127.0.0.1:5174` for background refresh. The running process keeps schedules and latest results in memory while tabs are closed. Reopen the same browser profile to sync and compare; after a process restart, reopen to register schedules again. Stop the process to discard its queue. Browser storage is origin-specific.
 
@@ -110,7 +110,7 @@ For optional local topic extraction, set `ROCHE_INTEREST_MODEL` to an installed 
 
 | Mode | Command / Entry | Persistence | Network Requirements |
 | --- | --- | --- | --- |
-| **Single-File Offline** | Open `dist/index.html` | Built-in snapshot + browser `localStorage` | Zero remote requests |
+| **Single-File Offline** | Open `dist/index.html` | Built-in snapshot + browser `localStorage` | Offline snapshot; finding, discovering and refreshing feeds may use the network |
 | **Static Hosting / Pages** | Deploy `dist/` via GitHub Actions | Scheduled CI snapshot + browser BYO feeds | HTTPS for live CORS feeds |
 | **Local Companion** | `npm run companion` | Local disk + browser `localStorage` + feed sniffing | Direct localhost relay (SSRF-guarded) |
 

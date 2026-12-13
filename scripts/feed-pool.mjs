@@ -1,12 +1,13 @@
 // Process-local only: subscriptions live in the browser, not a shared disk file.
 export function createFeedPool(fetchFeed, clock = Date.now) {
   const jobs = new Map();
+  const runningKeys = new Set();
   let running = 0;
   function tick() {
-    for (const job of jobs.values()) {
+    for (const [key, job] of jobs) {
       if (running >= 4) break;
-      if (job.busy || clock() < job.due) continue;
-      job.busy = true;
+      if (runningKeys.has(key) || clock() < job.due) continue;
+      runningKeys.add(key);
       running++;
       void fetchFeed(job.config).then(result => {
         job.result = result;
@@ -14,7 +15,7 @@ export function createFeedPool(fetchFeed, clock = Date.now) {
       }, error => { job.error = error.message || 'Refresh failed'; }).finally(() => {
         job.attempt = clock();
         job.due = job.attempt + job.config.refreshMinutes * 60000;
-        job.busy = false;
+        runningKeys.delete(key);
         running--;
       });
     }

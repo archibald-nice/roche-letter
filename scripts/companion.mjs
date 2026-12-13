@@ -139,7 +139,7 @@ export async function fetchSafePublicText(rawUrl, options = {}) {
   if (/<!ENTITY\b/i.test(text) || /<!DOCTYPE\s+(?!html\b)/i.test(text)) {
     throw new Error('检测到不安全的 XML 实体声明（DOCTYPE/ENTITY），已拒绝解析。');
   }
-  return text;
+  return options.includeFinalUrl ? { text, url: currentUrl } : text;
 }
 
 /**
@@ -255,7 +255,7 @@ export function validateDiscoveryUrl(raw) {
 }
 
 export async function discoverPublicText(raw, options = {}) {
-  return fetchSafePublicText(raw, { ...options, validateUrl: validateDiscoveryUrl, maxRedirects: 0, maxBytes: 1024 * 1024, timeoutMs: 7500 });
+  return fetchSafePublicText(raw, { ...options, validateUrl: validateDiscoveryUrl, maxRedirects: 3, maxBytes: 1024 * 1024, timeoutMs: 7500 });
 }
 
 function sendJson(res, status, data) {
@@ -292,9 +292,9 @@ if (import.meta.main) {
           return sendJson(res, 200, { ok: true, topics });
         }
         if (url.pathname.endsWith('/discover')) {
-          const text = await discoverPublicText(body.url);
-          res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
-          return res.end(text);
+          const result = await discoverPublicText(body.url, { includeFinalUrl: true });
+          res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-atlas-final-url': result.url });
+          return res.end(result.text);
         }
         const result = await resolveAndParseFeed(body);
         return sendJson(res, 200, result);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { discoverSources, localCandidates } from '../src/discovery.ts';
+import { discoverSources, isCatalogFeed, localCandidates } from '../src/discovery.ts';
 import { discoverPublicText, validateDiscoveryUrl } from '../scripts/companion.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('../src/data/snapshot.json', import.meta.url), 'utf8'));
@@ -71,7 +71,7 @@ test('direct feeds require feed structure; pages and failures do not invent endp
     globalThis.fetch = async () => new Response('<html><title>Article</title></html>');
     assert.equal((await discoverSources('https://example.org/story', empty, false, signal())).issue, 'empty');
     globalThis.fetch = async () => { throw new TypeError('network'); };
-    assert.equal((await discoverSources('https://example.org/story', empty, false, signal())).issue, 'unavailable');
+    assert.equal((await discoverSources('https://example.org/story', empty, false, signal())).issue, 'restricted');
   } finally { globalThis.fetch = original; }
 });
 
@@ -84,7 +84,60 @@ test('protected input, aborts, redirects and oversized bodies are rejected', asy
   controller.abort(new Error('cancelled'));
   await assert.rejects(discoverSources('https://example.org', empty, false, controller.signal), /cancelled/);
   const lookup = async () => [{ address: '8.8.8.8' }];
-  await assert.rejects(discoverPublicText('https://example.org', { lookup, fetchImpl: async () => new Response(null, { status: 302, headers: { location: 'https://example.org/feed' } }) }), /重定向/);
+  await assert.rejects(discoverPublicText('https://example.org', { lookup, fetchImpl: async () => new Response(null, { status: 302, headers: { location: 'https://example.org/feed' } }) }), /重定向次数/);
   await assert.rejects(discoverPublicText('https://example.org', { lookup, fetchImpl: async () => new Response('x'.repeat(1024 * 1024 + 1)) }), /上限/);
   await assert.rejects(discoverPublicText('https://example.org', { lookup: async () => [{ address: '127.0.0.1' }] }), /拦截/);
+});
+
+test('catalog recognizes explicit query formats without accepting arbitrary search terms', () => {
+  assert.equal(isCatalogFeed(snapshot.sources.find(source => source.id === 'eurostat').url), true);
+  assert.equal(isCatalogFeed('https://example.org/search?format=rss'), true);
+  assert.equal(isCatalogFeed('https://example.org/search?q=atom'), false);
+  assert.equal(isCatalogFeed('https://example.org/search?format=atom-news'), false);
+  assert.equal(isCatalogFeed('https://example.org/search?format=atom&token=secret'), false);
+});
+
+test('redirected pages resolve relative declarations against their final URL', async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async url => url === 'https://example.org/start'
+      ? new Response(null, { status: 301, headers: { location: '/blog/article' } })
+      : new Response('<link rel="alternate" type="application/rss+xml" href="feed.xml">');
+    let result = await discoverSources('https://example.org/start', empty, false, signal());
+    assert.equal(result.candidates[0].url, 'https://example.org/blog/feed.xml');
+    globalThis.fetch = async () => new Response('<link rel="alternate" type="application/rss+xml" href="feed.xml">', { headers: { 'x-atlas-final-url': 'https://example.org/blog/article' } });
+    result = await discoverSources('https://example.org/start', empty, true, signal());
+    assert.equal(result.candidates[0].url, 'https://example.org/blog/feed.xml');
+    globalThis.fetch = async () => new Response(null, { status: 302, headers: { location: 'https://127.0.0.1/private' } });
+    assert.equal((await discoverSources('https://example.org/start', empty, false, signal())).issue, 'redirect');
+    globalThis.fetch = async () => ({ type: 'opaqueredirect', status: 0 });
+    assert.equal((await discoverSources('https://example.org/start', empty, false, signal())).issue, 'redirect');
+  } finally { globalThis.fetch = original; }
+});
+
+test('companion validates every redirect and enforces a three-hop limit', async () => {
+  const lookup = async () => [{ address: '8.8.8.8' }];
+  const seen = [];
+  const result = await discoverPublicText('https://example.org/start', {
+    lookup, includeFinalUrl: true,
+    fetchImpl: async url => {
+      seen.push(url);
+      return seen.length <= 3
+        ? new Response(null, { status: seen.length === 1 ? 301 : 302, headers: { location: `/step${seen.length}` } })
+        : new Response('done');
+    },
+  });
+  assert.deepEqual(result, { text: 'done', url: 'https://example.org/step3' });
+  assert.equal(seen.length, 4);
+  for (const location of ['https://127.0.0.1/', 'http://example.org/', 'https://example.org/?token=secret', 'https://user:pass@example.org/', 'https://example.org:8443/']) {
+    let count = 0;
+    await assert.rejects(discoverPublicText('https://example.org/start', {
+      lookup, fetchImpl: async () => { count++; return new Response(null, { status: 302, headers: { location } }); },
+    }));
+    assert.equal(count, 1);
+  }
+  await assert.rejects(discoverPublicText('https://example.org/start', {
+    lookup: async hostname => [{ address: hostname === 'internal.example.org' ? '127.0.0.1' : '8.8.8.8' }],
+    fetchImpl: async () => new Response(null, { status: 302, headers: { location: 'https://internal.example.org/' } }),
+  }), /非公网/);
 });

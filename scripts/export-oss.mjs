@@ -85,7 +85,7 @@ const PUBLIC_README = `<div align="center">
     <td width="50%" valign="middle">
       <h3>Curate Your Private Atlas</h3>
       <ul>
-        <li>Add any open feed via the <strong>+</strong> button and assign custom <code>#board-tags</code> (filtered in real time in the dispatch rail).</li>
+        <li>Add an open feed via <strong>Observatory → Manage</strong> and assign custom <code>#board-tags</code> (filtered in real time in the dispatch rail).</li>
         <li>Bulk-import subscriptions from Feedly / Inoreader / NetNewsWire via <strong>OPML 2.0</strong> — folder names automatically become board tags.</li>
         <li>Export your personal bundle as portable <code>sources.json</code> or <strong>OPML 2.0</strong> for self-hosting on GitHub Pages.</li>
         <li>Optional <code>npm run companion</code> local server adds HTML <code>&lt;link rel="alternate"&gt;</code> auto-discovery and SSRF-guarded CORS relay for desktop use.</li>

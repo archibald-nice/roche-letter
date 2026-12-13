@@ -14,7 +14,7 @@ const idPattern = /候选 (\S+)（尚未启用）/;
 async function workspace(t) {
   const root = await mkdtemp(path.join(tmpdir(), 'atlas-release-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const name of ['src', 'assets', 'scripts', 'package.json', 'package-lock.json', 'tsconfig.json', 'THIRD_PARTY_NOTICES.txt', '.gitignore']) {
+  for (const name of ['src', 'assets', 'scripts', 'presets/discoverable-catalog.json', 'package.json', 'package-lock.json', 'tsconfig.json', 'THIRD_PARTY_NOTICES.txt', '.gitignore']) {
     await cp(path.join(project, name), path.join(root, name), { recursive: true });
   }
   await symlink(path.join(project, 'node_modules'), path.join(root, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');

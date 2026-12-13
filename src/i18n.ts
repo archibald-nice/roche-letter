@@ -55,7 +55,7 @@ const zh = {
       tech: '切换到科技板',
     },
     snapshotBadge: '离线资讯',
-    snapshotBadgeTip: '公共演示每日两次自动刷新（06:00 & 21:00 CST / 13:00 & 22:00 UTC）；点击右上角 + 可在本机随时直连与手动刷新你的个人信源。',
+    snapshotBadgeTip: '公共演示每日两次自动刷新（06:00 & 21:00 CST / 13:00 & 22:00 UTC）；在观星的「管理」中可在本机随时直连与手动刷新你的个人信源。',
     waitlist: '云端候补',
     waitlistTip: '加入 Roche Cloud 候补名单（云同步、AI 地理落点、时光机）',
     addSource: '接入信源',
@@ -160,6 +160,8 @@ const zh = {
     rangeAria: '时间范围',
     rangeTip: '按资讯发布时间筛选',
     rangeNote: '以本版整理时间为基准',
+    liveRangeNote: '按版本与订阅分别计时',
+    liveRangeTip: '本期以整理时间为准。更新的个人订阅按各源最新发布时间计算。',
     ranges: {
       day: '最近 24 小时',
       week: '最近 7 天',
@@ -374,7 +376,7 @@ const zh = {
     aria: '自定义板块标签筛选',
     all: '全部标签',
     prefix: '#',
-    mail: '打开星际来信',
+    mail: '未读探索来信', update: '未读追踪更新',
   },
   reading: {
     aria: '阅读状态筛选',
@@ -573,7 +575,7 @@ const en: Messages = {
       tech: 'Switch to the technology board',
     },
     snapshotBadge: 'Offline edition',
-    snapshotBadgeTip: 'Public snapshots auto-refresh twice daily (13:00 & 22:00 UTC). Click + in the top bar anytime to connect & refresh personal feeds locally.',
+    snapshotBadgeTip: 'Public snapshots auto-refresh twice daily (13:00 & 22:00 UTC). Open Observatory → Manage to connect & refresh personal feeds locally.',
     waitlist: 'Cloud',
     waitlistTip: 'Join the Roche Cloud waitlist (hosted sync, AI geo-evidence, Time Machine)',
     addSource: 'Add source',
@@ -678,6 +680,8 @@ const en: Messages = {
     rangeAria: 'Time range',
     rangeTip: 'Filter by publication date',
     rangeNote: 'Relative to this edition',
+    liveRangeNote: 'By edition and feed',
+    liveRangeTip: 'Relative to this edition, or the latest publication of each newer personal feed.',
     ranges: {
       day: 'Last 24 hours',
       week: 'Last 7 days',
@@ -892,7 +896,7 @@ const en: Messages = {
     aria: 'Custom board tags',
     all: 'All tags',
     prefix: '#',
-    mail: 'Open a letter',
+    mail: 'Unread discovery', update: 'Unread tracking update',
   },
   reading: {
     aria: 'Filter by reading status',

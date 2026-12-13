@@ -4,7 +4,7 @@ import { normalizeTag } from './domain.ts';
 import type { NewsEvent, Snapshot, SourceStatus, ThemeId } from './domain.ts';
 
 export type Candidate = { url: string; name: string; theme: ThemeId; tags: string[]; reason: 'direct' | 'declared' | 'article' | 'domain' | 'related'; sample?: NewsEvent; format: CustomFeedFormat };
-type Issue = 'invalid' | 'unavailable' | 'empty';
+type Issue = 'invalid' | 'unavailable' | 'empty' | 'restricted' | 'redirect' | 'network';
 const MAX_BYTES = 1024 * 1024;
 const SECRET = /(?:^|[_-])(token|secret|password|passwd|api[_-]?key|access[_-]?key|auth|signature|credential|session|jwt)(?:$|[_-])/i;
 
@@ -23,6 +23,9 @@ function knownFormat(url: string): CustomFeedFormat | null {
   if (u.hostname === 'eonet.gsfc.nasa.gov' && /^\/api\/v\d+\/events\/?$/.test(u.pathname)) return 'eonet';
   if (u.hostname === 'export.arxiv.org' && u.pathname === '/api/query') return 'feed';
   if (/(?:^|\/)(?:rss|atom|feeds?)(?:[/.?_-]|$)/i.test(u.pathname) || /\.(?:rss|atom|xml)$/i.test(u.pathname)) return 'feed';
+  for (const [key, value] of u.searchParams) {
+    if (/(?:^|[_-])(?:format|type|resource_id|output)(?:$|[_-])/i.test(key) && /^(?:rss|atom|feed)$/i.test(value)) return 'feed';
+  }
   return null;
 }
 
@@ -99,12 +102,33 @@ function declaredFeeds(html: string, base: string): Candidate[] {
   return dedupe(result);
 }
 
-async function fetchText(url: string, companion: boolean, signal: AbortSignal): Promise<string> {
+async function fetchText(url: string, companion: boolean, signal: AbortSignal): Promise<{ text: string; url: string }> {
   const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
-  const response = companion
-    ? await fetch('/api/atlas-companion/discover', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }), signal: requestSignal })
-    : await fetch(url, { redirect: 'manual', credentials: 'omit', referrerPolicy: 'no-referrer', signal: requestSignal, headers: { accept: 'text/html, application/rss+xml, application/atom+xml, application/feed+json, application/json, application/xml, text/xml' } });
+  let current = url;
+  let response: Response;
+  try {
+    for (let hop = 0; ; hop++) {
+      response = companion
+        ? await fetch('/api/atlas-companion/discover', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }), signal: requestSignal })
+        : await fetch(current, { redirect: 'manual', credentials: 'omit', referrerPolicy: 'no-referrer', signal: requestSignal, headers: { accept: 'text/html, application/rss+xml, application/atom+xml, application/feed+json, application/json, application/xml, text/xml' } });
+      if (companion || response.status < 300 || response.status >= 400) break;
+      if (hop >= 3) throw new Error('redirect');
+      const location = response.headers.get('location');
+      const next = location && publicUrl(location, current);
+      if (!next) throw new Error('redirect');
+      current = next;
+    }
+  } catch (error) {
+    if (signal.aborted) throw signal.reason;
+    if (requestSignal.aborted || (typeof navigator !== 'undefined' && navigator.onLine === false)) throw new Error('network');
+    if (!companion && error instanceof TypeError) throw new Error('restricted');
+    throw error;
+  }
+  if (response.type === 'opaqueredirect') throw new Error('redirect');
+  if (response.type === 'opaque') throw new Error('restricted');
   if (!response.ok) throw new Error('unavailable');
+  const finalUrl = companion ? publicUrl(response.headers.get('x-atlas-final-url') || url) : publicUrl(response.url || current);
+  if (!finalUrl) throw new Error('redirect');
   const length = Number(response.headers.get('content-length'));
   if (length > MAX_BYTES) throw new Error('too large');
   if (!response.body) throw new Error('empty response');
@@ -122,7 +146,7 @@ async function fetchText(url: string, companion: boolean, signal: AbortSignal): 
   } finally { reader.releaseLock(); }
   const decoder = new TextDecoder();
   const text = chunks.map(chunk => decoder.decode(chunk, { stream: true })).join('') + decoder.decode();
-  return text;
+  return { text, url: finalUrl };
 }
 
 export async function discoverSources(raw: string, snapshot: Snapshot, companion: boolean, signal: AbortSignal): Promise<{ candidates: Candidate[]; issue?: Issue }> {
@@ -132,9 +156,11 @@ export async function discoverSources(raw: string, snapshot: Snapshot, companion
   const local = localCandidates(url, snapshot);
   if (local.length) return { candidates: local };
   try {
-    const text = await fetchText(url, companion, signal);
+    const fetched = await fetchText(url, companion, signal);
+    const { text } = fetched;
+    const finalUrl = fetched.url;
     if (signal.aborted) throw signal.reason;
-    const declared = declaredFeeds(text, url);
+    const declared = declaredFeeds(text, finalUrl);
     if (declared.length) return { candidates: declared };
     const trimmed = text.trim();
     const isXmlFeed = /^(?:<\?xml[^>]*>\s*)?<(?:rss|feed|rdf:RDF)\b/i.test(trimmed);
@@ -149,11 +175,12 @@ export async function discoverSources(raw: string, snapshot: Snapshot, companion
     }
     if (!isXmlFeed && !jsonFormat) return { candidates: [], issue: 'empty' };
     const format = jsonFormat || 'feed';
-    const parsed = parseBrowserFeed(text, { id: 'discovery', name: '', url, format, theme: 'earth', tag: '', maxEvents: 1 });
+    const parsed = parseBrowserFeed(text, { id: 'discovery', name: '', url: finalUrl, format, theme: 'earth', tag: '', maxEvents: 1 });
     const sample = parsed.events[0];
-    return { candidates: [{ url, name: parsed.feedTitle || host(url), theme: 'earth', tags: [], reason: 'direct', format, ...(sample && sample.sources.every(item => publicUrl(item.url)) ? { sample } : {}) }] };
+    return { candidates: [{ url: finalUrl, name: parsed.feedTitle || host(finalUrl), theme: 'earth', tags: [], reason: 'direct', format, ...(sample && sample.sources.every(item => publicUrl(item.url)) ? { sample } : {}) }] };
   } catch (error) {
     if (signal.aborted) throw signal.reason;
-    return { candidates: [], issue: 'unavailable' };
+    const issue = error instanceof Error && (error.message === 'restricted' || error.message === 'redirect' || error.message === 'network') ? error.message : 'unavailable';
+    return { candidates: [], issue };
   }
 }
