@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { AtlasSelect } from './AtlasSelect';
 import { catalog, catalogResult, fetchCatalogFeed } from './catalog';
 import { EventDates, EventSummary } from './EventEvidence';
 import type { FeedRefresh } from './useFeedRefresh';
@@ -197,36 +198,54 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
         <p>{themeLabel(saved.theme, locale)} · {saved.tags?.map(tag => '#' + tag).join(' ')} · {refreshLabel(saved.refreshMinutes ?? 0, locale)}</p>
         {saved.watchOnly && <p>{c.tracking}</p>}
         <p>{companion ? c.background : r.openHint}</p>
-        <div className="letter-actions">
+        <div className="observe-actions">
           {savedEvent && openButton(savedEvent)}
-          {saved.watchOnly && <button onClick={() => switchTab('follow')}>{c.follow} →</button>}
-          <button onClick={() => switchTab('inbox')}>{c.inbox} →</button><button onClick={() => switchTab('manage')}>{c.manage}</button>
+          {saved.watchOnly && <button className="observe-ghost" onClick={() => switchTab('follow')}>{c.follow} →</button>}
+          <button className="observe-ghost" onClick={() => switchTab('inbox')}>{c.inbox} →</button><button className="observe-ghost" onClick={() => switchTab('manage')}>{c.manage}</button>
         </div>
       </section> : selected && <>
         <div className="observe-results">{results.map(item => <button disabled={busy} key={item.url} aria-pressed={item === selected} onClick={() => choose(item)}><small>{c[item.reason]}</small><strong>{providerLabel(item.name, locale)}</strong><span>{new URL(item.url).hostname}</span></button>)}</div>
         <div className="observe-preview"><a href={selected.url} target="_blank" rel="noopener noreferrer">{selected.url}</a>{selected.sample && <p>{eventTitle(selected.sample, locale, contentLang)} · {selected.sample.publishedAt.slice(0, 10)}</p>}{editionSource && <small>{c.cached}</small>}</div>
         <form className="observe-settings" onSubmit={e => { e.preventDefault(); if (!busy) void save(); }}>
-          <label>{t.studio.themeLabel}<select value={theme} onChange={e => setTheme(e.target.value as ThemeId)}>{topics.map(key => <option key={key} value={key}>{themeLabel(key, locale)}</option>)}</select></label>
-          <label>{r.frequency}<select value={minutes} onChange={e => setMinutes(Number(e.target.value))}>{REFRESH_MINUTES.map(n => <option key={n} value={n}>{refreshLabel(n, locale)}</option>)}</select></label>
+          <div className="observe-field">
+            <span>{t.studio.themeLabel}</span>
+            <AtlasSelect
+              className="atlas-select--field"
+              ariaLabel={t.studio.themeLabel}
+              value={theme}
+              options={topics.map(key => ({ value: key, label: themeLabel(key, locale) }))}
+              onChange={value => setTheme(value as ThemeId)}
+            />
+          </div>
+          <div className="observe-field">
+            <span>{r.frequency}</span>
+            <AtlasSelect
+              className="atlas-select--field"
+              ariaLabel={r.frequency}
+              value={String(minutes)}
+              options={REFRESH_MINUTES.map(n => ({ value: String(n), label: refreshLabel(n, locale) }))}
+              onChange={value => setMinutes(Number(value))}
+            />
+          </div>
           <label className="observe-tags">{r.tags}<input value={tags} onChange={e => setTags(e.target.value)} /></label>
           <label className="observe-check"><input type="checkbox" checked={subscribe} disabled={!!existing && !existing.watchOnly} onChange={e => setSubscribe(e.target.checked)} />{existing && !existing.watchOnly ? c.existing : c.subscribe}</label>
           <label className="observe-check"><input type="checkbox" checked={watch} disabled={mail.watches.length >= 100} onChange={e => setWatch(e.target.checked)} />{c.watch}</label>
           {watch && <input className="observe-query" aria-label={c.query} placeholder={c.query} maxLength={256} required value={query} onChange={e => setQuery(e.target.value)} />}
           <small>{companion ? c.background : r.openHint}</small>
-          <button className="observe-primary" disabled={busy || (!subscribe && !watch) || (watch && !query.trim())}>{existing ? t.studio.edit : c.save}</button>
+          <button type="submit" className="observe-primary" disabled={busy || (!subscribe && !watch) || (watch && !query.trim())}>{existing ? t.studio.edit : c.save}</button>
         </form>
       </>}
       {!saved && <button disabled={busy} className="observe-manual" onClick={() => switchTab('manage')}>{c.manual} →</button>}
     </>}
     {tab === 'inbox' && (letter ? <article className="open-letter">
-      <button disabled={busy} onClick={() => switchTab('inbox')}>← {c.back}</button>
+      <button className="observe-ghost" disabled={busy} onClick={() => switchTab('inbox')}>← {c.back}</button>
       <small>{letter.kind === 'update' ? c.watch : c.why} · {topics.includes(letter.reason as ThemeId) ? themeLabel(letter.reason as ThemeId, locale) : letter.reason}</small>
       {letter.previous && <><h4>{c.before}</h4>{evidence(letter.previous)}<h4>{c.after}</h4></>}
       {evidence(letter.event)}
-      <div className="letter-actions"><button onClick={() => onStar(letter.event.id)}>{stars.has(letter.event.id) ? t.reading.unstar : t.reading.star}</button>
+      <div className="letter-actions"><button className="observe-secondary" onClick={() => onStar(letter.event.id)}>{stars.has(letter.event.id) ? t.reading.unstar : t.reading.star}</button>
         <button className="observe-primary" disabled={busy} onClick={() => void addFromLetter(letter.event)}>{busy ? t.studio.connecting : c.save}</button>
         {openButton(letter.event)}
-        {letter.kind === 'discovery' && <button disabled={busy} onClick={() => { setMail(state => ({ ...state, muted: [...state.muted, letter.event.sourceId], letters: state.letters.filter(item => item.id !== letter.id) })); setLetter(undefined); }}>{c.mute}</button>}
+        {letter.kind === 'discovery' && <button className="observe-danger" disabled={busy} onClick={() => { setMail(state => ({ ...state, muted: [...state.muted, letter.event.sourceId], letters: state.letters.filter(item => item.id !== letter.id) })); setLetter(undefined); }}>{c.mute}</button>}
       </div>
       {feedback}
     </article> : <>
@@ -246,31 +265,40 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
           </button>)}
         </section>;
       })}
-      {(mail.enabled || mail.discovered.length > 0 || mail.interests.length > 0) && <button onClick={() => setMail(state => ({ ...state, enabled: false, modelEnabled: false, learned: [], interests: [], muted: [], discovered: [], lastDiscoveryAt: undefined, letters: state.letters.filter(item => item.kind === 'update') }))}>{c.clear}</button>}
+      {(mail.enabled || mail.discovered.length > 0 || mail.interests.length > 0) && <div className="observe-footer"><button className="observe-danger" onClick={() => setMail(state => ({ ...state, enabled: false, modelEnabled: false, learned: [], interests: [], muted: [], discovered: [], lastDiscoveryAt: undefined, letters: state.letters.filter(item => item.kind === 'update') }))}>{c.clear}</button></div>}
     </>)}
     {tab === 'follow' && <>
-      {!mail.watches.length && <><p>{c.emptyWatch}</p><button className="observe-primary" onClick={() => switchTab('find')}>{c.find} →</button></>}
-      {mail.watches.map(item => {
-        const cfg = custom.configs.find(config => config.id === item.sourceId);
-        const checking = refresh.refreshing.has(item.sourceId);
-        const update = mail.letters.find(letter => !letter.read && letter.watchId === item.id);
-        return <section className="observe-watch" key={item.id}>
-          <strong>{item.query}</strong>
-          {cfg && <>
-            <p>{cfg.name || cfg.url} · {refreshLabel(cfg.refreshMinutes ?? 0, locale)}</p>
-            <small>{r.last} · {cfg.lastAttemptedAt ? formatUtcStamp(cfg.lastAttemptedAt, locale) : r.never}</small>
-            <p role="status" className="watch-status">{checking ? r.checking : cfg.lastError ? r.failed + ' · ' + cfg.lastError : !item.baseline ? c.waiting : cfg.lastAttemptedAt && !update ? r.unchanged : null}</p>
-            <button className="observe-refresh" onClick={() => checking ? refresh.cancel(cfg.id) : void refresh.refresh(cfg.id)}>{checking ? r.cancel : r.check}</button>
-          </>}
-          {update && <button onClick={() => { switchTab('inbox'); setLetter(update); }}>{t.tagFilter.update} →</button>}
-          <button className="observe-stop" onClick={() => {
-            setMail(state => stopFollowing(state, item.id));
-            if (cfg?.watchOnly && !mail.watches.some(w => w.sourceId === item.sourceId && w.id !== item.id)) onRemove(item.sourceId);
-          }}>{c.stop}</button>
-          {item.baseline && evidence(item.baseline)}
-        </section>;
-      })}
-      <button onClick={() => switchTab('manage')}>{c.manage} →</button>
+      {!mail.watches.length ? <>
+        <p>{c.emptyWatch}</p>
+        <div className="observe-actions">
+          <button className="observe-primary" onClick={() => switchTab('find')}>{c.find} →</button>
+          <button className="observe-ghost" onClick={() => switchTab('manage')}>{c.manage} →</button>
+        </div>
+      </> : <>
+        {mail.watches.map(item => {
+          const cfg = custom.configs.find(config => config.id === item.sourceId);
+          const checking = refresh.refreshing.has(item.sourceId);
+          const update = mail.letters.find(letter => !letter.read && letter.watchId === item.id);
+          return <section className="observe-watch" key={item.id}>
+            <strong>{item.query}</strong>
+            {cfg && <>
+              <p>{cfg.name || cfg.url} · {refreshLabel(cfg.refreshMinutes ?? 0, locale)}</p>
+              <small>{r.last} · {cfg.lastAttemptedAt ? formatUtcStamp(cfg.lastAttemptedAt, locale) : r.never}</small>
+              <p role="status" className="watch-status">{checking ? r.checking : cfg.lastError ? r.failed + ' · ' + cfg.lastError : !item.baseline ? c.waiting : cfg.lastAttemptedAt && !update ? r.unchanged : null}</p>
+            </>}
+            <div className="observe-actions">
+              {cfg && <button className="observe-refresh" onClick={() => checking ? refresh.cancel(cfg.id) : void refresh.refresh(cfg.id)}>{checking ? r.cancel : r.check}</button>}
+              {update && <button className="observe-secondary" onClick={() => { switchTab('inbox'); setLetter(update); }}>{t.tagFilter.update} →</button>}
+              <button className="observe-stop observe-danger" onClick={() => {
+                setMail(state => stopFollowing(state, item.id));
+                if (cfg?.watchOnly && !mail.watches.some(w => w.sourceId === item.sourceId && w.id !== item.id)) onRemove(item.sourceId);
+              }}>{c.stop}</button>
+            </div>
+            {item.baseline && evidence(item.baseline)}
+          </section>;
+        })}
+        <div className="observe-footer"><button className="observe-ghost" onClick={() => switchTab('manage')}>{c.manage} →</button></div>
+      </>}
     </>}
   </div>{tab === 'manage' && children}</>;
 }

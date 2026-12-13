@@ -619,7 +619,7 @@ async function verifyFeedChecks(browser, targetUrl, errors, blockedRequests) {
   await find.tap();
   await page.locator('.observe-settings .observe-check input').last().check();
   await page.locator('.observe-query').fill('Orbit');
-  await page.locator('.observe-settings button').tap();
+  await page.locator('.observe-settings button.observe-primary').tap();
   await page.locator('.observe-saved').waitFor();
   await page.locator('[data-tab=follow]').tap();
   const check = page.locator('.observe-refresh');
@@ -1617,10 +1617,11 @@ async function run() {
     await sky.locator('.observe-example').first().tap();
     await sky.locator('.observe-input button').tap();
     await sky.locator('.observe-tags input').fill('field, oceans');
-    await sky.locator('.observe-settings select').last().selectOption('120');
+    await sky.locator('.observe-settings .atlas-select-trigger').last().tap();
+    await sky.locator('.observe-settings .atlas-select-option[data-value="120"]').tap();
     await sky.locator('.observe-settings .observe-check input').last().check();
     await sky.locator('.observe-query').fill('Pacific');
-    await sky.locator('.observe-settings button').tap();
+    await sky.locator('.observe-settings button.observe-primary').tap();
     await sky.locator('.observe-saved .observe-open').tap();
     await sky.locator('.reader .source-link').first().waitFor();
     await sky.keyboard.press('Escape');
@@ -1633,7 +1634,7 @@ async function run() {
     await sky.locator('.letter-row').first().tap();
     await sky.locator('.open-letter .letter-evidence a').first().waitFor();
     await sky.locator('.letter-actions .observe-primary').tap();
-    await sky.locator('.observe-settings button').tap();
+    await sky.locator('.observe-settings button.observe-primary').tap();
     await sky.locator('.observe-saved').waitFor();
     await sky.reload({ waitUntil: 'domcontentloaded' });
     await sky.locator('.rail-toggle').tap();
