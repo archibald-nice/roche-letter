@@ -639,7 +639,12 @@ async function run() {
 
     assert.equal(await page.locator('.topbar-tools .snapshot-badge').count(), 0, 'Snapshot badge should move out of .topbar-tools');
     assert.equal(await page.locator('.footnote .snapshot-badge').count(), 1, 'Snapshot badge should render in .footnote');
-    assert.equal(await page.locator('.tag-filter-bar.is-placeholder').count(), 1, 'Dormant tag placeholder bar should render in dispatch rail');
+    const observe = page.locator('.observe-trigger');
+    await observe.click();
+    await page.locator('.observe-input input').fill('https://localhost/private');
+    await page.locator('.observe-input button').click();
+    await page.locator('.observatory [role=alert]').waitFor();
+    await page.keyboard.press('Escape');
 
     const globalNodesCount = Number(await page.locator('canvas[data-ready="true"]').getAttribute('data-global-nodes'));
     if (globalNodesCount >= 2) {
@@ -860,7 +865,7 @@ async function run() {
     assert.equal(await returnLink.count(), 0, 'Returning should clear the place group');
 
     // Sources & Help modal smoke checks
-    await page.locator('.topbar-tools .icon-button').nth(2).click();
+    await page.locator('.sources-trigger').click();
     await page.waitForSelector('.modal--sources');
     assert.equal(await page.locator('.modal--sources dl.data-edition > div').count(), 4, 'Expected 4 summary metrics in Sources modal (including auto-refresh cadence)');
     await verifyModalNoOverflow(page, 'desktop-sources');
@@ -961,6 +966,9 @@ async function run() {
       await verifyTopbarNoOverlap(page2, `desktop-${loc}`);
       await verifySceneControlsLayout(page2);
     }
+    await page2.locator('.tag-filter-bar button').filter({ hasText: '#qa-tag' }).click();
+    assert.equal(await page2.locator('.tag-filter-bar button[aria-pressed=true]').textContent(), '#qa-tag');
+    await page2.locator('.tag-filter-bar button').first().click();
     await desktop.context.close();
 
     // 2. Narrow 390x844 offline QA
@@ -1359,6 +1367,52 @@ async function run() {
       assert.equal(await aboutPage.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     }
     await about.context.close();
+
+    const observatory = await createOfflineContext(browser, { viewport: { width: 1440, height: 900 }, locale: 'en', hasTouch: true }, errors, blockedRequests);
+    const sky = await observatory.openPage('observatory');
+    await sky.goto(targetUrl, { waitUntil: 'domcontentloaded' });
+    for (const [width, height] of [[1440, 900], [390, 844], [375, 667]]) {
+      await sky.setViewportSize({ width, height });
+      for (const locale of ['en', 'zh-CN', 'ja', 'es', 'de']) {
+        await sky.locator('.lang-hub-trigger').tap();
+        await sky.locator(`.lang-hub-popover [role="option"][data-value="${locale}"]`).tap();
+        await sky.keyboard.press('Escape');
+        await verifyTopbarNoOverlap(sky, `${width}-${locale}`);
+        const box = await sky.locator('.observe-trigger').boundingBox();
+        assert.ok(box && box.width >= 36 && box.height >= 36 && box.y >= 0 && box.x + box.width <= width);
+        await sky.locator('.observe-trigger').tap();
+        await sky.locator('.observe-example').tap();
+        await sky.locator('.observe-input button').tap();
+        await sky.locator('.observe-results button[aria-pressed=true]').waitFor();
+        await verifyModalNoOverflow(sky, `observatory-${width}-${locale}`);
+        assert.equal(await sky.locator('.modal--observe').evaluate(el => getComputedStyle(el).touchAction), 'pan-y');
+        await sky.keyboard.press('Escape');
+      }
+    }
+    await sky.locator('.observe-trigger').tap();
+    await sky.locator('.observe-example').tap();
+    await sky.locator('.observe-input button').tap();
+    await sky.locator('.observe-tags input').fill('field, oceans');
+    await sky.locator('.observe-settings select').last().selectOption('120');
+    await sky.locator('.observe-settings .observe-check input').last().check();
+    await sky.locator('.observe-query').fill('Pacific');
+    await sky.locator('.observe-settings button').tap();
+    await sky.locator('.observe-saved').waitFor();
+    await sky.locator('[data-tab=follow]').tap();
+    assert.equal(await sky.locator('.observe-watch strong').textContent(), 'Pacific');
+    await sky.locator('.observe-watch button').tap();
+    await sky.locator('[data-tab=inbox]').tap();
+    await sky.locator('.observe-check input').check();
+    await sky.locator('.letter-row').first().tap();
+    await sky.locator('.open-letter .letter-evidence a').first().waitFor();
+    await sky.locator('.letter-actions .observe-primary').tap();
+    await sky.locator('.observe-settings button').tap();
+    await sky.locator('.observe-saved').waitFor();
+    await sky.reload({ waitUntil: 'domcontentloaded' });
+    await sky.locator('.rail-toggle').tap();
+    await sky.locator('.tag-filter-bar button').filter({ hasText: '#oceans' }).tap();
+    assert.ok(await sky.locator('.event-row').count() > 0);
+    await observatory.context.close();
 
     if (!officialDemo) await verifyRenderBudget(browser, targetUrl, errors, blockedRequests);
 

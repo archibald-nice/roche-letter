@@ -374,7 +374,7 @@ const zh = {
     aria: '自定义板块标签筛选',
     all: '全部标签',
     prefix: '#',
-    comingSoon: '自定义标签 · 即将开放 (v0.4.0)',
+    mail: '打开星际来信',
   },
   reading: {
     aria: '阅读状态筛选',
@@ -892,7 +892,7 @@ const en: Messages = {
     aria: 'Custom board tags',
     all: 'All tags',
     prefix: '#',
-    comingSoon: 'Custom tags · Coming in v0.4.0',
+    mail: 'Open a letter',
   },
   reading: {
     aria: 'Filter by reading status',

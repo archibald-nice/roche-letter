@@ -6,6 +6,11 @@ import type { Board, ContentLanguageMode, GeoReference, Layout, NewsEvent, Snaps
 import { clearCustomSource, loadCustomState, saveCustomState, updateCustomSourceMetadata } from './customFeeds';
 import type { CustomFeedState, CustomSourceConfig } from './customFeeds';
 import { downloadTextFile, SourceStudio } from './SourceStudio';
+import { Observatory } from './Observatory';
+import { observatoryCopy } from './observatoryCopy';
+import { loadLetters, reconcileLetters, saveLetters } from './letters';
+import type { Letter } from './letters';
+import { useFeedRefresh } from './useFeedRefresh';
 import { LanguageHub } from './LanguageHub';
 import { OnboardingGuide } from './OnboardingGuide';
 import {
@@ -447,7 +452,15 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [langHubOpen, setLangHubOpen] = useState(false);
-  const [companionAvailable, setCompanionAvailable] = useState(false);
+  const [companion, setCompanion] = useState<boolean | null>(() => location.hostname === '127.0.0.1' ? null : false);
+  const companionAvailable = companion === true;
+  const [mail, setMail] = useState(loadLetters);
+  const [modelAvailable, setModelAvailable] = useState(false);
+  const [modelFailed, setModelFailed] = useState(false);
+  const [observing, setObserving] = useState<true | Letter | null>(null);
+  const unread = useMemo(() => new Set(mail.letters.filter(item => !item.read).map(item => item.event.id)), [mail.letters]);
+  const letterRef = useRef(mail.letters);
+  letterRef.current = mail.letters;
   const [tagFilter, setTagFilter] = useState<string | null>(initialView.tag ?? null);
   const [anchoredRegion, setAnchoredRegion] = useState(initialRegion);
   const [areaScope, setAreaScope] = useState(initialView.area ? initialRegion : null);
@@ -521,16 +534,17 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
 
   const activeSnapshot = useMemo<Snapshot>(() => {
-    if (!customState.sources.length && !customState.events.length) return snapshot;
-    const baseSourceIds = new Set(snapshot.sources.map(s => s.id));
-    const baseEventIds = new Set(snapshot.events.map(e => e.id));
+    if (!customState.sources.length) return snapshot;
+    const hidden = new Set(customState.configs.filter(cfg => cfg.watchOnly).map(cfg => cfg.id));
+    const personal = customState.sources.filter(source => !hidden.has(source.id));
+    const replaced = new Set(snapshot.sources.filter(source => personal.some(item => item.url === source.url)).map(source => source.id));
     return {
-      schemaVersion: 1,
-      generatedAt: snapshot.generatedAt,
-      sources: [...snapshot.sources, ...customState.sources.filter(s => !baseSourceIds.has(s.id))],
-      events: [...snapshot.events, ...customState.events.filter(e => !baseEventIds.has(e.id))],
+      ...snapshot,
+      sources: [...snapshot.sources.filter(source => !replaced.has(source.id)), ...personal],
+      events: [...snapshot.events.filter(event => !replaced.has(event.sourceId)), ...customState.events.filter(event => !hidden.has(event.sourceId))],
     };
   }, [snapshot, customState]);
+  const tags = useMemo(() => [...new Set(activeSnapshot.events.flatMap(event => event.tags ?? []))], [activeSnapshot]);
 
   const eventMap = useMemo(() => new Map(activeSnapshot.events.map(event => [event.id, event])), [activeSnapshot]);
   const sourceMap = useMemo(() => new Map(activeSnapshot.sources.map(source => [source.id, source])), [activeSnapshot]);
@@ -538,9 +552,19 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const selectedSource = selectedEvent ? sourceMap.get(selectedEvent.sourceId) : undefined;
   const selectedRef = useRef(selectedEvent);
   selectedRef.current = selectedEvent;
+  const syncFailed = useFeedRefresh(customState, setCustomState, companion, () => setPinnedEvent(current => current ?? selectedRef.current));
   const scopeEvents = useMemo(() => activeSnapshot.events.filter(event => matchesScope(event, board, techTrack)), [activeSnapshot.events, board, techTrack]);
   const areaPlaces = useMemo(() => areaScope ? indexRegionLocations(activeSnapshot.events, areaScope) : null, [areaScope, activeSnapshot.events]);
-  const editionEnd = useMemo(() => Math.max(Date.parse(activeSnapshot.generatedAt), ...customState.events.map(e => Date.parse(e.publishedAt)).filter(Number.isFinite)), [activeSnapshot.generatedAt, customState.events]);
+  const editionEnd = useMemo(() => {
+    let end = Date.parse(snapshot.generatedAt);
+    const visible = new Set(customState.configs.filter(cfg => !cfg.watchOnly).map(cfg => cfg.id));
+    const now = Date.now();
+    for (const event of customState.events) {
+      const time = Date.parse(event.publishedAt);
+      if (visible.has(event.sourceId) && time > end && time <= now) end = time;
+    }
+    return end;
+  }, [snapshot.generatedAt, customState]);
   const matchingEvents = useMemo(() => {
     const text = query.trim().toLocaleLowerCase();
     const target = resolveTargetContentLocale(locale, contentLang);
@@ -577,6 +601,51 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const themeMatched = useMemo(() => themeFilter ? sourceMatched.filter(event => event.theme === themeFilter) : sourceMatched, [sourceMatched, themeFilter]);
   const readIds = useMemo(() => new Set(readingState.readIds), [readingState.readIds]);
   const starredIds = useMemo(() => new Set(readingState.starredIds), [readingState.starredIds]);
+  useEffect(() => { saveLetters(mail); }, [mail]);
+  useEffect(() => {
+    if (!modelAvailable || !mail.enabled || !mail.modelEnabled) return;
+    const samples = [...mail.interests];
+    for (const id of starredIds) {
+      const event = eventMap.get(id);
+      if (event) samples.push(event.titleOriginal.slice(0, 180));
+      if (samples.length >= 16) break;
+    }
+    for (const cfg of customState.configs) if (!cfg.watchOnly) samples.push(...(cfg.tags ?? []));
+    const texts = samples.filter(text => text && !/https?:\/\//i.test(text)).slice(0, 20);
+    if (!texts.length) {
+      setMail(state => state.learned?.length ? { ...state, learned: [] } : state);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch('/api/atlas-companion/interests', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, signal: controller.signal,
+          body: JSON.stringify({ samples: texts }),
+        });
+        if (!response.ok) throw Error('Local model unavailable');
+        const { topics } = await response.json();
+        if (!controller.signal.aborted) {
+          setMail(state => ({ ...state, learned: topics }));
+          setModelFailed(false);
+        }
+      } catch {
+        if (!controller.signal.aborted) setModelFailed(true);
+      }
+    }, 1000);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [modelAvailable, mail.enabled, mail.modelEnabled, mail.interests, starredIds, eventMap, customState.configs]);
+  useEffect(() => {
+    if (!mail.enabled && !mail.watches.length) return;
+    const pool = customState.events.length ? { ...snapshot, events: [...snapshot.events, ...customState.events] } : snapshot;
+    const reconcile = () => setMail(current => reconcileLetters(current, pool, customState.configs, starredIds, Date.now()));
+    reconcile();
+    if (!mail.enabled || !mail.lastDiscoveryAt) return;
+    const delay = Date.parse(mail.lastDiscoveryAt) + 86400000 - Date.now();
+    if (delay <= 0) return;
+    const timer = setTimeout(reconcile, delay + 1);
+    return () => clearTimeout(timer);
+  }, [mail, snapshot, customState, starredIds]);
   const readingCounts = useMemo(() => ({
     all: themeMatched.length,
     unread: themeMatched.filter(event => !readIds.has(event.id)).length,
@@ -694,7 +763,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   useEffect(() => { storeContentLang(contentLang); }, [contentLang]);
 
   const hasBlockingOverlay = Boolean(selectedEvent || (mobileViewport && railOpen) || eventGroup || searchOpen
-    || sourcesOpen || studioOpen || helpOpen || onboardingOpen || waitlistOpen || langHubOpen);
+    || sourcesOpen || studioOpen || observing || helpOpen || onboardingOpen || waitlistOpen || langHubOpen);
   const chromeHidden = !hasBlockingOverlay && !sceneError && (
     chromeOverride === 'hidden' ? true : chromeOverride === 'shown' ? false : zoomSubdued
   );
@@ -724,6 +793,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           setChromeOverride(null);
         },
         onPick: (id, groupIds) => {
+          const letter = letterRef.current.find(item => !item.read && groupIds.includes(item.event.id));
+          if (letter) { setObserving(letter); return; }
           if (groupIds.length > 1) {
             setSelectedId(null);
             setPinnedEvent(null);
@@ -741,18 +812,20 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   }, [locale, contentLang]);
 
   useEffect(() => {
-    if (typeof location === 'undefined' || !/^https?:$/i.test(location.protocol)) return;
+    if (location.hostname !== '127.0.0.1') return;
     const controller = new AbortController();
-    fetch('/api/atlas-companion/health', { signal: controller.signal })
+    fetch('/api/atlas-companion/health', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]) })
       .then(response => (response.ok ? response.json() : null))
-      .then((data: { ok?: boolean; mode?: string } | null) => {
-        if (data?.ok && data?.mode === 'companion') setCompanionAvailable(true);
+      .then(data => {
+        const available = data?.ok === true && data.mode === 'companion' && data.version >= 2;
+        setCompanion(available);
+        setModelAvailable(available && data.interests === true);
       })
-      .catch(() => {});
+      .catch(() => { if (!controller.signal.aborted) setCompanion(false); });
     return () => controller.abort();
   }, []);
 
-  useEffect(() => { scene.current?.update({ events: sceneEvents, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, railOpen: sceneRailOpen }); }, [sceneEvents, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, sceneRailOpen]);
+  useEffect(() => { scene.current?.update({ events: sceneEvents, unread, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, railOpen: sceneRailOpen }); }, [sceneEvents, unread, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, sceneRailOpen]);
   useEffect(() => {
     if (!sceneReady || !restoreSceneView.current) return;
     restoreSceneView.current = false;
@@ -837,7 +910,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   }, [sourceFilter.size]);
   const reset = () => {
     setSelectedId(null); setPinnedEvent(null); setEventGroup(null); setRailOpen(railDefaultOpen());
-    setAreaScope(null); setThemeFilter(null); setReadingFilter('all');
+    setAreaScope(null); setThemeFilter(null); setTagFilter(null); setReadingFilter('all');
     setZoomSubdued(false); setChromeOverride(null);
     setLayout('globe'); scene.current?.resetView();
   };
@@ -855,7 +928,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   };
   const saveCustomFeed = (config: CustomSourceConfig, source: SourceStatus, events: NewsEvent[]) => {
     setPinnedEvent(current => current ?? selectedRef.current);
-    const cleaned: CustomSourceConfig = { ...config, lastError: undefined, lastAttemptedAt: new Date().toISOString() };
+    const cleaned: CustomSourceConfig = { ...config, lastError: undefined };
     setCustomState(current => {
       const existing = current.configs.some(item => item.id === cleaned.id);
       const next: CustomFeedState = {
@@ -890,6 +963,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     });
   };
   const removeCustomFeed = (id: string) => {
+    setMail(current => ({ ...current, watches: current.watches.filter(item => item.sourceId !== id) }));
     setPinnedEvent(current => current ?? selectedRef.current);
     setCustomState(current => {
       const next = clearCustomSource(current, id);
@@ -975,9 +1049,13 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       {!mobileViewport && <RegionAnchor className="region-anchor--divider" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
       <div className="topbar-tools">
         {waitlistTarget && !mobileViewport && !sceneError && <WaitlistSatellite variant="topbar" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} target={waitlistTarget} triggerRef={waitlistTriggerRef} />}
+        <button type="button" className="icon-button observe-trigger" aria-label={`${observatoryCopy[locale].title} · ${observatoryCopy[locale].inbox} ${unread.size}`} data-tooltip={observatoryCopy[locale].find} onClick={() => setObserving(true)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="11" ry="3.6" transform="rotate(-35 12 12)"/><circle cx="19" cy="5" r="1.7" fill="currentColor"/></svg>
+          <span>{observatoryCopy[locale].title}</span>{unread.size > 0 && <b>!</b>}
+        </button>
         <button type="button" className="icon-button add-source-trigger" aria-label={t.chrome.addSource} data-tooltip={t.chrome.addSourceTip} onClick={() => setStudioOpen(true)}><AnimatedIcon name="plus" /></button>
         <button ref={searchToggle} type="button" className="icon-button search-toggle" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><AnimatedIcon name="search" /></button>
-        <button type="button" className="icon-button" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><AnimatedIcon name="layers" /></button>
+        <button type="button" className="icon-button sources-trigger" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><AnimatedIcon name="layers" /></button>
         <button ref={helpTrigger} type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><AnimatedIcon name="info" /></button>
         <LanguageHub
           locale={locale}
@@ -1023,12 +1101,10 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
             {techTracks.map(track => <button key={track} type="button" aria-pressed={techTrack === track} onClick={() => changeScope('tech', track)}>{t.rail.techTracks[track]}</button>)}
           </div>}
           <div className="rail-options"><AtlasSelect triggerRef={rangeSelect} className="rail-range-select" ariaLabel={t.rail.rangeAria} tooltip={t.rail.rangeTip} value={activePeriod} options={[{ value: 'day', label: t.rail.ranges.day }, { value: 'week', label: t.rail.ranges.week }, { value: 'all', label: isReleaseTrack ? t.rail.releaseHistory : t.rail.ranges.all }]} onChange={changePeriod} /><SourceFilter variant="rail" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} /><span>{t.rail.rangeNote}</span></div>
-          <div className="tag-filter-bar is-placeholder" aria-disabled="true">
-            <span className="tag-placeholder-pill">
-              <span aria-hidden="true">{t.tagFilter.prefix}</span>
-              {t.tagFilter.comingSoon}
-            </span>
-          </div>
+          {(tags.length > 0 || tagFilter) && <div className="tag-filter-bar" role="group" aria-label={t.tagFilter.aria}>
+            <button type="button" aria-pressed={!tagFilter} onClick={() => { setTagFilter(null); setEventGroup(null); }}>{t.tagFilter.all}</button>
+            {(tagFilter && !tags.includes(tagFilter) ? [tagFilter, ...tags] : tags).map(tag => <button type="button" key={tag} aria-pressed={tagFilter === tag} onClick={() => { setTagFilter(tagFilter === tag ? null : tag); setEventGroup(null); }}>{t.tagFilter.prefix}{tag}</button>)}
+          </div>}
           <div className="reading-filter-bar">
             <div role="group" aria-label={t.reading.aria}>
               {readingFilters.map(filter => <button key={filter} type="button" aria-pressed={readingFilter === filter} onClick={() => changeReadingFilter(filter)}>
@@ -1160,6 +1236,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importSnapshot} aria-label={t.snapshotDebug.fileInput} />
       </details>}
       <p className="modal-legal">{t.sources.legal}</p>
+    </Modal>}
+    {observing && <Modal className="modal--observe" title={observatoryCopy[locale].title} locale={locale} onClose={() => setObserving(null)}>
+      <Observatory locale={locale} contentLang={contentLang} snapshot={snapshot} custom={customState} companion={companionAvailable} syncFailed={syncFailed}
+        modelAvailable={modelAvailable} modelFailed={modelFailed}
+        mail={mail} setMail={setMail} initialLetter={observing === true ? undefined : observing} stars={starredIds} onStar={starEvent}
+        onSave={saveCustomFeed} onEdit={saveCustomMetadata} onRemove={removeCustomFeed} onManage={() => { setObserving(null); setStudioOpen(true); }} />
     </Modal>}
     {studioOpen && <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState} onSaveFeed={saveCustomFeed} onSaveConfigOnly={saveCustomConfigOnly} onUpdateCustomMetadata={saveCustomMetadata} onRemoveCustom={removeCustomFeed} onOpenWaitlist={waitlistTarget && !sceneError ? () => { setStudioOpen(false); setWaitlistOpen(true); } : undefined} onClose={() => setStudioOpen(false)} />}
     {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}>

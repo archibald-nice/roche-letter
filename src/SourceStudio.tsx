@@ -2,16 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { AtlasSelect } from './AtlasSelect';
 import { AnimatedIcon } from './AnimatedIcon';
-import { normalizeTag, themes } from './domain';
+import { themes } from './domain';
 import type { SourceStatus, ThemeId } from './domain';
 import {
   canonicalizeFeedUrl,
   configToCatalogEntry,
+  customSourceId,
   exportOpml,
   exportSourcesCatalog,
   MAX_CUSTOM_SOURCES,
   MAX_OPML_BYTES,
+  normalizeTags,
   parseOpml,
+  REFRESH_MINUTES,
   runWithConcurrency,
   tryFetchCustomFeed,
   validateOpmlInput,
@@ -19,6 +22,8 @@ import {
 import type { CustomFeedFormat, CustomFeedState, CustomSourceConfig, FetchCustomResult, OpmlEntry } from './customFeeds';
 import { messages, themeLabel } from './i18n';
 import type { Locale, Messages } from './i18n';
+import { refreshLabel, refreshMessages } from './refreshMessages';
+import { observatoryCopy } from './observatoryCopy';
 
 interface StudioPreset {
   id: string;
@@ -82,12 +87,6 @@ const PRESETS: readonly StudioPreset[] = [
 
 type StudioTab = 'add' | 'opml' | 'export';
 
-function customSourceId(url: string): string {
-  const prefix = url.replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase().slice(0, 24);
-  const hash = Math.abs(url.split('').reduce((value, char) => (value * 31 + char.charCodeAt(0)) | 0, 7));
-  return `custom-${prefix}-${hash.toString(16).slice(0, 6)}`;
-}
-
 function formatFetchError(result: Extract<FetchCustomResult, { ok: false }>, s: Messages['studio']): string {
   if (result.errorCode === 'mixed-content') return s.errMixedContent;
   if (result.errorCode === 'timeout') return s.errTimeout;
@@ -132,6 +131,7 @@ export function SourceStudio({
 }) {
   const t = messages[locale];
   const s = t.studio;
+  const r = refreshMessages[locale];
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const focusEditInput = useRef(false);
@@ -144,6 +144,7 @@ export function SourceStudio({
   const [name, setName] = useState('');
   const [theme, setTheme] = useState<ThemeId>('earth');
   const [tag, setTag] = useState('');
+  const [refreshMinutes, setRefreshMinutes] = useState(0);
   const [declareGeo, setDeclareGeo] = useState(false);
   const [placeLabel, setPlaceLabel] = useState('');
   const [latText, setLatText] = useState('');
@@ -190,15 +191,21 @@ export function SourceStudio({
       }
       publisherLocation = { label: placeLabel.trim(), lat, lon };
     }
+    const previous = customState.configs.find(cfg => cfg.id === (override?.id ?? customSourceId(cleanUrl)))
+      ?? customState.configs.find(cfg => cfg.url === cleanUrl);
+    const tags = normalizeTags(tag || (!editingId && previous ? [previous.tag, ...(previous.tags ?? [])].join(',') : ''));
     return {
-      id: override?.id ?? customSourceId(cleanUrl),
+      ...previous,
+      id: previous?.id ?? override?.id ?? customSourceId(cleanUrl),
       name: name.trim(),
       url: cleanUrl,
       format,
       theme,
-      tag: normalizeTag(tag),
-      publisherLocation,
-      maxEvents: override?.maxEvents ?? 15,
+      tag: tags[0] || '',
+      tags,
+      refreshMinutes: !editingId && previous && refreshMinutes === 0 ? previous.refreshMinutes : refreshMinutes,
+      publisherLocation: !editingId && previous && !declareGeo ? previous.publisherLocation : publisherLocation,
+      maxEvents: override?.maxEvents ?? previous?.maxEvents ?? 15,
     };
   };
 
@@ -207,7 +214,8 @@ export function SourceStudio({
     setFormat(cfg?.format ?? 'auto');
     setTheme(cfg?.theme ?? 'earth');
     setName(cfg?.name ?? '');
-    setTag(cfg?.tag ?? '');
+    setTag(cfg ? normalizeTags([cfg.tag, ...(cfg.tags ?? [])].join(',')).join(', ') : '');
+    setRefreshMinutes(cfg?.refreshMinutes ?? 0);
     setDeclareGeo(!!cfg?.publisherLocation);
     setPlaceLabel(cfg?.publisherLocation?.label ?? '');
     setLatText(cfg?.publisherLocation?.lat.toString() ?? '');
@@ -268,7 +276,7 @@ export function SourceStudio({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editingId && customState.configs.length >= MAX_CUSTOM_SOURCES) {
+    if (!editingId && customState.configs.length >= MAX_CUSTOM_SOURCES && !customState.configs.some(cfg => cfg.url === canonicalizeFeedUrl(url))) {
       setStatusMsg({ kind: 'err', text: s.errMaxCustomSources(MAX_CUSTOM_SOURCES) });
       return;
     }
@@ -379,9 +387,11 @@ export function SourceStudio({
     let completed = 0;
     if (tryFetch) setProgress({ current: 0, total: chosen.length, kind: 'opml' });
     await runWithConcurrency(chosen, tryFetch ? 4 : chosen.length, async item => {
-      const id = customSourceId(item.url);
-      const cfg: CustomSourceConfig = {
-        id, name: item.name, url: item.url, format: 'feed', theme, tag: normalizeTag(item.tag || tag), maxEvents: 15,
+      const existing = customState.configs.find(cfg => cfg.url === item.url);
+      const tags = normalizeTags([item.tag, ...(item.tags ?? []), tag].join(','));
+      const cfg: CustomSourceConfig = existing ?? {
+        id: customSourceId(item.url), name: item.name, url: item.url, format: 'feed', theme,
+        tag: tags[0] || '', tags, refreshMinutes: 0, maxEvents: 15,
       };
       if (tryFetch) {
         const res = await tryFetchCustomFeed(cfg, companionAvailable, signal);
@@ -522,10 +532,23 @@ export function SourceStudio({
                               <span>{s.nameLabel}</span>
                               <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder={s.namePlaceholder} />
                             </label>
-                            <label className="is-disabled">
-                              <span>{s.tagLabel}</span>
-                              <input type="text" value="" disabled placeholder={s.tagComingSoon} maxLength={32} />
+                            <label>
+                              <span>{r.tags}</span>
+                              <input type="text" value={tag} onChange={e => setTag(e.target.value)} placeholder={r.tags} />
                             </label>
+                          </div>
+
+                          <div className="studio-field">
+                            <span>{r.frequency}</span>
+                            <AtlasSelect
+                              className="atlas-select--field"
+                              ariaLabel={r.frequency}
+                              value={String(refreshMinutes)}
+                              options={REFRESH_MINUTES.map(minutes => ({ value: String(minutes), label: refreshLabel(minutes, locale) }))}
+                              onChange={value => setRefreshMinutes(Number(value))}
+                            />
+                            <small>{companionAvailable ? observatoryCopy[locale].background : r.openHint}</small>
+                            {editingId && customState.configs.find(cfg => cfg.id === editingId)?.watchOnly && <small>{r.watchOnly}</small>}
                           </div>
 
                           <label className="studio-checkbox">
@@ -704,7 +727,7 @@ export function SourceStudio({
                             <strong>{cfg.name || cfg.url}</strong>
                             {cfg.lastError && <span className="studio-error-badge" role="img" aria-label={cfg.lastError} data-tooltip={cfg.lastError}>!</span>}
                           </div>
-                          <small>{themeLabel(cfg.theme, locale)}{cfg.tag ? ` · #${cfg.tag}` : ''} · {liveSource ? t.sources.count(liveSource.count) : s.configOnlyBadge}</small>
+                          <small>{themeLabel(cfg.theme, locale)}{normalizeTags([cfg.tag, ...(cfg.tags ?? [])].join(',')).map(item => ` · #${item}`).join('')} · {refreshLabel(cfg.refreshMinutes ?? 0, locale)}{cfg.watchOnly ? ` · ${r.watchOnly}` : ''} · {liveSource ? t.sources.count(liveSource.count) : s.configOnlyBadge}</small>
                           {cfg.lastError && <small className="studio-item-error">{cfg.lastError}</small>}
                         </div>
                         <div className="studio-item-actions">

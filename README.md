@@ -87,6 +87,14 @@
 > [!TIP]
 > **CORS-Free Desktop Mode:** Static hosting works immediately with CORS-enabled feeds (NASA EONET, USGS GeoJSON, Fediverse/GitHub/Cloudflare blogs, etc.). For personal reading of any standard RSS/Atom site without CORS headers, run `npm run companion` locally — requests go through an SSRF-guarded local proxy on `127.0.0.1`.
 
+**Observatory (ringed planet):** Paste a public article or feed link. This edition is checked first; otherwise the app requests the page for feed declarations. Up to three suggestions explain their match, not a credibility score. Choose a topic, comma-separated tags and a refresh interval. Catalog feeds start with the saved edition; other feeds must connect successfully. Use **+** to edit, pause (Manual) or remove a feed.
+
+**Letters** is opt-in. Topics, stars and subscriptions match other supported feeds in the edition locally, at most once per day. A keyword watch is independent: it compares matching evidence from one source and can run without adding that feed to the reading list. These are heuristic leads, not verified conclusions. No cloud profile or external model is required.
+
+Static pages refresh while visible and online. Open the page served by `npm run companion` at `http://127.0.0.1:5174` for background refresh. The running process keeps schedules and latest results in memory while tabs are closed. Reopen the same browser profile to sync and compare; after a process restart, reopen to register schedules again. Stop the process to discard its queue. Browser storage is origin-specific.
+
+For optional local topic extraction, set `ROCHE_INTEREST_MODEL` to an installed model name when starting Companion, then opt in under **Letters**. Requires an already running local Ollama at `127.0.0.1:11434`. Only selected topics, starred titles and subscription tags are sent to this local service; its output can suggest interests, never supply evidence.
+
 ### Supported Open Standards
 
 | Format / Standard | Coordinate & Metadata Extraction | Custom Tagging |

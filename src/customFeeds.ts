@@ -17,6 +17,10 @@ export interface CustomSourceConfig {
   format: CustomFeedFormat;
   theme: ThemeId;
   tag: string;
+  tags?: string[];
+  refreshMinutes?: number;
+  addedAt?: string;
+  watchOnly?: boolean;
   publisherLocation?: CustomPublisherLocation;
   maxEvents: number;
   lastError?: string;
@@ -33,6 +37,7 @@ export interface OpmlEntry {
   name: string;
   url: string;
   tag: string;
+  tags?: string[];
 }
 
 export type FetchCustomErrorCode = 'invalid-url' | 'mixed-content' | 'timeout' | 'cors' | 'http' | 'parse' | 'companion';
@@ -45,6 +50,21 @@ export const CUSTOM_STORAGE_KEY = 'atlas-custom-sources-v1';
 export const MAX_OPML_BYTES = 512 * 1024;
 export const MAX_OPML_ENTRIES = 100;
 export const MAX_CUSTOM_SOURCES = 50;
+export const REFRESH_MINUTES = [0, 15, 60, 120, 360, 1440] as const;
+
+export function customSourceId(url: string): string {
+  const prefix = url.replace(/^https?:\/\//, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase().slice(0, 24);
+  const hash = Math.abs(url.split('').reduce((value, char) => (value * 31 + char.charCodeAt(0)) | 0, 7));
+  return `custom-${prefix}-${hash.toString(16).slice(0, 6)}`;
+}
+
+export function normalizeTags(value: string): string[] {
+  return [...new Set(value.split(/[,，]/).map(normalizeTag).filter(Boolean))].slice(0, 12);
+}
+
+function sourceTags(config: CustomSourceConfig): string[] {
+  return normalizeTags([config.tag, ...(config.tags ?? [])].join(','));
+}
 const MAX_FETCH_BYTES = 4 * 1024 * 1024;
 const TRACKING_PARAMS = new Set([
   'fbclid', 'gclid', 'dclid', 'mc_cid', 'mc_eid', '_hsenc', '_hsmi', 'igshid', 'ref_src', 'ref_url', 'cmpid',
@@ -251,8 +271,8 @@ export function parseBrowserFeed(
 ): { feedTitle: string; detectedFormat: CustomFeedFormat; sourceStatus: SourceStatus; events: NewsEvent[] } {
   const trimmed = text.trim();
   if (!trimmed) throw new Error('Feed response is empty.');
-  const tag = normalizeTag(config.tag);
-  const tags = tag ? [tag] : undefined;
+  const allTags = sourceTags(config);
+  const tags = allTags.length ? allTags : undefined;
   const pubLoc = publisherGeo(config);
   const maxEvents = Math.min(40, Math.max(1, config.maxEvents || 15));
   const looksJson = config.format === 'json-feed' || config.format === 'geojson' || config.format === 'eonet'
@@ -481,8 +501,8 @@ export function parseOpml(xml: string): OpmlEntry[] {
     const label = readAttr(attrs, 'title', 'text');
     if (xmlUrl && !seen.has(xmlUrl)) {
       seen.add(xmlUrl);
-      const tag = normalizeTag(folderStack[folderStack.length - 1] ?? readAttr(attrs, 'category'));
-      entries.push({ name: label || new URL(xmlUrl).hostname, url: xmlUrl, tag });
+      const tags = normalizeTags(readAttr(attrs, 'category') || folderStack[folderStack.length - 1] || '');
+      entries.push({ name: label || new URL(xmlUrl).hostname, url: xmlUrl, tag: tags[0] || '', ...(tags.length > 1 ? { tags } : {}) });
       if (entries.length >= MAX_OPML_ENTRIES) break;
     }
     if (!selfClosing) {
@@ -499,7 +519,8 @@ export function exportOpml(sources: readonly SourceStatus[], customConfigs: read
   for (const cfg of customConfigs) {
     if (seen.has(cfg.url)) continue;
     seen.add(cfg.url);
-    lines.push(`      <outline type="rss" text="${esc(cfg.name || cfg.url)}" title="${esc(cfg.name || cfg.url)}" xmlUrl="${esc(cfg.url)}"${cfg.tag ? ` category="${esc(cfg.tag)}"` : ''} />`);
+    const tags = sourceTags(cfg);
+    lines.push(`      <outline type="rss" text="${esc(cfg.name || cfg.url)}" title="${esc(cfg.name || cfg.url)}" xmlUrl="${esc(cfg.url)}"${tags.length ? ` category="${esc(tags.join(','))}"` : ''} />`);
   }
   for (const src of sources) {
     if (seen.has(src.url)) continue;
@@ -522,7 +543,10 @@ export function configToCatalogEntry(config: CustomSourceConfig): Record<string,
     maxEvents: config.maxEvents || 15,
     format: config.format === 'auto' ? 'feed' : config.format,
   };
-  if (config.tag) entry.tags = [config.tag];
+  const tags = sourceTags(config);
+  if (tags.length) entry.tags = tags;
+  if (config.refreshMinutes) entry.refreshMinutes = config.refreshMinutes;
+  if (config.watchOnly) entry.watchOnly = true;
   if (config.publisherLocation) {
     entry.publisherLocation = {
       ...config.publisherLocation,
@@ -578,7 +602,30 @@ export async function runWithConcurrency<T, R>(
   return results;
 }
 
+const feedRequests = new Map<string, Promise<void>>();
+
 export async function tryFetchCustomFeed(
+  config: CustomSourceConfig,
+  companionAvailable: boolean,
+  signal?: AbortSignal,
+  options?: { timeoutMs?: number },
+): Promise<FetchCustomResult> {
+  const prior = feedRequests.get(config.id);
+  let release!: () => void;
+  const done = new Promise<void>(resolve => { release = resolve; });
+  const turn = prior ? prior.then(() => done) : done;
+  feedRequests.set(config.id, turn);
+  try {
+    if (prior) await prior;
+    if (signal?.aborted) return { ok: false, corsBlocked: false, message: 'Request aborted.' };
+    return await fetchCustomFeed(config, companionAvailable, signal, options);
+  } finally {
+    release();
+    if (feedRequests.get(config.id) === turn) feedRequests.delete(config.id);
+  }
+}
+
+async function fetchCustomFeed(
   config: CustomSourceConfig,
   companionAvailable: boolean,
   signal?: AbortSignal,
@@ -607,10 +654,11 @@ export async function tryFetchCustomFeed(
       if (!res.ok || !data.ok || !data.source || !Array.isArray(data.events)) {
         return { ok: false, corsBlocked: false, errorCode: 'companion', message: data.error || `Companion HTTP ${res.status}` };
       }
+      const tags = sourceTags(normalized);
       return {
         ok: true,
         source: data.source,
-        events: data.events,
+        events: data.events.map(event => ({ ...event, tags: tags.length ? tags : undefined })),
         config: { ...normalized, name: data.source.name, url: data.discoveredUrl || normalized.url, lastError: undefined, lastAttemptedAt: new Date().toISOString() },
         discoveredUrl: data.discoveredUrl,
       };
@@ -686,6 +734,7 @@ export function updateCustomSourceMetadata(state: CustomFeedState, updated: Cust
   const { id, name, url, theme, tag } = updated;
   if (!state.configs.some(config => config.id === id)) return state;
   const publisher = publisherGeo(updated);
+  const tags = sourceTags(updated);
   return {
     configs: state.configs.map(config => config.id === id ? updated : config),
     sources: state.sources.map(source => source.id === id ? {
@@ -695,7 +744,7 @@ export function updateCustomSourceMetadata(state: CustomFeedState, updated: Cust
       ...event,
       theme,
       kind: tag || event.kind,
-      tags: tag ? [tag] : undefined,
+      tags: tags.length ? tags : undefined,
       sources: name ? event.sources.map(source => ({ ...source, name })) : event.sources,
       locations: [...event.locations.filter(place => place.relation !== 'publisher'), ...publisher],
     } : event),

@@ -359,7 +359,7 @@ export const ja: Messages = {
     aria: 'カスタムタグ絞り込み',
     all: '全タグ',
     prefix: '#',
-    comingSoon: 'カスタムタグ · v0.4.0 で公開予定',
+    mail: '星からの手紙を開く',
   },
   reading: {
     aria: '閲覧状態で絞り込み',
@@ -875,7 +875,7 @@ export const es: Messages = {
     aria: 'Etiquetas personalizadas',
     all: 'Todas',
     prefix: '#',
-    comingSoon: 'Etiquetas · Próximamente (v0.4.0)',
+    mail: 'Abrir una carta',
   },
   reading: {
     aria: 'Estado de lectura',
@@ -1391,7 +1391,7 @@ export const de: Messages = {
     aria: 'Eigene Tags',
     all: 'Alle Tags',
     prefix: '#',
-    comingSoon: 'Eigene Tags · Demnächst (v0.4.0)',
+    mail: 'Brief öffnen',
   },
   reading: {
     aria: 'Lesestatus',

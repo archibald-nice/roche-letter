@@ -3,14 +3,17 @@ import assert from 'node:assert/strict';
 import { validateSnapshot } from '../src/domain.ts';
 import {
   canonicalizeFeedUrl,
+  customSourceId,
   exportOpml,
   exportSourcesCatalog,
   isPrivateOrLanHost,
   MAX_OPML_BYTES,
   MAX_OPML_ENTRIES,
+  normalizeTags,
   parseBrowserFeed,
   parseOpml,
   runWithConcurrency,
+  tryFetchCustomFeed,
   updateCustomSourceMetadata,
 } from '../src/customFeeds.ts';
 
@@ -146,6 +149,38 @@ test('metadata edits update only the matching feed and preserve cached event and
   assert.equal(removed.events[0].sources[0].name, 'New title');
   assert.deepEqual(removed.events[0].locations, [eventPlace, subject]);
   assert.equal(updateCustomSourceMetadata(state, { ...updated, id: 'missing' }), state);
+});
+
+test('multiple tags survive parsing, metadata changes and OPML/catalog export', () => {
+  const tags = normalizeTags('climate， oceans,climate, , energy');
+  assert.deepEqual(tags, ['climate', 'oceans', 'energy']);
+  assert.equal(normalizeTags(Array.from({ length: 15 }, (_, i) => `tag${i}`).join(',')).length, 12);
+  assert.notEqual(customSourceId(baseConfig.url), customSourceId(`${baseConfig.url}/another`));
+  const config = { ...baseConfig, tags, refreshMinutes: 60, watchOnly: true };
+  const rss = '<rss><channel><title>Feed</title><item><title>Report</title><link>https://example.org/one</link><pubDate>2026-11-24</pubDate></item></channel></rss>';
+  const parsed = parseBrowserFeed(rss, config);
+  assert.deepEqual(parsed.events[0].tags, tags);
+  const next = updateCustomSourceMetadata({ configs: [config], sources: [parsed.sourceStatus], events: parsed.events }, { ...config, tag: 'energy', tags: ['energy', 'oceans'] });
+  assert.deepEqual(next.events[0].tags, ['energy', 'oceans']);
+  assert.deepEqual(parseOpml(exportOpml([], [config]))[0].tags, tags);
+  const entry = JSON.parse(exportSourcesCatalog([], [config]))[0];
+  assert.deepEqual(entry.tags, tags);
+  assert.equal(entry.refreshMinutes, 60);
+  assert.equal(entry.watchOnly, true);
+});
+
+test('companion results receive all configured tags locally', async () => {
+  const original = globalThis.fetch;
+  const config = { ...baseConfig, tags: ['climate', 'oceans'] };
+  const parsed = parseBrowserFeed('<rss><channel><item><title>Report</title><link>https://example.org/one</link><pubDate>2026-11-24</pubDate></item></channel></rss>', config);
+  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, source: parsed.sourceStatus, events: [{ ...parsed.events[0], tags: ['climate'] }] }), { status: 200 });
+  try {
+    const result = await tryFetchCustomFeed(config, true);
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.events[0].tags, ['climate', 'oceans']);
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 test('an absent structured coordinate does not become a zero-degree event location', () => {

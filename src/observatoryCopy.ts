@@ -1,0 +1,35 @@
+import type { Locale } from './i18n';
+
+const en = {
+  model: 'Let local Ollama learn topics from starred titles, interests and feed tags', modelError: 'Local model unavailable. Using local rules.',
+  title: 'Observatory', find: 'Find feeds', inbox: 'Letters', follow: 'Following',
+  hint: 'Paste a public article or feed link. We check this edition first, then contact the site if needed. Never paste private links.',
+  sample: 'Try a link from this edition', scanning: 'Looking for feeds…', invalid: 'Use a public HTTPS link without credentials.', empty: 'No supported feed found. Try the original publisher or a feed URL.', unavailable: 'Could not read this link. Check network or try the local Companion for sites that block direct access.',
+  article: 'Article in this edition', direct: 'Feed address', declared: 'Declared by the page', domain: 'Same website', related: 'Related topic · not corroboration',
+  subscribe: 'Follow this feed', watch: 'Track changes by keyword', query: 'Specific event or phrase', save: 'Add to my globe', saved: 'Saved on this device', existing: 'Already following', cached: 'Starts with this edition. Live refresh needs network access.',
+  explore: 'Discover new sources', privacy: 'Match topics, starred items and subscriptions on this device. At most one discovery per day, from this edition.',
+  none: 'No letters yet. Choose topics or star a story.', why: 'Interest match', before: 'Earlier', after: 'New evidence', stop: 'Stop tracking', mute: 'Mute source', clear: 'Reset interests and suggestions', back: 'Back', manage: 'Manage feeds', waiting: 'Waiting for matching evidence',
+  background: 'Companion refreshes while running, even with this tab closed.', syncError: 'Companion sync failed. Reconnect before closing this tab.',
+};
+export const observatoryCopy: Record<Locale, typeof en> = {
+  en,
+  'zh-CN': {
+    model: '允许本机 Ollama 根据收藏标题、兴趣与订阅标签学习主题', modelError: '本地模型不可用，使用本机规则。',
+    title: '观星', find: '投链寻源', inbox: '星际来信', follow: '我的追踪', hint: '粘贴公开文章或订阅链接。先查本期快照，未命中时再访问目标网站。请勿粘贴私人链接。', sample: '试用本期的一条链接', scanning: '正在寻找订阅入口…', invalid: '请使用不含凭据的公开 HTTPS 链接。', empty: '未发现支持的订阅入口，请换用原始发布页或订阅地址。', unavailable: '读取失败。请检查网络，跨域受限时可试用本地伴侣。',
+    article: '本期原文命中', direct: '订阅地址', declared: '网页声明的入口', domain: '同一网站', related: '主题相关 · 非交叉验证',
+    subscribe: '订阅整个信源', watch: '按关键词追踪事件变化', query: '具体事件名称或短语', save: '收录到我的星球', saved: '已保存在本机', existing: '已订阅', cached: '从本期快照开始，后续刷新需要联网。',
+    explore: '发现未订阅的信源', privacy: '在本机按主题、收藏和订阅匹配，每天至多从本期推荐一个新源。', none: '暂时没有来信。可选择兴趣主题或收藏文章。', why: '兴趣匹配', before: '此前的记录', after: '新证据', stop: '停止追踪', mute: '不再推荐此源', clear: '重置兴趣与推荐记录', back: '返回', manage: '管理信源', waiting: '等待匹配的证据', background: '本地伴侣运行期间，关闭页面后仍会刷新。', syncError: '伴侣同步失败，请重新连接后再关闭页面。',
+  },
+  ja: {
+    model: 'ローカル Ollama でお気に入りの題名・関心・購読タグから学習', modelError: 'ローカルモデルが使えないためルールで照合します。',
+    title: '観測所', find: '配信を探す', inbox: '星からの手紙', follow: '追跡中', hint: '公開記事やフィードのリンクを入力。今号にない場合はサイトに接続します。非公開リンクは不可。', sample: '今号の例を試す', scanning: '検索中…', invalid: '認証情報のない公開 HTTPS リンクを入力してください。', empty: '配信が見つかりません。発行元のフィードをお試しください。', unavailable: '接続できません。ネットワークやローカル Companion を確認してください。', article: '今号の記事', direct: 'フィード', declared: 'ページで宣言', domain: '同じサイト', related: '関連テーマ・裏付けではありません', subscribe: '配信を購読', watch: 'キーワードで変更を追跡', query: '出来事や語句', save: '地球に追加', saved: 'この端末に保存しました', existing: '購読済み', cached: '今号から開始。更新はオンラインのみ。', explore: '新しい配信元を発見', privacy: 'テーマ・お気に入り・購読を端末内で照合。今号から一日最大一件。', none: '手紙はありません。テーマを選ぶか、記事をお気に入りに。', why: '興味と一致', before: '以前', after: '新しい情報', stop: '追跡を停止', mute: '配信元をミュート', clear: '興味と提案をリセット', back: '戻る', manage: '配信を管理', waiting: '一致する情報を待っています', background: 'Companion 実行中はタブを閉じても更新します。', syncError: '同期できません。閉じる前に再接続してください。',
+  },
+  es: {
+    model: 'Usar Ollama local con títulos favoritos, intereses y etiquetas', modelError: 'Modelo no disponible. Se usan reglas locales.',
+    title: 'Observatorio', find: 'Buscar fuentes', inbox: 'Cartas', follow: 'Seguimiento', hint: 'Pega un enlace público. Si no está en esta edición, consultamos el sitio. No uses enlaces privados.', sample: 'Probar un enlace de esta edición', scanning: 'Buscando…', invalid: 'Usa un enlace HTTPS público sin credenciales.', empty: 'No se encontró un canal compatible. Prueba el enlace original.', unavailable: 'No se pudo leer. Revisa la red o usa Companion local.', article: 'Artículo de esta edición', direct: 'Canal', declared: 'Declarado en la página', domain: 'Mismo sitio', related: 'Tema relacionado · no verificado', subscribe: 'Suscribirme a la fuente', watch: 'Seguir cambios por palabra clave', query: 'Evento o frase', save: 'Añadir a mi globo', saved: 'Guardado en este dispositivo', existing: 'Ya suscrito', cached: 'Empieza con esta edición. Actualizar requiere conexión.', explore: 'Descubrir nuevas fuentes', privacy: 'Comparamos temas, favoritos y suscripciones en el dispositivo. Una sugerencia al día como máximo.', none: 'Sin cartas. Elige temas o marca un favorito.', why: 'Interés', before: 'Antes', after: 'Nuevos datos', stop: 'Dejar de seguir', mute: 'Silenciar fuente', clear: 'Restablecer intereses y sugerencias', back: 'Volver', manage: 'Gestionar fuentes', waiting: 'Esperando datos coincidentes', background: 'Companion actualiza incluso con la pestaña cerrada mientras esté en ejecución.', syncError: 'Error de sincronización. Vuelve a conectar antes de cerrar.',
+  },
+  de: {
+    model: 'Lokales Ollama mit Favoritentiteln, Interessen und Abo-Tags nutzen', modelError: 'Lokales Modell nicht verfügbar. Lokale Regeln aktiv.',
+    title: 'Sternwarte', find: 'Quellen suchen', inbox: 'Briefe', follow: 'Beobachtet', hint: 'Öffentlichen Link einfügen. Fehlt er in der Ausgabe, fragen wir die Website ab. Keine privaten Links.', sample: 'Beispiel dieser Ausgabe', scanning: 'Suche läuft…', invalid: 'Öffentlicher HTTPS-Link ohne Zugangsdaten erforderlich.', empty: 'Kein passender Feed. Bitte Originalquelle versuchen.', unavailable: 'Nicht erreichbar. Netzwerk prüfen oder lokalen Companion nutzen.', article: 'Artikel dieser Ausgabe', direct: 'Feed', declared: 'Von der Seite angegeben', domain: 'Gleiche Website', related: 'Ähnliches Thema · kein Beleg', subscribe: 'Quelle abonnieren', watch: 'Änderungen per Stichwort verfolgen', query: 'Ereignis oder Ausdruck', save: 'Zum Globus hinzufügen', saved: 'Auf diesem Gerät gespeichert', existing: 'Bereits abonniert', cached: 'Start mit dieser Ausgabe. Aktualisierung nur online.', explore: 'Neue Quellen entdecken', privacy: 'Themen, Favoriten und Abos werden lokal abgeglichen. Höchstens ein Vorschlag pro Tag.', none: 'Noch keine Briefe. Themen wählen oder Artikel merken.', why: 'Interesse', before: 'Bisher', after: 'Neue Belege', stop: 'Nicht mehr verfolgen', mute: 'Quelle stummschalten', clear: 'Interessen und Empfehlungen zurücksetzen', back: 'Zurück', manage: 'Quellen verwalten', waiting: 'Warte auf passende Belege', background: 'Solange Companion läuft, aktualisiert er auch bei geschlossenem Tab.', syncError: 'Synchronisierung fehlgeschlagen. Vor dem Schließen erneut verbinden.',
+  },
+};

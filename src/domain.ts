@@ -68,6 +68,7 @@ export interface Snapshot {
 
 export interface SceneState {
   events: readonly NewsEvent[];
+  unread: ReadonlySet<string>;
   layout: Layout;
   selectedId: string | null;
   reducedMotion: boolean;

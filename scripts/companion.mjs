@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalizeUrl, discoverFeedUrl, parseSource } from './adapters.mjs';
+import { createFeedPool } from './feed-pool.mjs';
+import { inferInterests } from './local-interests.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const HOST = '127.0.0.1';
@@ -75,6 +77,7 @@ export async function fetchSafePublicText(rawUrl, options = {}) {
   const lookupFn = options.lookup ?? dns.lookup;
   const timeoutMs = options.timeoutMs ?? COMPANION_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? MAX_FEED_BYTES;
+  if (options.validateUrl) options.validateUrl(rawUrl);
   let currentUrl = await assertSafePublicUrl(rawUrl, lookupFn);
   const deadline = AbortSignal.timeout(timeoutMs);
 
@@ -91,8 +94,9 @@ export async function fetchSafePublicText(rawUrl, options = {}) {
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers?.get?.('location');
       if (!location) throw new Error(`HTTP ${response.status} 重定向缺少目标地址。`);
-      if (hop >= MAX_REDIRECTS) throw new Error('重定向次数过多，已拦截。');
+      if (hop >= (options.maxRedirects ?? MAX_REDIRECTS)) throw new Error('重定向次数过多，已拦截。');
       const nextUrl = new URL(location, currentUrl).href;
+      if (options.validateUrl) options.validateUrl(nextUrl);
       currentUrl = await assertSafePublicUrl(nextUrl, lookupFn);
       continue;
     }
@@ -179,7 +183,8 @@ export async function resolveAndParseFeed(payload, deps = {}) {
   const host = new URL(targetUrl).hostname;
   const name = (typeof payload?.name === 'string' && payload.name.trim()) || host;
   const theme = ['earth', 'economy', 'ai', 'space'].includes(payload?.theme) ? payload.theme : 'earth';
-  const tags = typeof payload?.tag === 'string' && payload.tag.trim() ? [payload.tag.trim().slice(0, 32)] : [];
+  const tags = [...new Set([payload?.tag, ...(Array.isArray(payload?.tags) ? payload.tags : [])]
+    .filter(tag => typeof tag === 'string' && tag.trim()).map(tag => tag.trim().slice(0, 32)))].slice(0, 12);
   const pub = payload?.publisherLocation;
   const publisherLocation = pub && typeof pub.label === 'string' && pub.label.trim()
     && Number.isFinite(Number(pub.lat)) && Math.abs(Number(pub.lat)) <= 90
@@ -221,6 +226,7 @@ export async function resolveAndParseFeed(payload, deps = {}) {
       sources: event.sources.map(source => ({ ...source, name })),
     };
   });
+  if (!events.length) throw new Error('未找到可读取的条目。');
   const now = new Date().toISOString();
   const source = {
     id: definition.id,
@@ -237,19 +243,41 @@ export async function resolveAndParseFeed(payload, deps = {}) {
   return { ok: true, discoveredUrl, format: resolvedFormat, feedTitle: name, source, events };
 }
 
+export function validateDiscoveryUrl(raw) {
+  const url = new URL(raw);
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.href.length > 2048
+    || net.isIP(url.hostname.replace(/^\[|\]$/g, '')) || !url.hostname.includes('.')
+    || /\.(?:local|localhost|internal|lan|test|invalid)$/i.test(url.hostname)) throw new Error('不允许的发现地址。');
+  for (const key of url.searchParams.keys()) {
+    if (/(?:^|[_-])(token|secret|password|passwd|api[_-]?key|access[_-]?key|auth|signature|credential|session|jwt)(?:$|[_-])/i.test(key)
+      || /^(?:key|code|sig)$/i.test(key)) throw new Error('不允许包含凭据的发现地址。');
+  }
+}
+
+export async function discoverPublicText(raw, options = {}) {
+  return fetchSafePublicText(raw, { ...options, validateUrl: validateDiscoveryUrl, maxRedirects: 0, maxBytes: 1024 * 1024, timeoutMs: 7500 });
+}
+
 function sendJson(res, status, data) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(data));
 }
 
 if (import.meta.main) {
+  const pool = createFeedPool(resolveAndParseFeed);
+  setInterval(pool.tick, 15_000).unref();
   const server = http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url || '/', `http://${HOST}:${PORT}`);
-      if (req.method === 'GET' && url.pathname === '/api/atlas-companion/health') {
-        return sendJson(res, 200, { ok: true, mode: 'companion', version: 1 });
+      const origin = `http://${HOST}:${PORT}`;
+      if (req.headers.host !== `${HOST}:${PORT}` || (req.method === 'POST' &&
+        (req.headers.origin !== origin || !/^application\/json\b/i.test(req.headers['content-type'] ?? '')))) {
+        return sendJson(res, 403, { ok: false });
       }
-      if (req.method === 'POST' && url.pathname === '/api/atlas-companion/fetch') {
+      const url = new URL(req.url || '/', origin);
+      if (req.method === 'GET' && url.pathname === '/api/atlas-companion/health') {
+        return sendJson(res, 200, { ok: true, mode: 'companion', version: 2, interests: !!process.env.ROCHE_INTEREST_MODEL });
+      }
+      if (req.method === 'POST' && /^\/api\/atlas-companion\/(schedule|discover|fetch|interests)$/.test(url.pathname)) {
         let size = 0;
         const chunks = [];
         for await (const chunk of req) {
@@ -258,6 +286,16 @@ if (import.meta.main) {
           chunks.push(chunk);
         }
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (url.pathname.endsWith('/schedule')) return sendJson(res, 200, { ok: true, changes: pool.sync(body) });
+        if (url.pathname.endsWith('/interests')) {
+          const topics = await inferInterests(body.samples, process.env.ROCHE_INTEREST_MODEL);
+          return sendJson(res, 200, { ok: true, topics });
+        }
+        if (url.pathname.endsWith('/discover')) {
+          const text = await discoverPublicText(body.url);
+          res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
+          return res.end(text);
+        }
         const result = await resolveAndParseFeed(body);
         return sendJson(res, 200, result);
       }
