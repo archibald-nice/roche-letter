@@ -8,7 +8,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/roche-letter/)
 [![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
-[![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](../../LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-5c919c?style=flat-square)](../../LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](../../package.json)
 [![Bundle](https://img.shields.io/badge/Offline%20Bundle-~1.9%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
@@ -159,6 +159,6 @@ npm test
 
 ## ライセンスと境界
 
-- **コード:** ファーストパーティのソースコードは [**Apache-2.0**](../../LICENSE) ライセンスです。
+- **コード:** ファーストパーティのソースコードは [**AGPL-3.0**](../../LICENSE) ライセンスです。
 - **地図ジオメトリ:** 同梱の国境・海岸線データは [**Natural Earth**](../../THIRD_PARTY_NOTICES.txt)（パブリックドメイン）に由来します。
 - **コンテンツの権利:** 各フィードのタイトル・要約・リンクは各発行元の利用規約に従います。サードパーティフィードを公開再配布する前に必ず [`docs/PUBLICATION.md`](../PUBLICATION.md) をご確認ください。

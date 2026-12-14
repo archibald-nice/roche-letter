@@ -1368,7 +1368,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <Observatory locale={locale} contentLang={contentLang} snapshot={snapshot} custom={customState} companion={companionAvailable} refresh={feedRefresh}
         modelAvailable={modelAvailable} modelFailed={modelFailed} delivery={delivery}
         mail={mail} setMail={setMail} initial={observing} stars={starredIds} onStar={starEvent}
-        onSave={saveCustomFeed} onEdit={saveCustomMetadata} onRemove={removeCustomFeed} onOpenEvent={openObservation} onOpenWaitlist={openWaitlist}>
+        onSave={saveCustomFeed} onEdit={saveCustomMetadata} onRemove={removeCustomFeed} onOpenEvent={openObservation} onOpenWaitlist={openWaitlist} demoPreview={Boolean(waitlistTarget)}>
         <SourceStudio locale={locale} companionAvailable={companionAvailable} allSources={activeSnapshot.sources} customState={customState}
           onSaveFeed={(config, source, events) => {
             const accepted = catalogResult(config, { source, events });

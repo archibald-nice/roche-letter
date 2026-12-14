@@ -1,10 +1,10 @@
 # Atlas 公开发行边界
 
-**Atlas 第一方源码已以 Apache-2.0 开源，但第三方信源内容仍受各自发布方条款约束。** `npm run release -- export` 用于生成经严格筛查、默认封闭（fail-closed）的 6 源对外审阅候选（[`scripts/public-content.mjs`](../scripts/public-content.mjs)），不会自动对外发布，也不构成第三方内容的再分发授权。
+**Atlas 第一方源码已以 AGPL-3.0 开源，但第三方信源内容仍受各自发布方条款约束。** `npm run release -- export` 用于生成经严格筛查、默认封闭（fail-closed）的 6 源对外审阅候选（[`scripts/public-content.mjs`](../scripts/public-content.mjs)），不会自动对外发布，也不构成第三方内容的再分发授权。
 
 ## 代码和数据不是一种许可
 
-- [项目声明](../package.json) 当前为 `private: false`、`license: "Apache-2.0"`，**仅适用于经筛查的第一方代码**：允许商业使用并提供明确的专利条款，不授权产品品牌、第三方依赖、信源内容、快照或私有编辑材料。
+- [项目声明](../package.json) 当前为 `private: false`、`license: "AGPL-3.0-only"`，**仅适用于经筛查的第一方代码**：适用网络强传染条款（修改并对外提供网络服务须公开对应源码），且不授权产品品牌、第三方依赖、信源内容、快照或私有编辑材料。
 - **保持公开仓库清洁：** 本公开仓库从干净的开源历史起步；个人私有信源、本地快照、审阅草稿与验证截图（`local/`、`releases/`、`verification/`、`*.local.*`）严禁提交进 Git。向 [`scripts/sources.json`](../scripts/sources.json) 或 [`presets/public-demo.sources.json`](../presets/public-demo.sources.json) 新增公开信源前须先核查分发条款；选择代码许可证不代表批准发布数据。
 
 ## 能进入免费候选的内容

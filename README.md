@@ -10,7 +10,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/roche-letter/)
 [![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
-[![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-5c919c?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
 [![Bundle](https://img.shields.io/badge/Offline%20Bundle-~2.3%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
@@ -175,6 +175,6 @@ Build-time LLM enrichment defaults to `LLM_MODE=backfill`, which only fills conc
 
 ## License & Boundaries
 
-- **Code:** First-party source code is licensed under [**Apache-2.0**](LICENSE).
+- **Code:** First-party source code is licensed under [**AGPL-3.0**](LICENSE).
 - **Map Geometry:** Bundled country & coastline shapes derive from [**Natural Earth**](THIRD_PARTY_NOTICES.txt) (public domain).
 - **Content Rights:** Feed titles, summaries, and links remain subject to their respective publishers' terms; see [`docs/PUBLICATION.md`](docs/PUBLICATION.md) before redistributing third-party feeds publicly.

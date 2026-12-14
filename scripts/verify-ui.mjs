@@ -919,10 +919,21 @@ async function run() {
     assert.equal(await page.locator('.footnote .snapshot-badge').count(), 1, 'Snapshot badge should render in .footnote');
     const observe = page.locator('.observe-trigger');
     await observe.click();
-    await page.locator('.observe-input input').fill('https://localhost/private');
-    await page.locator('.observe-input button').click();
-    await page.locator('.observatory [role=alert]').waitFor();
-    await page.keyboard.press('Escape');
+    if (officialDemo) {
+      await page.waitForSelector('.observatory-demo-gate');
+      assert.equal(await page.locator('.observatory form, .observatory input, .observatory select, .studio-form').count(), 0, 'Official demo Observatory must disable interactive forms');
+      assert.equal(await page.locator('.observatory-demo-repo a[href="https://github.com/archibald-nice/roche-letter"]').count(), 1);
+      await verifyModalNoOverflow(page, 'desktop-observatory-demo');
+      await page.locator('.observatory-demo-gate .observe-primary').click();
+      await page.waitForSelector('.waitlist-form input[type=email]');
+      assert.equal(await page.locator('.modal--observe').count(), 0, 'Observatory waitlist button should close Observatory and open waitlist');
+      await page.keyboard.press('Escape');
+    } else {
+      await page.locator('.observe-input input').fill('https://localhost/private');
+      await page.locator('.observe-input button').click();
+      await page.locator('.observatory [role=alert]').waitFor();
+      await page.keyboard.press('Escape');
+    }
 
     const globalNodesCount = Number(await page.locator('canvas[data-ready="true"]').getAttribute('data-global-nodes'));
     if (globalNodesCount >= 2) {
@@ -1210,31 +1221,26 @@ async function run() {
     }
 
     // Source Studio: 6 built-in presets, persistent right-side deck & invariant width across all 3 tabs
-    await openStudio(page);
-    assert.equal(await page.locator('.studio-main-card').count(), 1, 'Expected Source Studio main card');
-    assert.equal(await page.locator('.studio-side-card').count(), 1, 'Expected independent right-side custom list card');
-    assert.equal(await page.locator('.studio-tabs button').count(), 3, 'Expected 3 studio tabs');
-    assert.equal(await page.locator('.studio-presets button').count(), 6, 'Expected 6 built-in presets');
-    const studioWidths = [];
-    for (let tabIdx = 0; tabIdx < 3; tabIdx += 1) {
-      await page.locator('.studio-tabs button').nth(tabIdx).click();
-      assert.equal(await page.locator('.studio-side-card').count(), 1, `Right-side deck should remain visible on studio tab ${tabIdx}`);
-      const box = await page.locator('.studio-main-card').boundingBox();
-      assert.ok(box, `Studio main card measurable on tab ${tabIdx}`);
-      studioWidths.push(box.width);
-    }
-    assert.ok(Math.max(...studioWidths) - Math.min(...studioWidths) <= 1, `Source Studio main width drifted across tabs: ${studioWidths.join(', ')}`);
-    const studioWaitlist = page.locator('.studio-cloud-card button');
-    assert.equal(await studioWaitlist.count(), Number(officialDemo), 'Only the official demo shows the Source Studio waitlist');
-    if (officialDemo) {
-      await studioWaitlist.click();
-      await page.waitForSelector('.waitlist-form input[type=email]');
-      assert.equal(await page.locator('.modal--observe').count(), 0, 'Source Studio must close when the waitlist opens');
-      await page.keyboard.press('Escape');
+    if (!officialDemo) {
       await openStudio(page);
+      assert.equal(await page.locator('.studio-main-card').count(), 1, 'Expected Source Studio main card');
+      assert.equal(await page.locator('.studio-side-card').count(), 1, 'Expected independent right-side custom list card');
+      assert.equal(await page.locator('.studio-tabs button').count(), 3, 'Expected 3 studio tabs');
+      assert.equal(await page.locator('.studio-presets button').count(), 6, 'Expected 6 built-in presets');
+      const studioWidths = [];
+      for (let tabIdx = 0; tabIdx < 3; tabIdx += 1) {
+        await page.locator('.studio-tabs button').nth(tabIdx).click();
+        assert.equal(await page.locator('.studio-side-card').count(), 1, `Right-side deck should remain visible on studio tab ${tabIdx}`);
+        const box = await page.locator('.studio-main-card').boundingBox();
+        assert.ok(box, `Studio main card measurable on tab ${tabIdx}`);
+        studioWidths.push(box.width);
+      }
+      assert.ok(Math.max(...studioWidths) - Math.min(...studioWidths) <= 1, `Source Studio main width drifted across tabs: ${studioWidths.join(', ')}`);
+      const studioWaitlist = page.locator('.studio-cloud-card button');
+      assert.equal(await studioWaitlist.count(), 0, 'Standard build must not show the Source Studio waitlist');
+      await page.locator('.studio-tabs button').nth(0).click();
+      await verifyModalNoOverflow(page, 'desktop-studio');
     }
-    await page.locator('.studio-tabs button').nth(0).click();
-    await verifyModalNoOverflow(page, 'desktop-studio');
 
     await page.evaluate(() => {
       localStorage.setItem('atlas-custom-sources-v1', JSON.stringify({
@@ -1248,40 +1254,42 @@ async function run() {
     await page2.goto(`${targetUrl}#board=tech&layout=themes`, { waitUntil: 'domcontentloaded' });
     await page2.waitForSelector('.app[data-board="tech"][data-layout="themes"]');
     await page2.waitForSelector('canvas[data-ready="true"]');
-    await openStudio(page2);
-    await page2.waitForSelector('.studio-custom-list li');
-    assert.equal(await page2.locator('.studio-custom-list header button').count(), 1, 'Expected Refresh All button');
-    await page2.locator('.studio-item-actions button').first().click();
-    await page2.locator('.studio-form input[type="text"]').first().fill('QA Feed Renamed');
-    await page2.locator('.studio-checkbox input').check();
-    await page2.locator('.studio-row--3 input[type=text]').fill('QA publisher');
-    await page2.locator('.studio-row--3 input[type=number]').first().fill('12.3');
-    await page2.locator('.studio-row--3 input[type=number]').last().fill('45.6');
-    await page2.locator('.studio-form .studio-actions button').nth(1).click();
-    assert.equal((await page2.locator('.studio-custom-list li strong').first().textContent())?.trim(), 'QA Feed Renamed');
-    const savedFeeds = () => page2.evaluate(() => JSON.parse(localStorage.getItem('atlas-custom-sources-v1')));
-    const publisher = (await savedFeeds()).events[0].locations.find(loc => loc.relation === 'publisher');
-    assert.deepEqual([publisher.label, publisher.lat, publisher.lon], ['QA publisher', 12.3, 45.6]);
-    await page2.locator('#studio-tab-opml').click();
-    await page2.locator('.studio-textarea').fill('<opml version="2.0"><body><outline text="Orbit OPML" xmlUrl="https://example.org/orbit.xml"/></body></opml>');
-    await page2.locator('#studio-panel-opml .studio-actions button').last().click();
-    await page2.locator('.studio-opml-preview input').first().check();
-    await page2.locator('.studio-opml-preview .subtle-button').click();
-    const imported = page2.locator('.studio-custom-list li').filter({ hasText: 'Orbit OPML' });
-    await imported.waitFor();
-    await page2.locator('#studio-tab-export').click();
-    for (const [index, filename] of ['sources.json', 'atlas-feeds.opml'].entries()) {
-      const download = page2.waitForEvent('download');
-      await page2.locator('#studio-panel-export .studio-actions button').nth(index).click();
-      const file = await download;
-      assert.equal(file.suggestedFilename(), filename);
-      assert.match(await fsp.readFile(await file.path(), 'utf8'), /example.org\/orbit.xml/);
+    if (!officialDemo) {
+      await openStudio(page2);
+      await page2.waitForSelector('.studio-custom-list li');
+      assert.equal(await page2.locator('.studio-custom-list header button').count(), 1, 'Expected Refresh All button');
+      await page2.locator('.studio-item-actions button').first().click();
+      await page2.locator('.studio-form input[type="text"]').first().fill('QA Feed Renamed');
+      await page2.locator('.studio-checkbox input').check();
+      await page2.locator('.studio-row--3 input[type=text]').fill('QA publisher');
+      await page2.locator('.studio-row--3 input[type=number]').first().fill('12.3');
+      await page2.locator('.studio-row--3 input[type=number]').last().fill('45.6');
+      await page2.locator('.studio-form .studio-actions button').nth(1).click();
+      assert.equal((await page2.locator('.studio-custom-list li strong').first().textContent())?.trim(), 'QA Feed Renamed');
+      const savedFeeds = () => page2.evaluate(() => JSON.parse(localStorage.getItem('atlas-custom-sources-v1')));
+      const publisher = (await savedFeeds()).events[0].locations.find(loc => loc.relation === 'publisher');
+      assert.deepEqual([publisher.label, publisher.lat, publisher.lon], ['QA publisher', 12.3, 45.6]);
+      await page2.locator('#studio-tab-opml').click();
+      await page2.locator('.studio-textarea').fill('<opml version="2.0"><body><outline text="Orbit OPML" xmlUrl="https://example.org/orbit.xml"/></body></opml>');
+      await page2.locator('#studio-panel-opml .studio-actions button').last().click();
+      await page2.locator('.studio-opml-preview input').first().check();
+      await page2.locator('.studio-opml-preview .subtle-button').click();
+      const imported = page2.locator('.studio-custom-list li').filter({ hasText: 'Orbit OPML' });
+      await imported.waitFor();
+      await page2.locator('#studio-tab-export').click();
+      for (const [index, filename] of ['sources.json', 'atlas-feeds.opml'].entries()) {
+        const download = page2.waitForEvent('download');
+        await page2.locator('#studio-panel-export .studio-actions button').nth(index).click();
+        const file = await download;
+        assert.equal(file.suggestedFilename(), filename);
+        assert.match(await fsp.readFile(await file.path(), 'utf8'), /example.org\/orbit.xml/);
+      }
+      await imported.locator('.studio-item-actions button').last().click();
+      assert.equal((await savedFeeds()).configs.length, 1);
     }
-    await imported.locator('.studio-item-actions button').last().click();
-    assert.equal((await savedFeeds()).configs.length, 1);
     assert.equal(await page2.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Desktop 1440x900 horizontal overflow');
     await verifySceneControlsLayout(page2);
-    await page2.keyboard.press('Escape');
+    if (!officialDemo) await page2.keyboard.press('Escape');
     for (const loc of ['en', 'ja', 'es', 'de']) {
       await page2.locator('.lang-hub-trigger').click();
       await page2.locator(`.lang-hub-popover [role="option"][data-value="${loc}"]`).click();
@@ -1548,20 +1556,31 @@ async function run() {
       }));
     });
     await mobileStudioPage.reload({ waitUntil: 'domcontentloaded' });
-    await openStudio(mobileStudioPage);
-    const mobileHeadingFont = await mobileStudioPage.locator('.modal--observe .modal-heading h2').evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
-    assert.ok(mobileHeadingFont <= 18, `Mobile modal heading should stay compact <= 18px, got ${mobileHeadingFont}`);
-    assert.equal((await mobileStudioPage.locator('.studio-error-badge').first().textContent())?.trim(), '!', 'Failed custom source should render red ! badge');
-    await mobileStudioPage.locator('.studio-form input[type="url"]').fill('https://feeds.example.org/another/extremely/long/feed/endpoint/with/query?token=abcdef1234567890');
-    await mobileStudioPage.locator('.studio-checkbox input[type="checkbox"]').check();
-    for (let tabIdx = 0; tabIdx < 3; tabIdx += 1) {
-      await mobileStudioPage.locator('.studio-tabs button').nth(tabIdx).click();
-      await verifyModalNoOverflow(mobileStudioPage, `mobile-studio-tab-${tabIdx}`);
+    if (officialDemo) {
+      await mobileStudioPage.locator('.observe-trigger').click();
+      await mobileStudioPage.waitForSelector('.observatory-demo-gate');
+      const mobileHeadingFont = await mobileStudioPage.locator('.modal--observe .modal-heading h2').evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+      assert.ok(mobileHeadingFont <= 18, `Mobile modal heading should stay compact <= 18px, got ${mobileHeadingFont}`);
+      assert.equal(await mobileStudioPage.locator('.observatory form, .observatory input, .observatory select, .studio-form').count(), 0, 'Official demo mobile Observatory must disable interactive forms');
+      await verifyModalNoOverflow(mobileStudioPage, 'mobile-observatory-demo');
+      await mobileStudioPage.keyboard.press('Escape');
+      assert.equal(await mobileStudioPage.locator('.modal--observe').count(), 0, 'Escape should close mobile demo Observatory');
+    } else {
+      await openStudio(mobileStudioPage);
+      const mobileHeadingFont = await mobileStudioPage.locator('.modal--observe .modal-heading h2').evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+      assert.ok(mobileHeadingFont <= 18, `Mobile modal heading should stay compact <= 18px, got ${mobileHeadingFont}`);
+      assert.equal((await mobileStudioPage.locator('.studio-error-badge').first().textContent())?.trim(), '!', 'Failed custom source should render red ! badge');
+      await mobileStudioPage.locator('.studio-form input[type="url"]').fill('https://feeds.example.org/another/extremely/long/feed/endpoint/with/query?token=abcdef1234567890');
+      await mobileStudioPage.locator('.studio-checkbox input[type="checkbox"]').check();
+      for (let tabIdx = 0; tabIdx < 3; tabIdx += 1) {
+        await mobileStudioPage.locator('.studio-tabs button').nth(tabIdx).click();
+        await verifyModalNoOverflow(mobileStudioPage, `mobile-studio-tab-${tabIdx}`);
+      }
+      assert.equal(await mobileStudioPage.locator('.studio-cloud-card button').count(), 0, 'Standard build must not show the mobile Source Studio waitlist');
+      assert.equal(await mobileStudioPage.locator('.studio-dev-details').getAttribute('open'), null, 'Developer self-host details should start collapsed');
+      await mobileStudioPage.keyboard.press('Escape');
+      assert.equal(await mobileStudioPage.locator('.modal--observe').count(), 0, 'Escape should close mobile Source Studio');
     }
-    assert.equal(await mobileStudioPage.locator('.studio-cloud-card button').count(), Number(officialDemo), 'Only the official demo shows the mobile Source Studio waitlist');
-    assert.equal(await mobileStudioPage.locator('.studio-dev-details').getAttribute('open'), null, 'Developer self-host details should start collapsed');
-    await mobileStudioPage.keyboard.press('Escape');
-    assert.equal(await mobileStudioPage.locator('.modal--observe').count(), 0, 'Escape should close mobile Source Studio');
     await mobile.context.close();
 
     // 3. Small iPhone 375x667 offline QA (unobstructed globe + drawer toggle)
@@ -1695,64 +1714,85 @@ async function run() {
     await observatory.context.setOffline(true);
     const sky = await observatory.openPage('observatory');
     await sky.goto(targetUrl, { waitUntil: 'domcontentloaded' });
-    for (const [width, height] of [[1440, 900], [390, 844], [375, 667]]) {
-      await sky.setViewportSize({ width, height });
-      for (const locale of ['en', 'zh-CN', 'ja', 'es', 'de']) {
-        await sky.locator('.lang-hub-trigger').tap();
-        await sky.locator(`.lang-hub-popover [role="option"][data-value="${locale}"]`).tap();
-        await sky.keyboard.press('Escape');
-        await verifyTopbarNoOverlap(sky, `${width}-${locale}`);
-        const box = await sky.locator('.observe-trigger').boundingBox();
-        assert.ok(box && box.width >= 36 && box.height >= 36 && box.y >= 0 && box.x + box.width <= width);
-        await sky.locator('.observe-trigger').tap();
-        assert.equal(await sky.locator('.observe-example').count(), 2);
-        await sky.locator('.observe-example').nth(locale === 'ja' ? 1 : 0).tap();
-        await sky.locator('.observe-input button').tap();
-        await sky.locator('.observe-results button[aria-pressed=true]').waitFor();
-        await verifyModalNoOverflow(sky, `observatory-${width}-${locale}`);
-        assert.equal(await sky.locator('.modal--observe').evaluate(el => getComputedStyle(el).touchAction), 'pan-y');
-        await sky.locator('.observe-manual').tap();
-        await sky.waitForSelector('.studio-form');
-        await verifyModalNoOverflow(sky, 'manage-' + width + '-' + locale);
-        await sky.locator('[data-tab=follow]').tap();
-        await sky.locator('.observatory .observe-primary').tap();
-        await sky.locator('.observe-input').waitFor();
-        await sky.keyboard.press('Escape');
+    if (officialDemo) {
+      for (const [width, height] of [[1440, 900], [390, 844], [375, 667]]) {
+        await sky.setViewportSize({ width, height });
+        for (const locale of ['en', 'zh-CN', 'ja', 'es', 'de']) {
+          await sky.locator('.lang-hub-trigger').tap();
+          await sky.locator(`.lang-hub-popover [role="option"][data-value="${locale}"]`).tap();
+          await sky.keyboard.press('Escape');
+          await verifyTopbarNoOverlap(sky, `${width}-${locale}`);
+          const box = await sky.locator('.observe-trigger').boundingBox();
+          assert.ok(box && box.width >= 36 && box.height >= 36 && box.y >= 0 && box.x + box.width <= width);
+          await sky.locator('.observe-trigger').tap();
+          await sky.waitForSelector('.observatory-demo-gate');
+          assert.equal(await sky.locator('.observatory form, .observatory input, .observatory select, .studio-form').count(), 0);
+          await verifyModalNoOverflow(sky, `observatory-demo-${width}-${locale}`);
+          await sky.keyboard.press('Escape');
+          assert.equal(await sky.locator('.modal--observe').count(), 0);
+        }
       }
+      await observatory.context.close();
+    } else {
+      for (const [width, height] of [[1440, 900], [390, 844], [375, 667]]) {
+        await sky.setViewportSize({ width, height });
+        for (const locale of ['en', 'zh-CN', 'ja', 'es', 'de']) {
+          await sky.locator('.lang-hub-trigger').tap();
+          await sky.locator(`.lang-hub-popover [role="option"][data-value="${locale}"]`).tap();
+          await sky.keyboard.press('Escape');
+          await verifyTopbarNoOverlap(sky, `${width}-${locale}`);
+          const box = await sky.locator('.observe-trigger').boundingBox();
+          assert.ok(box && box.width >= 36 && box.height >= 36 && box.y >= 0 && box.x + box.width <= width);
+          await sky.locator('.observe-trigger').tap();
+          assert.equal(await sky.locator('.observe-example').count(), 2);
+          await sky.locator('.observe-example').nth(locale === 'ja' ? 1 : 0).tap();
+          await sky.locator('.observe-input button').tap();
+          await sky.locator('.observe-results button[aria-pressed=true]').waitFor();
+          await verifyModalNoOverflow(sky, `observatory-${width}-${locale}`);
+          assert.equal(await sky.locator('.modal--observe').evaluate(el => getComputedStyle(el).touchAction), 'pan-y');
+          await sky.locator('.observe-manual').tap();
+          await sky.waitForSelector('.studio-form');
+          await verifyModalNoOverflow(sky, 'manage-' + width + '-' + locale);
+          await sky.locator('[data-tab=follow]').tap();
+          await sky.locator('.observatory .observe-primary').tap();
+          await sky.locator('.observe-input').waitFor();
+          await sky.keyboard.press('Escape');
+        }
+      }
+      await sky.locator('.observe-trigger').tap();
+      await sky.locator('.observe-example').first().tap();
+      await sky.locator('.observe-input button').tap();
+      await sky.locator('.observe-tags input').fill('field, oceans');
+      await sky.locator('.observe-settings .atlas-select-trigger').last().tap();
+      await sky.locator('.observe-settings .atlas-select-option[data-value="120"]').tap();
+      await sky.locator('.observe-settings .observe-check input').last().check();
+      await sky.locator('.observe-query').fill('Pacific');
+      await sky.locator('.observe-settings button.observe-primary').tap();
+      await sky.locator('.observe-saved .observe-open').tap();
+      await sky.locator('.reader .source-link').first().waitFor();
+      await sky.keyboard.press('Escape');
+      await sky.locator('.observe-trigger').tap();
+      await sky.locator('[data-tab=follow]').tap();
+      assert.equal(await sky.locator('.observe-watch strong').textContent(), 'Pacific');
+      await sky.locator('.observe-watch .observe-stop').tap();
+      await sky.locator('[data-tab=inbox]').tap();
+      await sky.locator('.observe-check input').check();
+      await sky.locator('.letter-row').first().tap();
+      await sky.locator('.open-letter .letter-evidence a').first().waitFor();
+      await sky.locator('.letter-actions .observe-primary').tap();
+      await sky.locator('.observe-settings button.observe-primary').tap();
+      await sky.locator('.observe-saved').waitFor();
+      await sky.reload({ waitUntil: 'domcontentloaded' });
+      await sky.locator('.rail-toggle').tap();
+      await sky.locator('.tag-filter-bar button').filter({ hasText: '#oceans' }).tap();
+      assert.ok(await sky.locator('.event-row').count() > 0);
+      await observatory.context.close();
+      for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+        await verifyGroupedLetters(browser, targetUrl, errors, blockedRequests, viewport);
+      }
+      await verifyFeedChecks(browser, targetUrl, errors, blockedRequests);
+      await verifyCatalogDelivery(browser, targetUrl, errors, blockedRequests);
     }
-    await sky.locator('.observe-trigger').tap();
-    await sky.locator('.observe-example').first().tap();
-    await sky.locator('.observe-input button').tap();
-    await sky.locator('.observe-tags input').fill('field, oceans');
-    await sky.locator('.observe-settings .atlas-select-trigger').last().tap();
-    await sky.locator('.observe-settings .atlas-select-option[data-value="120"]').tap();
-    await sky.locator('.observe-settings .observe-check input').last().check();
-    await sky.locator('.observe-query').fill('Pacific');
-    await sky.locator('.observe-settings button.observe-primary').tap();
-    await sky.locator('.observe-saved .observe-open').tap();
-    await sky.locator('.reader .source-link').first().waitFor();
-    await sky.keyboard.press('Escape');
-    await sky.locator('.observe-trigger').tap();
-    await sky.locator('[data-tab=follow]').tap();
-    assert.equal(await sky.locator('.observe-watch strong').textContent(), 'Pacific');
-    await sky.locator('.observe-watch .observe-stop').tap();
-    await sky.locator('[data-tab=inbox]').tap();
-    await sky.locator('.observe-check input').check();
-    await sky.locator('.letter-row').first().tap();
-    await sky.locator('.open-letter .letter-evidence a').first().waitFor();
-    await sky.locator('.letter-actions .observe-primary').tap();
-    await sky.locator('.observe-settings button.observe-primary').tap();
-    await sky.locator('.observe-saved').waitFor();
-    await sky.reload({ waitUntil: 'domcontentloaded' });
-    await sky.locator('.rail-toggle').tap();
-    await sky.locator('.tag-filter-bar button').filter({ hasText: '#oceans' }).tap();
-    assert.ok(await sky.locator('.event-row').count() > 0);
-    await observatory.context.close();
-    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-      await verifyGroupedLetters(browser, targetUrl, errors, blockedRequests, viewport);
-    }
-    await verifyFeedChecks(browser, targetUrl, errors, blockedRequests);
-    await verifyCatalogDelivery(browser, targetUrl, errors, blockedRequests);
 
     if (!officialDemo) await verifyRenderBudget(browser, targetUrl, errors, blockedRequests);
 

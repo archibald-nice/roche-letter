@@ -8,7 +8,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-e6bc8a?style=flat-square&logo=githubpages&logoColor=0b1518)](https://archibald-nice.github.io/roche-letter/)
 [![Pages Deploy](https://img.shields.io/github/actions/workflow/status/archibald-nice/roche-letter/update-pages.yml?style=flat-square&label=Pages%20Build&color=6ea8b3)](https://github.com/archibald-nice/roche-letter/actions/workflows/update-pages.yml)
-[![License](https://img.shields.io/badge/License-Apache--2.0-5c919c?style=flat-square)](../../LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-5c919c?style=flat-square)](../../LICENSE)
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](../../package.json)
 [![Bundle](https://img.shields.io/badge/Offline%20Bundle-~1.9%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
@@ -159,6 +159,6 @@ npm test
 
 ## Lizenz & Grenzen
 
-- **Code:** Erstanbieter-Quellcode steht unter der [**Apache-2.0**](../../LICENSE)-Lizenz.
+- **Code:** Erstanbieter-Quellcode steht unter der [**AGPL-3.0**](../../LICENSE)-Lizenz.
 - **Kartengeometrie:** Enthaltenes Länder- und Küstenlinienmaterial stammt von [**Natural Earth**](../../THIRD_PARTY_NOTICES.txt) (Public Domain).
 - **Inhaltsrechte:** Titel, Zusammenfassungen und Links unterliegen den Bedingungen der jeweiligen Herausgeber; vor öffentlicher Weiterverbreitung von Dritt-Feeds bitte [`docs/PUBLICATION.md`](../PUBLICATION.md) lesen.

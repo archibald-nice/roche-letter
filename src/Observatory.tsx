@@ -38,14 +38,16 @@ interface Props {
   onRemove: (id: string) => void;
   onOpenEvent: (event: NewsEvent) => void;
   onOpenWaitlist?: () => void;
+  demoPreview?: boolean;
   children: ReactNode;
 }
 
+const OPEN_SOURCE_REPO_URL = 'https://github.com/archibald-nice/roche-letter';
 const topics = Object.keys(themes) as ThemeId[];
 
 type Tab = 'find' | 'inbox' | 'follow' | 'manage';
 
-export function Observatory({ locale, contentLang, snapshot, custom, companion, refresh, delivery, modelAvailable, modelFailed, mail, setMail, initial, stars, onStar, onSave, onEdit, onRemove, onOpenEvent, onOpenWaitlist, children }: Props) {
+export function Observatory({ locale, contentLang, snapshot, custom, companion, refresh, delivery, modelAvailable, modelFailed, mail, setMail, initial, stars, onStar, onSave, onEdit, onRemove, onOpenEvent, onOpenWaitlist, demoPreview, children }: Props) {
   const t = messages[locale], c = observatoryCopy[locale], r = refreshMessages[locale];
   const [tab, setTab] = useState<Tab>(typeof initial === 'string' ? initial : 'inbox');
   const [letter, setLetter] = useState(typeof initial === 'string' ? undefined : initial);
@@ -180,6 +182,27 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
       <EventSummary event={event} locale={locale} contentLang={contentLang} />
       {event.sources.filter(source => safeExternalUrl(source.url)).map(source => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{providerLabel(source.name, locale)} ↗</a>)}
     </section>;
+  }
+
+  if (demoPreview) {
+    return <div className="observatory observatory--demo">
+      <div className="observatory-demo-tabs" aria-hidden="true">
+        {(['find', 'inbox', 'follow', 'manage'] as const).map(key => <span key={key}>{c.tabs[key]}</span>)}
+      </div>
+      <section className="observatory-demo-gate" aria-labelledby="observatory-demo-title">
+        <span className="observatory-demo-kicker"><i aria-hidden="true" />ROCHE CLOUD // PREVIEW</span>
+        <h3 id="observatory-demo-title">{c.demoTitle}</h3>
+        <p>{c.demoBody}</p>
+        <div className="observatory-demo-repo">
+          <span>{c.demoRepoLabel}</span>
+          <a href={OPEN_SOURCE_REPO_URL} target="_blank" rel="noopener noreferrer">{OPEN_SOURCE_REPO_URL}</a>
+        </div>
+        <div className="observe-actions">
+          {onOpenWaitlist && <button type="button" className="observe-primary" onClick={onOpenWaitlist}>{c.demoWaitlistAction}</button>}
+          <a className="observe-secondary" href={OPEN_SOURCE_REPO_URL} target="_blank" rel="noopener noreferrer">{c.demoDeployAction} ↗</a>
+        </div>
+      </section>
+    </div>;
   }
 
   return <><div className="observatory">

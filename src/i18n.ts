@@ -826,7 +826,7 @@ const en: Messages = {
       tab: 'Select points and dispatches by keyboard',
     },
     cloudTitle: 'Roche Cloud (Coming Soon)',
-    cloudBody: 'This local-first edition is free, offline-capable, and Apache-2.0 open source. Join the waitlist for hosted sync, AI geo-evidence, multilingual daily snapshots, and Time Machine.',
+    cloudBody: 'This local-first edition is free, offline-capable, and AGPL-3.0 open source. Join the waitlist for hosted sync, AI geo-evidence, multilingual daily snapshots, and Time Machine.',
     cloudAction: 'Join Cloud Waitlist',
     legal: 'The globe spins slowly by default and pauses while you read. Pulse switches quality, scene motion, and spin together.',
   },

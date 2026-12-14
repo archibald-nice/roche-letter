@@ -1,7 +1,7 @@
 # Roche Letter · 洛希来信 · `v0.3.1` Multi-Platform Launch Pack
 
 > Aligned launch channels: **Wave 1 (`LinuxDO` + `X` + `Telegram Tech Channels`) → Wave 2 (`Product Hunt`)**.  
-> Repository: `archibald-nice/roche-letter` · Live Demo: `https://archibald-nice.github.io/roche-letter/` · License: `Apache-2.0`
+> Repository: `archibald-nice/roche-letter` · Live Demo: `https://archibald-nice.github.io/roche-letter/` · License: `AGPL-3.0`
 
 ---
 
@@ -56,7 +56,7 @@
 >
 > No backend. No tracking. Zero AI-guessed coordinates — unlocated dispatches orbit along an equatorial Roche dust ring instead of getting pinned to random capitals.
 >
-> Apache-2.0 open source + 5-min GitHub Pages template 👇
+> AGPL-3.0 open source + 5-min GitHub Pages template 👇
 > Live: https://archibald-nice.github.io/roche-letter/
 > Code: https://github.com/archibald-nice/roche-letter
 
@@ -76,7 +76,7 @@
 ## 4. Wave 1 · Telegram 技术推广频道投放沟通模板与避坑清单
 
 ### 私信频道主询价模板（中文 / 英文通用结构）
-> 你好，我是独立开发者 Archie，刚开源了一个零后端单文件 3D 全球开源资讯阅读台 **Roche Letter（洛希来信）**（Apache-2.0，可直接在线双击体验 + 支持导入 OPML / GitHub Pages 5 分钟自部署）。
+> 你好，我是独立开发者 Archie，刚开源了一个零后端单文件 3D 全球开源资讯阅读台 **Roche Letter（洛希来信）**（AGPL-3.0，可直接在线双击体验 + 支持导入 OPML / GitHub Pages 5 分钟自部署）。
 > 想咨询贵频道的技术开源推荐/推广排期与报价：
 > 1. 支持哪种展示形态（带演示动图/视频的图文帖 vs 纯文案）？是否保留 GitHub 仓库直链与在线 Demo 链接？
 > 2. 过往类似「开源前端工具 / RSS / 效率应用」的平均真实曝光、点击跳转（Link Clicks）区间是多少？能否看近期非敏感推广条目的互动截图？
@@ -112,7 +112,7 @@
 > 4. **Zero-backend single-file distribution.** Run `npm run build` and get a self-contained ~2.3 MiB `dist/index.html` bundling React 19, Three.js, GLSL shaders, 242 packed Natural Earth country outlines, 5 UI languages (`EN / 中文 / 日本語 / ES / DE`), and your verified snapshot — double-click it offline anywhere.
 > 5. **Deploy your own instance in 5 minutes.** Click *Use this template* on GitHub and Actions refreshes your snapshot twice daily to GitHub Pages with built-in fallback retention and optional cost-guarded LLM enrichment.
 >
-> Apache-2.0 open source — I'd love your feedback on what open standards, presets, or sync capabilities (`v0.4.0` Cloud Waitlist is open via the topbar satellite!) matter most to you!
+> AGPL-3.0 open source — I'd love your feedback on what open standards, presets, or sync capabilities (`v0.4.0` Cloud Waitlist is open via the topbar satellite!) matter most to you!
 
 ---
 

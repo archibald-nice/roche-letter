@@ -2,7 +2,7 @@
   "name": "roche-letter",
   "version": "0.3.1",
   "private": false,
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "engines": {
     "node": ">=22.18.0"

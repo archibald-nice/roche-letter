@@ -178,7 +178,7 @@ Build-time LLM enrichment defaults to \`LLM_MODE=backfill\`, generating concise 
 
 ## License & Boundaries
 
-- **Code:** First-party source code is licensed under [**Apache-2.0**](LICENSE).
+- **Code:** First-party source code is licensed under [**AGPL-3.0**](LICENSE).
 - **Map Geometry:** Bundled country & coastline shapes derive from [**Natural Earth**](THIRD_PARTY_NOTICES.txt) (public domain).
 - **Content Rights:** Feed titles, summaries, and links remain subject to their respective publishers' terms; see [\`docs/PUBLICATION.md\`](docs/PUBLICATION.md) before redistributing third-party feeds publicly.
 
@@ -304,7 +304,7 @@ export async function exportOpenSourceTree(options = {}) {
     await writeFile(path.join(staging, 'src/data/snapshot.json'), `${JSON.stringify(cleanSnapshot, null, 2)}\n`);
 
     const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-    const publicPkg = { ...pkg, private: false, license: 'Apache-2.0' };
+    const publicPkg = { ...pkg, private: false, license: 'AGPL-3.0-only' };
     await writeFile(path.join(staging, 'package.json'), `${JSON.stringify(publicPkg, null, 2)}\n`);
     await writeFile(path.join(staging, 'README.md'), PUBLIC_README);
 
@@ -312,7 +312,7 @@ export async function exportOpenSourceTree(options = {}) {
     const manifest = {
       schemaVersion: 1,
       id,
-      license: 'Apache-2.0 (first-party code only)',
+      license: 'AGPL-3.0-only (first-party code only)',
       createdAt: new Date().toISOString(),
       sourceCount: cleanSnapshot.sources.length,
       eventCount: cleanSnapshot.events.length,
