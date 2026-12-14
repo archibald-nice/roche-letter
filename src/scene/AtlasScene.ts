@@ -93,6 +93,9 @@ const FOV = 34;
 const TAN_HALF = Math.tan((FOV * Math.PI) / 360);
 const GLOBE_RADIUS = 1;
 const EVENT_RADIUS = 1.006;
+const INITIAL_GLOBE_SCALE = 0.6;
+const MIN_ZOOM = 0.43;
+const MAX_ZOOM = 1.56;
 const FOCUS_DISTANCE_SCALE = 0.86;
 const DRAG_RADIANS_PER_PIXEL = 0.0042;
 const FLING_FRESH_MS = 20;
@@ -404,7 +407,7 @@ export class AtlasScene {
   };
 
   private setZoomTarget(next: number): void {
-    const clamped = clamp(next, 0.72, 1.56);
+    const clamped = clamp(next, MIN_ZOOM, MAX_ZOOM);
     this.zoomTarget = clamped;
     this.canvas.dataset.zoom = clamped.toFixed(2);
     if (Math.abs(clamped - this.lastReportedZoom) >= 0.015 || (clamped <= 0.86) !== (this.lastReportedZoom <= 0.86)) {
@@ -1699,15 +1702,16 @@ export class AtlasScene {
     this.themeScale = clusterScaleForAspect(aspect);
     this.orbitScale = this.mobile ? 0.90 : 0.91;
 
-    const radiusPixels = this.shortLandscape ? this.height * 0.34
+    const fullRadiusPixels = this.shortLandscape ? this.height * 0.34
       : this.mobile ? clamp(Math.min(this.width * 0.41, this.height * 0.235), 108, 220)
         : clamp(Math.min(this.height * 0.415, this.width * 0.29), 180, 520);
     const focalPixels = this.height / (2 * TAN_HALF);
-    this.baseDistance = focalPixels / radiusPixels;
+    const fullBaseDistance = focalPixels / fullRadiusPixels;
+    this.baseDistance = fullBaseDistance / INITIAL_GLOBE_SCALE;
 
     const fitX = (THEME_EXTENT_X * this.themeScale * 1.18) / (TAN_HALF * aspect);
     const fitY = ((THEME_EXTENT_Y + 0.25) * this.themeScale * 1.18) / TAN_HALF;
-    this.themeDistance = Math.max(this.baseDistance * 0.96, fitX, fitY);
+    this.themeDistance = Math.max(fullBaseDistance * 0.96, fitX, fitY);
 
     if (!this.hasSized) {
       this.cameraDistance = this.baseDistance;

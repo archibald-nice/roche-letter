@@ -885,15 +885,17 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         const tailX = Math.max(18, Math.min(Math.max(18, bubbleWidth - 18), Math.round(rawTailX)));
         setQualityAnchorStyle({ '--bubble-bottom': `${bottom}px`, '--tail-x': `${tailX}px` } as CSSProperties);
       } else {
+        const controlsEl = pulseEl.closest('.scene-controls');
+        const leftEdge = controlsEl ? Math.min(pulseRect.left, controlsEl.getBoundingClientRect().left) : pulseRect.left;
         const top = Math.round(pulseRect.top + pulseRect.height / 2 - appRect.top);
-        const right = Math.round(Math.max(16, Math.min(appRect.width - 260, appRect.right - pulseRect.left + 10)));
+        const right = Math.round(Math.max(16, Math.min(appRect.width - 260, appRect.right - leftEdge + 10)));
         setQualityAnchorStyle({ '--bubble-top': `${top}px`, '--bubble-right': `${right}px` } as CSSProperties);
       }
     };
     updateAnchor();
     window.addEventListener('resize', updateAnchor, { passive: true });
     return () => window.removeEventListener('resize', updateAnchor);
-  }, [qualityNotice, mobileViewport, locale]);
+  }, [qualityNotice, mobileViewport, locale, Boolean(waitlistTarget), Boolean(sceneError)]);
 
   useEffect(() => {
     scene.current?.setLocale(locale, contentLang);
@@ -1123,7 +1125,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     }
   } : undefined;
 
-  const sceneEffects = <div className="scene-effects" data-edge-chrome={mobileViewport ? undefined : 'right'} inert={chromeHidden} role="group" aria-label={t.scene.effectsGroup}>
+  const sceneEffects = <div className="scene-effects" inert={chromeHidden} role="group" aria-label={t.scene.effectsGroup}>
     <button ref={pulseButton} type="button" className="icon-button scene-pulse" aria-label={t.scene.pulse} aria-pressed={pulseActive}
       data-tooltip={pulseActive ? t.scene.disablePulseTip : t.scene.enablePulseTip} onClick={() => {
         setQualityMode(pulseActive ? 'light' : 'auto');
@@ -1159,7 +1161,6 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </div>
       {!mobileViewport && <RegionAnchor className="region-anchor--divider" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
       <div className="topbar-tools">
-        {waitlistTarget && !mobileViewport && !sceneError && <WaitlistSatellite variant="topbar" locale={locale} reducedMotion={reducedMotion} open={waitlistOpen} onOpenChange={setWaitlistOpen} target={waitlistTarget} triggerRef={waitlistTriggerRef} />}
         <button type="button" className="icon-button observe-trigger" data-letter={unreadKind} aria-label={`${observatoryCopy[locale].title} · ${mailLabel} ${unreadCount}`} data-tooltip={unreadKind ? mailLabel : observatoryCopy[locale].find} onClick={() => setObserving('find')}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="11" ry="3.6" transform="rotate(-35 12 12)"/><circle cx="19" cy="5" r="1.7" fill="currentColor"/></svg>
           <span>{observatoryCopy[locale].title}</span>{unreadKind && <b aria-hidden="true">{unreadKind === 'update' ? '!' : '•'}</b>}
@@ -1180,7 +1181,23 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
     <div className="edition" data-edge-chrome="left" inert={chromeHidden}><span>{t.chrome.edition}</span><time dateTime={activeSnapshot.generatedAt}>{snapshotDay.toUpperCase()} <i>/</i> UTC</time></div>
 
-    {!mobileViewport && sceneEffects}
+    {!mobileViewport && (
+      <div className="scene-controls" data-edge-chrome="right" inert={chromeHidden}>
+        {waitlistTarget && !sceneError && (
+          <WaitlistSatellite
+            variant="scene"
+            locale={locale}
+            reducedMotion={reducedMotion}
+            open={waitlistOpen}
+            onOpenChange={setWaitlistOpen}
+            target={waitlistTarget}
+            triggerRef={waitlistTriggerRef}
+            chromeHidden={chromeHidden}
+          />
+        )}
+        {sceneEffects}
+      </div>
+    )}
 
     <section className="hero-copy" data-edge-chrome="left" inert={chromeHidden} aria-label={t.chrome.heroAria}>
       <div className="hero-eyebrow"><span className="tiny-cross">+</span>{hero.eyebrow}</div>

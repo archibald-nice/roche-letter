@@ -391,6 +391,46 @@
     }
   },
   {
+    "id": "statice-iceland",
+    "name": "冰岛统计局 · 统计公报",
+    "shortName": "Statistics Iceland",
+    "url": "https://www.statice.is/rss/all/",
+    "policyUrl": "https://www.statice.is/publications/open-data-access/",
+    "rights": "Statistics Iceland published website content is open data under CC BY 4.0, excluding third-party stock photos. Only headlines, publication dates, and official links are shown with attribution to Statistics Iceland.",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 6,
+    "format": "feed",
+    "metadataOnly": true,
+    "accept": "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Reykjavík (Statistics Iceland)",
+      "lat": 64.1462,
+      "lon": -21.9082,
+      "evidence": "Statistics Iceland lists its office at Borgartún 21a, Reykjavík. This point identifies the publisher only."
+    }
+  },
+  {
+    "id": "cb-iceland",
+    "name": "冰岛中央银行",
+    "shortName": "Central Bank of Iceland",
+    "url": "https://cb.is/api/documents/views/articles/RSS-feed-english/rss",
+    "policyUrl": "https://cb.is/copyright-and-disclaimer/",
+    "rights": "Central Bank of Iceland permits accessing, storing, copying, and distributing website material with source attribution and without distortion. Only press release and news headlines, publication dates, and official links are shown; no full texts or third-party material.",
+    "theme": "economy",
+    "kind": "机构发布",
+    "maxEvents": 6,
+    "format": "feed",
+    "metadataOnly": true,
+    "accept": "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Reykjavík (Central Bank of Iceland)",
+      "lat": 64.1492,
+      "lon": -21.9327,
+      "evidence": "The Central Bank of Iceland lists its headquarters at Kalkofnsvegur 1, Reykjavík. This point identifies the publisher only."
+    }
+  },
+  {
     "id": "cn-stats-shenzhen",
     "name": "深圳市统计局 · 经济运行",
     "shortName": "深圳市统计局 · 经济运行",

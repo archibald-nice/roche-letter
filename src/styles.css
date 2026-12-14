@@ -363,7 +363,8 @@ button{transition:color var(--dur-fast) var(--ease-out),background-color var(--d
 .layout-toggle button.active svg{color:var(--board-accent)}
 .layout-toggle button:focus-visible{outline-offset:-2px}
 .scene-effects{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface)}
-.scene-effects[data-edge-chrome]{position:absolute;z-index:5;top:var(--scene-controls-top);right:var(--scene-controls-edge)}
+.scene-controls{position:absolute;z-index:5;top:var(--scene-controls-top);right:var(--scene-controls-edge);display:flex;align-items:center;gap:12px}
+.scene-controls:has(.waitlist-satellite[data-open=true]){z-index:14}
 .scene-effects .icon-button,.scene-reset.icon-button{width:36px;height:36px}
 .scene-tools{justify-self:end;display:flex;align-items:center;gap:3px}
 .scene-pulse{position:relative}
@@ -542,6 +543,8 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
 }
 .render-quality-notice[data-closing=true]::after{opacity:0}
 .render-quality-notice[data-closing=true]>*{opacity:0;transition:opacity 90ms ease}
+.app:has(.waitlist-satellite--scene) .render-quality-notice{max-width:min(252px,calc(100vw - var(--scene-controls-edge) - 266px))}
+.app:has(.waitlist-satellite--scene) .onboarding-pill{max-width:min(560px,calc(100vw - 540px))}
 .app[data-reduced-motion=true] .render-quality-notice{animation:none!important}
 @keyframes pulse-bubble-enter{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
 @keyframes pulse-bubble-crt-off{0%{opacity:1;transform:scale3d(1,1,1);filter:brightness(1)}42%{opacity:1;transform:scale3d(1.05,.045,1);filter:brightness(2.1)}78%{opacity:.95;transform:scale3d(.08,.025,1);filter:brightness(2.8)}100%{opacity:0;transform:scale3d(0,0,1);filter:brightness(3)}}
@@ -580,6 +583,7 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
 @keyframes reader-enter{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:translateX(0)}}
 @media(min-width:1600px){.hero-copy{bottom:212px}.rail-dock{width:320px;right:60px}.reader{width:432px;right:28px}}
 @media(max-width:1100px) and (min-width:761px){.app{--scene-controls-edge:30px}.topbar{left:30px;right:30px;gap:8px}.topbar-tools{gap:2px}.snapshot-badge{display:none}.board-cluster{gap:8px}.board-nav button{padding:7px 11px}.region-anchor:not(.region-anchor--divider) .region-anchor-trigger{width:36px;height:36px;padding:0;justify-content:center}.region-anchor:not(.region-anchor--divider) .region-anchor-label{display:none}.hero-copy{left:32px;max-width:270px;bottom:190px}.hero-copy h1{font-size:52px}.hero-eyebrow{font-size:10px}.rail-dock{right:30px;width:245px}.edition{left:32px}.source-scope--desktop{left:32px;width:min(340px,calc(100vw - 64px))}.bottom-interface{left:32px;right:30px;gap:15px}.theme-legend{gap:8px 12px}.layout-toggle button{padding:10px 17px}.footnote{left:32px;right:30px}.reader{right:20px;width:370px}.reader h2{font-size:27px}.reader-scroll{padding:23px}.onboarding-pill{max-width:min(480px,calc(100vw - 400px))}}
+@media(max-width:1100px) and (min-width:761px){.app:has(.waitlist-satellite--scene) .onboarding-pill{max-width:min(420px,calc(100vw - 512px))}}
 @media(max-height:920px) and (min-width:761px){.source-scope--desktop{top:190px}}
 @media(max-height:760px) and (min-width:761px){.app{--scene-controls-top:92px}.topbar{top:26px;padding-bottom:14px}.edition{top:104px}.rail-dock{top:148px;bottom:140px}.hero-copy{bottom:150px}.hero-eyebrow{margin-bottom:12px}.hero-copy h1{font-size:44px;line-height:1.18;margin-bottom:10px}.hero-copy>p{font-size:10px;line-height:1.75;margin-bottom:12px}.scope-stats{font-size:8px;gap:12px}.scope-stats strong{font-size:17px}.source-scope--desktop{top:150px}.reader{bottom:114px}.bottom-interface{bottom:44px}.gesture-hint{bottom:100px}.globe-unlocated-banner{bottom:130px}.footnote{bottom:12px}.onboarding-pill{top:106px}}
 @media(max-height:760px) and (min-width:761px){.source-scope-quick{max-height:74px;margin-top:8px;gap:6px}.source-scope-quick button{min-height:34px}}
@@ -1107,10 +1111,12 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
   top: var(--waitlist-top);
   right: var(--waitlist-edge);
 }
-.waitlist-satellite--topbar {
+.waitlist-satellite--scene {
+  --waitlist-edge: calc(var(--scene-controls-edge) + 170px);
+  --waitlist-top: var(--scene-controls-top);
   position: relative;
   flex: none;
-  z-index: 12;
+  z-index: 6;
 }
 .waitlist-satellite[data-open=true] { z-index: 14; }
 .waitlist-announcement {
@@ -1133,13 +1139,6 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
   background: var(--surface);
   color: var(--muted);
 }
-.waitlist-satellite--topbar .waitlist-satellite-trigger {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
-  border-color: var(--line);
-  background: transparent;
-}
 .waitlist-satellite-trigger:is(:hover, :focus-visible, [aria-expanded=true]) {
   background: var(--surface-raised);
   color: var(--ink);
@@ -1154,10 +1153,6 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 7px var(--accent);
-}
-.waitlist-satellite--topbar .waitlist-signal-dot {
-  top: 6px;
-  right: 6px;
 }
 .waitlist-telegraph {
   position: absolute;
@@ -1179,12 +1174,6 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
   pointer-events: none;
   visibility: hidden;
   transform: translateY(-50%);
-}
-.waitlist-satellite--topbar .waitlist-telegraph {
-  top: calc(100% + 10px);
-  right: 0;
-  max-width: 240px;
-  transform: none;
 }
 .waitlist-telegraph svg { flex: none; }
 .waitlist-satellite[data-open=false] .waitlist-satellite-trigger:focus-visible + .waitlist-telegraph {
@@ -1212,12 +1201,6 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
   box-shadow: var(--highlight-top), var(--shadow-overlay);
   transform-origin: top right;
   overflow-wrap: anywhere;
-}
-.waitlist-satellite--topbar .waitlist-popover {
-  top: calc(100% + 10px);
-  right: 0;
-  width: min(336px, calc(100vw - 32px));
-  max-height: calc(100dvh - 108px);
 }
 .waitlist-popover-heading {
   display: flex;
@@ -1344,7 +1327,7 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
   .waitlist-satellite, .waitlist-satellite * { animation: none !important; transition: none !important; }
 }
 @media (max-height: 760px) and (min-width: 761px) {
-  .waitlist-satellite { --waitlist-top: max(86px, calc(env(safe-area-inset-top) + 66px)); }
+  .waitlist-satellite--floating { --waitlist-top: max(86px, calc(env(safe-area-inset-top) + 66px)); }
 }
 @media (max-width: 760px), (orientation: landscape) and (max-height: 500px) {
   .waitlist-satellite--floating {

@@ -120,3 +120,33 @@ test('BLS metro listings place only locally named news releases and use the issu
   assert.equal(event.occurredAt, null);
   assert.notEqual(parseSource(valid.replace('20261110', '20261210'), definition)[0].id, event.id);
 });
+
+test('Icelandic economy feeds keep metadata-only boundaries and place Reykjavík publishers inside ISL', () => {
+  const isl = boundaries.regions.find(region => region.id === 'ISL');
+  assert.ok(isl);
+  const rssFor = (title, link, guid) => `<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>Feed</title><item><guid>${guid}</guid><title>${title}</title><link>${link}</link><pubDate>Fri, 11 Dec 2026 09:00:00 +0000</pubDate><description>Full upstream prose that must be omitted in metadata-only mode.</description></item></channel></rss>`;
+
+  const staticeEvents = parseSource(
+    rssFor('Job vacancy rate 0.7% in the third quarter', 'https://statice.is/publications/news-archive/labour-market/job-vacancies-3rd-quarter-2026/', 'statice-1'),
+    source('statice-iceland'),
+  );
+  const cbEvents = parseSource(
+    rssFor('Statement of the Financial Stability Committee 9 December 2026', 'https://www.cb.is/news-and-publications/article/statement-of-the-financial-stability-committee-9-december-2026', 'cb-1'),
+    source('cb-iceland'),
+  );
+
+  for (const [events, label] of [
+    [staticeEvents, 'Reykjavík (Statistics Iceland)'],
+    [cbEvents, 'Reykjavík (Central Bank of Iceland)'],
+  ]) {
+    assert.equal(events.length, 1);
+    const [event] = events;
+    assert.equal(event.summary, '');
+    assert.equal(event.summaryMode, 'metadata');
+    assert.equal(event.occurredAt, null);
+    assert.doesNotMatch(JSON.stringify(event), /Full upstream prose/);
+    assert.equal(event.locations[0].relation, 'publisher');
+    assert.equal(event.locations[0].label, label);
+    assert.equal(indexRegionLocations(events, isl).get(event.id)?.[0].label, label);
+  }
+});

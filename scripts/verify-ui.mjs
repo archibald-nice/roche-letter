@@ -149,7 +149,7 @@ async function verifySceneControlsLayout(page, placement = 'top') {
     const frame = group.getBoundingClientRect();
     const topbar = document.querySelector('.topbar').getBoundingClientRect();
     const board = document.querySelector('.board-cluster').getBoundingClientRect();
-    const noOverlap = [...document.querySelectorAll('.reader,.dispatch-rail.is-open,.onboarding-pill,.rail-toggle,.waitlist-satellite--floating')]
+    const noOverlap = [...document.querySelectorAll('.reader,.dispatch-rail.is-open,.onboarding-pill,.rail-toggle,.waitlist-satellite--floating,.waitlist-satellite--scene')]
       .filter(el => getComputedStyle(el).visibility !== 'hidden')
       .every(el => {
         const rect = el.getBoundingClientRect();
@@ -292,7 +292,7 @@ async function verifyRenderBudget(browser, targetUrl, errors, blockedRequests) {
       if (!bubble || !pulseEl) return null;
       const b = bubble.getBoundingClientRect();
       const p = pulseEl.getBoundingClientRect();
-      const blockers = [...document.querySelectorAll('.topbar,.scene-effects,.bottom-interface,.rail-dock[data-open=true] .dispatch-rail,.onboarding-pill')]
+      const blockers = [...document.querySelectorAll('.topbar,.scene-effects,.waitlist-satellite,.bottom-interface,.rail-dock[data-open=true] .dispatch-rail,.onboarding-pill')]
         .filter(el => getComputedStyle(el).visibility !== 'hidden')
         .map(el => el.getBoundingClientRect());
       const noOverlap = blockers.every(r => b.right <= r.left + 0.5 || b.left >= r.right - 0.5 || b.bottom <= r.top + 0.5 || b.top >= r.bottom - 0.5);
@@ -893,7 +893,8 @@ async function run() {
     await page.waitForSelector('.region-anchor--divider .region-anchor-panel');
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('.region-anchor--divider .region-anchor-panel').count(), 0, 'Escape should close desktop region anchor panel');
-    assert.equal(await page.locator('.topbar-tools .waitlist-satellite-trigger .atlas-icon--satellite').count(), Number(officialDemo), 'Only the official demo shows a desktop satellite');
+    assert.equal(await page.locator('.topbar-tools .waitlist-satellite-trigger').count(), 0, 'Desktop waitlist satellite should be outside .topbar-tools');
+    assert.equal(await page.locator('.scene-controls .waitlist-satellite--scene .waitlist-satellite-trigger .atlas-icon--satellite').count(), Number(officialDemo), 'Only the official demo shows a desktop satellite beside .scene-effects');
     assert.equal(await page.locator('.lang-hub-trigger .atlas-icon--translateZh').count(), 1, 'LanguageHub trigger should render animated Chinese translate SVG');
     assert.equal(await orbTrigger.locator('.atlas-icon--pin').count(), 1, 'RegionAnchor trigger should render animated pin SVG');
 
@@ -945,11 +946,26 @@ async function run() {
       assert.ok(globalSpread.diamonds >= 1 && globalSpread.aimed === globalSpread.diamonds, 'Visible global orbital nodes should render aimed SVG diamonds');
     }
 
-    const satelliteTrigger = page.locator('.topbar-tools .waitlist-satellite-trigger');
+    const satelliteTrigger = page.locator('.scene-controls .waitlist-satellite--scene .waitlist-satellite-trigger');
     assert.equal(await page.locator('.waitlist-satellite-trigger').count(), Number(officialDemo));
     if (officialDemo) {
-      const satBox = await satelliteTrigger.boundingBox();
-      assert.ok(satBox && satBox.width >= 36 && satBox.height >= 36, 'Desktop Waitlist satellite trigger inside .topbar-tools must meet >= 36px tap target');
+      const satMetrics = await satelliteTrigger.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        const effects = document.querySelector('.scene-effects')?.getBoundingClientRect();
+        return {
+          width: rect.width,
+          height: rect.height,
+          x: rect.x,
+          y: rect.y,
+          borderRadius: getComputedStyle(el).borderRadius,
+          gap: effects ? effects.x - (rect.x + rect.width) : null,
+          yCenterDelta: effects ? Math.abs((rect.y + rect.height / 2) - (effects.y + effects.height / 2)) : null,
+        };
+      });
+      assert.ok(satMetrics.width >= 44 && satMetrics.height >= 44 && Math.abs(satMetrics.width - satMetrics.height) <= 1, `Desktop Waitlist satellite trigger must be >= 44px square circle: ${JSON.stringify(satMetrics)}`);
+      assert.equal(satMetrics.borderRadius, '50%', 'Desktop Waitlist satellite trigger must be circular');
+      assert.ok(satMetrics.gap !== null && satMetrics.gap >= 8 && satMetrics.gap <= 20, `Desktop Waitlist satellite should sit cleanly left of .scene-effects: ${JSON.stringify(satMetrics)}`);
+      assert.ok(satMetrics.yCenterDelta !== null && satMetrics.yCenterDelta <= 2, `Desktop Waitlist satellite should vertically align with .scene-effects: ${JSON.stringify(satMetrics)}`);
     }
 
     // Non-blocking onboarding micro-pill renders and dismisses cleanly.
@@ -1159,6 +1175,16 @@ async function run() {
     if (officialDemo) {
       await satelliteTrigger.click();
       await page.waitForSelector('.waitlist-popover');
+      const popMetrics = await page.locator('.waitlist-popover').evaluate(el => {
+        const pop = el.getBoundingClientRect();
+        const effects = document.querySelector('.scene-effects')?.getBoundingClientRect();
+        const overlapsEffects = effects ? !(pop.right <= effects.left + 0.5 || pop.left >= effects.right - 0.5 || pop.bottom <= effects.top + 0.5 || pop.top >= effects.bottom - 0.5) : false;
+        return {
+          inBounds: pop.left >= 0 && pop.right <= innerWidth && pop.top >= 0 && pop.bottom <= innerHeight,
+          overlapsEffects,
+        };
+      });
+      assert.ok(popMetrics.inBounds && !popMetrics.overlapsEffects, `Desktop waitlist popover must fit viewport and not overlap .scene-effects: ${JSON.stringify(popMetrics)}`);
       const waitlistForm = page.locator('.waitlist-form');
       assert.equal(await page.locator('.waitlist-popover a').count(), 0, 'Waitlist must not send users to an external form');
       const field = await waitlistForm.locator('input[type=email]').boundingBox();

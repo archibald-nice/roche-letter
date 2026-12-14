@@ -24,7 +24,7 @@ export function WaitlistSatellite({
   onOpenChange: (open: boolean) => void;
   target: WaitlistTarget;
   triggerRef?: RefObject<HTMLButtonElement | null>;
-  variant?: 'floating' | 'topbar';
+  variant?: 'floating' | 'scene';
   chromeHidden?: boolean;
 }) {
   const copy = WAITLIST_COPY[locale];
