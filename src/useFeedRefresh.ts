@@ -121,6 +121,7 @@ export function useFeedRefresh(
     if (companionAvailable === null) return;
     let timer: number | undefined;
     if (companionAvailable) {
+      if (document.visibilityState === 'hidden') return;
       const controller = new AbortController();
       const sync = async () => {
         const configs = customState.configs.filter(item => item.refreshMinutes && !active.current.has(item.id));

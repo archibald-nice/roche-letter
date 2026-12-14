@@ -282,13 +282,44 @@ async function verifyRenderBudget(browser, targetUrl, errors, blockedRequests) {
     const notice = page.locator('.render-quality-notice');
     await notice.waitFor();
     assert.equal(await canvas.getAttribute('data-quality'), 'light');
-    const undo = notice.getByRole('button', { name: 'Restore full quality' });
-    const undoBox = await undo.boundingBox();
-    assert.ok(undoBox && undoBox.height >= 36 && undoBox.x >= 0 && undoBox.x + undoBox.width <= viewport.width);
-    await undo.click();
+    assert.equal(await notice.getByRole('button', { name: 'Restore full quality' }).count(), 0, 'Bubble must not include restore button');
+    const closeBtn = notice.locator('.pulse-bubble-close');
+    const closeBox = await closeBtn.boundingBox();
+    assert.ok(closeBox && closeBox.width >= 36 && closeBox.height >= 36 && closeBox.x >= 0 && closeBox.x + closeBox.width <= viewport.width);
+    const bubbleLayout = await page.evaluate(() => {
+      const bubble = document.querySelector('.render-quality-notice');
+      const pulseEl = document.querySelector('.scene-pulse');
+      if (!bubble || !pulseEl) return null;
+      const b = bubble.getBoundingClientRect();
+      const p = pulseEl.getBoundingClientRect();
+      const blockers = [...document.querySelectorAll('.topbar,.scene-effects,.bottom-interface,.rail-dock[data-open=true] .dispatch-rail,.onboarding-pill')]
+        .filter(el => getComputedStyle(el).visibility !== 'hidden')
+        .map(el => el.getBoundingClientRect());
+      const noOverlap = blockers.every(r => b.right <= r.left + 0.5 || b.left >= r.right - 0.5 || b.bottom <= r.top + 0.5 || b.top >= r.bottom - 0.5);
+      const hasCrtKeyframe = [...document.styleSheets].some(sheet => {
+        try {
+          return [...sheet.cssRules].some(rule => rule.name === 'pulse-bubble-crt-off');
+        } catch {
+          return false;
+        }
+      });
+      return {
+        inBounds: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight,
+        leftOfPulse: b.right <= p.left && Math.abs((b.top + b.height / 2) - (p.top + p.height / 2)) <= 8,
+        abovePulse: b.bottom <= p.top,
+        noOverlap,
+        hasCrtKeyframe,
+      };
+    });
+    assert.ok(bubbleLayout && bubbleLayout.inBounds && bubbleLayout.noOverlap && bubbleLayout.hasCrtKeyframe, JSON.stringify(bubbleLayout));
+    assert.ok(viewport.width === 1440 ? bubbleLayout.leftOfPulse : bubbleLayout.abovePulse, JSON.stringify(bubbleLayout));
+    await closeBtn.click();
+    await notice.waitFor({ state: 'detached' });
+    assert.equal(await canvas.getAttribute('data-quality'), 'light');
+    await quality.click();
     await page.waitForSelector('canvas[data-quality=full]', { state: 'attached' });
     await driveSlowInteraction();
-    assert.equal(await canvas.getAttribute('data-quality'), 'full', 'Undo must prevent repeated automatic downgrades');
+    assert.equal(await canvas.getAttribute('data-quality'), 'full', 'Restoring full quality must prevent repeated automatic downgrades');
     assert.equal(await notice.count(), 0);
     await quality.click();
     await page.waitForSelector('canvas[data-quality=light]', { state: 'attached' });
@@ -305,6 +336,56 @@ async function verifyRenderBudget(browser, targetUrl, errors, blockedRequests) {
     const readingDraws = await captureIdle();
     assert.equal(readingDraws, 0);
     assert.equal(await reader.isVisible(), true);
+    await page.keyboard.press('Escape');
+    await reader.waitFor({ state: 'detached' });
+    await page.waitForSelector('canvas[data-rendering="true"]', { state: 'attached' });
+    if (viewport.width === 1440) {
+      await page.locator('.sources-trigger').click();
+      await page.locator('.modal--sources').waitFor({ state: 'visible' });
+      await waitUntilIdle();
+      assert.equal(await captureIdle(), 0, 'Modal dialog should pause background WebGL draws');
+      await page.keyboard.press('Escape');
+      await page.locator('.modal--sources').waitFor({ state: 'detached' });
+      await page.waitForSelector('canvas[data-rendering="true"]', { state: 'attached' });
+
+      await page.locator('.lang-hub-trigger').click();
+      await page.locator('.lang-hub-popover').waitFor({ state: 'visible' });
+      await page.waitForTimeout(150);
+      assert.equal(await canvas.getAttribute('data-rendering'), 'true', 'Small popovers must not freeze the visible globe');
+      await page.keyboard.press('Escape');
+      await page.locator('.lang-hub-popover').waitFor({ state: 'detached' });
+
+      const holdPoint = await findCanvasPoint(page, Math.round(viewport.width * 0.46), Math.round(viewport.height * 0.42));
+      await page.mouse.move(holdPoint.x, holdPoint.y);
+      await page.mouse.down();
+      await page.waitForTimeout(350);
+      assert.equal(await canvas.getAttribute('data-rendering'), 'true', 'Holding pointer still on globe must not stop render loop');
+      await page.mouse.up();
+
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      const pulseWhileSpinning = await page.locator('.scene-pulse-ring').evaluate(el => {
+        const s = getComputedStyle(el, '::before');
+        return { name: s.animationName, state: s.animationPlayState };
+      });
+      assert.equal(pulseWhileSpinning.name, 'scene-pulse-flow');
+      assert.equal(pulseWhileSpinning.state, 'running');
+      await page.locator('.sources-trigger').click();
+      await page.locator('.modal--sources').waitFor({ state: 'visible' });
+      await waitUntilIdle();
+      const pulseWhenPaused = await page.locator('.scene-pulse-ring').evaluate(
+        el => getComputedStyle(el, '::before').animationPlayState,
+      );
+      assert.equal(pulseWhenPaused, 'paused', 'Pulse ring CSS animation must pause when rendering stops');
+      await page.keyboard.press('Escape');
+      await page.locator('.modal--sources').waitFor({ state: 'detached' });
+    } else {
+      await page.locator('.rail-toggle').click();
+      await page.locator('.dispatch-rail.is-open').waitFor({ state: 'visible' });
+      await waitUntilIdle();
+      assert.equal(await captureIdle(), 0, 'Expanded mobile rail should pause occluded WebGL draws');
+      await page.locator('.rail-toggle').click();
+      await page.waitForSelector('canvas[data-rendering="true"]', { state: 'attached' });
+    }
     console.log(`[verify:ui] ${viewport.width}×${viewport.height} full quality: ${idleDraws} idle / ${readingDraws} reading WebGL draw calls per 350ms`);
     await session.context.close();
   }

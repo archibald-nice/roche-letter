@@ -20,18 +20,22 @@ varying float vAlpha;
 const float PI = 3.14159265359;
 
 void main() {
-  float stagger = 0.38;
-  float local = clamp((uProgress - aSeed * stagger) / (1.0 - stagger), 0.0, 1.0);
-  float eased = local * local * (3.0 - 2.0 * local);
-  vec3 target = aTheme * uThemeScale;
-  vec3 p = mix(position, target, eased);
+  float eased = 0.0;
+  vec3 p = position;
+  if (uProgress > 0.0001) {
+    float stagger = 0.38;
+    float local = clamp((uProgress - aSeed * stagger) / (1.0 - stagger), 0.0, 1.0);
+    eased = local * local * (3.0 - 2.0 * local);
+    vec3 target = aTheme * uThemeScale;
+    p = mix(position, target, eased);
 
-  float envelope = sin(eased * PI);
-  p += envelope * 0.04 * vec3(
-    sin(aSeed * 41.0 + eased * 6.2831),
-    cos(aSeed * 29.0 - eased * 5.1),
-    sin(aSeed * 53.0 + eased * 4.2)
-  );
+    float envelope = sin(eased * PI);
+    p += envelope * 0.04 * vec3(
+      sin(aSeed * 41.0 + eased * 6.2831),
+      cos(aSeed * 29.0 - eased * 5.1),
+      sin(aSeed * 53.0 + eased * 4.2)
+    );
+  }
 
   vec4 worldPosition = modelMatrix * vec4(p, 1.0);
   vec4 mvPosition = viewMatrix * worldPosition;
@@ -39,6 +43,13 @@ void main() {
   vec3 sphereNormal = normalize(worldPosition.xyz - modelMatrix[3].xyz);
   float facing = dot(sphereNormal, viewDirection);
   float backside = mix(smoothstep(-0.02, 0.14, facing), 1.0, smoothstep(0.30, 0.70, uProgress));
+  if (backside <= 0.001) {
+    vAlpha = 0.0;
+    vColor = vec3(0.0);
+    gl_PointSize = 1.0;
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
 
   float size = uPointScale * aSize * (uCameraDistance / max(0.6, -mvPosition.z)) * uPixelRatio;
   gl_PointSize = clamp(size, 1.0, 7.5 * uPixelRatio);
@@ -91,18 +102,22 @@ varying float vAlpha;
 const float PI = 3.14159265359;
 
 void main() {
-  float stagger = 0.52;
-  float local = clamp((uProgress - aSeed * stagger) / (1.0 - stagger), 0.0, 1.0);
-  float eased = local * local * (3.0 - 2.0 * local);
-  vec3 target = aTheme * uThemeScale;
-  vec3 p = mix(position, target, eased);
+  float eased = 0.0;
+  vec3 p = position;
+  if (uProgress > 0.0001) {
+    float stagger = 0.52;
+    float local = clamp((uProgress - aSeed * stagger) / (1.0 - stagger), 0.0, 1.0);
+    eased = local * local * (3.0 - 2.0 * local);
+    vec3 target = aTheme * uThemeScale;
+    p = mix(position, target, eased);
 
-  float envelope = sin(eased * PI);
-  p += envelope * 0.13 * vec3(
-    sin(aSeed * 61.0 + eased * 7.1),
-    cos(aSeed * 43.0 - eased * 4.7),
-    sin(aSeed * 79.0 + eased * 5.3)
-  );
+    float envelope = sin(eased * PI);
+    p += envelope * 0.13 * vec3(
+      sin(aSeed * 61.0 + eased * 7.1),
+      cos(aSeed * 43.0 - eased * 4.7),
+      sin(aSeed * 79.0 + eased * 5.3)
+    );
+  }
 
   vec4 worldPosition = modelMatrix * vec4(p, 1.0);
   vec4 mvPosition = viewMatrix * worldPosition;
@@ -110,6 +125,13 @@ void main() {
   vec3 sphereNormal = normalize(worldPosition.xyz - modelMatrix[3].xyz);
   float facing = dot(sphereNormal, viewDirection);
   float backside = mix(smoothstep(-0.05, 0.20, facing), 1.0, smoothstep(0.25, 0.65, uProgress));
+  if (backside <= 0.001) {
+    vAlpha = 0.0;
+    vColor = vec3(0.0);
+    gl_PointSize = 1.0;
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
 
   float size = uPointScale * aSize * (uCameraDistance / max(0.8, -mvPosition.z)) * uPixelRatio;
   gl_PointSize = clamp(size, 0.8, 4.2 * uPixelRatio);
@@ -157,18 +179,22 @@ varying float vAlpha;
 const float PI = 3.14159265359;
 
 void main() {
-  float stagger = 0.34;
-  float local = clamp((uProgress - aSeed * stagger) / (1.0 - stagger), 0.0, 1.0);
-  float eased = local * local * (3.0 - 2.0 * local);
-  vec3 target = aTheme * uThemeScale;
-  vec3 p = mix(position, target, eased);
+  float eased = 0.0;
+  vec3 p = position;
+  if (uProgress > 0.0001) {
+    float stagger = 0.34;
+    float local = clamp((uProgress - aSeed * stagger) / (1.0 - stagger), 0.0, 1.0);
+    eased = local * local * (3.0 - 2.0 * local);
+    vec3 target = aTheme * uThemeScale;
+    p = mix(position, target, eased);
 
-  float envelope = sin(eased * PI);
-  p += envelope * 0.05 * vec3(
-    sin(aSeed * 47.0 + eased * 5.7),
-    cos(aSeed * 37.0 - eased * 4.3),
-    sin(aSeed * 67.0 + eased * 6.1)
-  );
+    float envelope = sin(eased * PI);
+    p += envelope * 0.05 * vec3(
+      sin(aSeed * 47.0 + eased * 5.7),
+      cos(aSeed * 37.0 - eased * 4.3),
+      sin(aSeed * 67.0 + eased * 6.1)
+    );
+  }
 
   vec4 worldPosition = modelMatrix * vec4(p, 1.0);
   vec4 mvPosition = viewMatrix * worldPosition;
@@ -177,6 +203,13 @@ void main() {
   float facing = dot(sphereNormal, viewDirection);
   float placeBackside = mix(smoothstep(-0.03, 0.12, facing), 1.0, smoothstep(0.25, 0.62, uProgress));
   float presence = mix(smoothstep(0.25, 0.68, uProgress), placeBackside, aCull);
+  if (presence <= 0.001) {
+    vAlpha = 0.0;
+    vColor = vec3(0.0);
+    gl_PointSize = 1.0;
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
 
   float size = aSize * (uCameraDistance / max(0.6, -mvPosition.z)) * uPixelRatio;
   gl_PointSize = clamp(size, 2.0, 13.0 * uPixelRatio);

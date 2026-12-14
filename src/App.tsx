@@ -189,7 +189,7 @@ function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, loc
   </aside>;
 }
 
-function SourceFilter({ variant, locale, options, scopeKey, total, selected, onToggle, onReset, chromeHidden }: {
+function SourceFilter({ variant, locale, options, scopeKey, total, selected, onToggle, onReset, chromeHidden, onRocheAlertChange }: {
   variant: 'desktop' | 'rail';
   chromeHidden?: boolean;
   locale: Locale;
@@ -199,6 +199,7 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
   onReset: () => void;
+  onRocheAlertChange?: (open: boolean) => void;
 }) {
   const t = messages[locale].sourceScope;
   const bodyId = useId();
@@ -229,6 +230,11 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
     setRocheAlertOpen(false);
     pendingExpandCheck.current = false;
   }, [scopeKey]);
+
+  useEffect(() => {
+    onRocheAlertChange?.(rocheAlertOpen);
+    return () => onRocheAlertChange?.(false);
+  }, [rocheAlertOpen, onRocheAlertChange]);
 
   const measureQuickHeadroom = useCallback(() => {
     if (variant !== 'desktop' || typeof window === 'undefined') return;
@@ -404,6 +410,8 @@ function SourceFilter({ variant, locale, options, scopeKey, total, selected, onT
 
 const ONBOARDING_DISMISSED_KEY = 'roche-quick-start-dismissed-v1';
 const COMPACT_VIEWPORT_QUERY = '(max-width: 760px), (orientation: landscape) and (max-height: 500px)';
+const QUALITY_NOTICE_AUTO_CLOSE_MS = 5200;
+const QUALITY_NOTICE_CRT_CLOSE_MS = 340;
 
 function getInitialOnboardingDismissed(): boolean {
   try {
@@ -487,6 +495,11 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [chromeOverride, setChromeOverride] = useState<'shown' | 'hidden' | null>(null);
   const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(getInitialOnboardingDismissed);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [rocheAlertOpen, setRocheAlertOpen] = useState(false);
+  const [qualityNotice, setQualityNotice] = useState<'hidden' | 'open' | 'closing'>('hidden');
+  const [qualityNoticePaused, setQualityNoticePaused] = useState(false);
+  const [qualityAnchorStyle, setQualityAnchorStyle] = useState<CSSProperties | undefined>(undefined);
+  const prevQualityMode = useRef(qualityMode);
   const restoreSceneView = useRef(!!(initialRegion || selectedId));
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
@@ -497,6 +510,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const rangeSelect = useRef<HTMLButtonElement>(null);
   const waitlistTriggerRef = useRef<HTMLButtonElement>(null);
   const chromeBookmark = useRef<HTMLButtonElement>(null);
+  const pulseButton = useRef<HTMLButtonElement>(null);
+  const qualityBubble = useRef<HTMLDivElement>(null);
   const qualityButton = useRef<HTMLButtonElement>(null);
   const helpTrigger = useRef<HTMLButtonElement>(null);
   const localeRef = useRef(locale);
@@ -661,17 +676,21 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const filtered = useMemo(() => applyReadingFilter(themeMatched), [applyReadingFilter, themeMatched]);
   const readingMatched = useMemo(() => applyReadingFilter(sourceMatched), [applyReadingFilter, sourceMatched]);
 
-  const sceneEvents = useMemo(() => {
-    const visible = areaPlaces ? filtered.map(event => {
+  const areaEvents = useMemo(() => {
+    if (!areaPlaces) return filtered;
+    return filtered.map(event => {
       const locations = areaPlaces.get(event.id)!;
       return locations.length === event.locations.length ? event : { ...event, locations };
-    }) : filtered;
+    });
+  }, [areaPlaces, filtered]);
+
+  const sceneEvents = useMemo(() => {
     // A letter can refer to an older edition, a watch-only feed or an unsaved preview.
-    if (observationEvent && observationEvent === selectedEvent && !visible.some(event => event.id === observationEvent.id)) {
-      return [...visible, observationEvent];
+    if (observationEvent && observationEvent === selectedEvent && !areaEvents.some(event => event.id === observationEvent.id)) {
+      return [...areaEvents, observationEvent];
     }
-    return visible;
-  }, [areaPlaces, filtered, observationEvent, selectedEvent]);
+    return areaEvents;
+  }, [areaEvents, observationEvent, selectedEvent]);
   const sourceOptions = useMemo(() => {
     const boardSourceIds = new Set(scopeEvents.map(event => event.sourceId));
     const stats = new Map<string, { count: number; latestAt?: number }>();
@@ -771,6 +790,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
   const hasBlockingOverlay = Boolean(selectedEvent || (mobileViewport && railOpen) || eventGroup || searchOpen
     || sourcesOpen || observing || helpOpen || onboardingOpen || waitlistOpen || langHubOpen);
+  const scenePaused = Boolean(observing || sourcesOpen || helpOpen || onboardingOpen || rocheAlertOpen || (mobileViewport && railOpen));
   const chromeHidden = !hasBlockingOverlay && !sceneError && (
     chromeOverride === 'hidden' ? true : chromeOverride === 'shown' ? false : zoomSubdued
   );
@@ -814,6 +834,67 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     return () => { scene.current?.dispose(); scene.current = null; };
   }, [markEventRead, openRail]);
 
+  const dismissQualityNotice = useCallback(() => {
+    const systemReduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion || systemReduced) {
+      setQualityNotice('hidden');
+      return;
+    }
+    setQualityNotice(current => current === 'open' ? 'closing' : current);
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    if (prevQualityMode.current === 'auto' && qualityMode === 'adaptive-light') {
+      setQualityNoticePaused(false);
+      setQualityNotice('open');
+    } else if (qualityMode !== 'adaptive-light' && qualityNotice === 'open') {
+      dismissQualityNotice();
+    }
+    prevQualityMode.current = qualityMode;
+  }, [qualityMode, qualityNotice, dismissQualityNotice]);
+
+  useEffect(() => {
+    if (qualityNotice !== 'open' || qualityNoticePaused) return;
+    const timer = window.setTimeout(dismissQualityNotice, QUALITY_NOTICE_AUTO_CLOSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [qualityNotice, qualityNoticePaused, dismissQualityNotice]);
+
+  useEffect(() => {
+    if (qualityNotice !== 'closing') return;
+    const timer = window.setTimeout(() => setQualityNotice('hidden'), QUALITY_NOTICE_CRT_CLOSE_MS + 80);
+    return () => window.clearTimeout(timer);
+  }, [qualityNotice]);
+
+  useLayoutEffect(() => {
+    if (qualityNotice === 'hidden') return;
+    const updateAnchor = () => {
+      const pulseEl = pulseButton.current;
+      const bubbleEl = qualityBubble.current;
+      const anchorEl = bubbleEl?.parentElement;
+      const appEl = pulseEl?.closest('.app');
+      if (!pulseEl || !bubbleEl || !anchorEl || !appEl) return;
+      const appRect = appEl.getBoundingClientRect();
+      const pulseRect = pulseEl.getBoundingClientRect();
+      if (mobileViewport) {
+        const effectsEl = pulseEl.closest('.scene-effects');
+        const effectsRect = effectsEl?.getBoundingClientRect() ?? pulseRect;
+        const bottom = Math.max(54, Math.round(appRect.bottom - effectsRect.top + 10));
+        const anchorRect = anchorEl.getBoundingClientRect();
+        const bubbleWidth = bubbleEl.offsetWidth || anchorRect.width;
+        const rawTailX = pulseRect.left + pulseRect.width / 2 - anchorRect.left;
+        const tailX = Math.max(18, Math.min(Math.max(18, bubbleWidth - 18), Math.round(rawTailX)));
+        setQualityAnchorStyle({ '--bubble-bottom': `${bottom}px`, '--tail-x': `${tailX}px` } as CSSProperties);
+      } else {
+        const top = Math.round(pulseRect.top + pulseRect.height / 2 - appRect.top);
+        const right = Math.round(Math.max(16, Math.min(appRect.width - 260, appRect.right - pulseRect.left + 10)));
+        setQualityAnchorStyle({ '--bubble-top': `${top}px`, '--bubble-right': `${right}px` } as CSSProperties);
+      }
+    };
+    updateAnchor();
+    window.addEventListener('resize', updateAnchor, { passive: true });
+    return () => window.removeEventListener('resize', updateAnchor);
+  }, [qualityNotice, mobileViewport, locale]);
+
   useEffect(() => {
     scene.current?.setLocale(locale, contentLang);
   }, [locale, contentLang]);
@@ -832,7 +913,9 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     return () => controller.abort();
   }, []);
 
-  useEffect(() => { scene.current?.update({ events: sceneEvents, unread, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, railOpen: sceneRailOpen }); }, [sceneEvents, unread, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, sceneRailOpen]);
+  useEffect(() => {
+    scene.current?.update({ events: sceneEvents, unread, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, railOpen: sceneRailOpen, paused: scenePaused });
+  }, [sceneEvents, unread, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, sceneRailOpen, scenePaused]);
   useEffect(() => {
     if (!sceneReady || !restoreSceneView.current) return;
     restoreSceneView.current = false;
@@ -1041,7 +1124,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   } : undefined;
 
   const sceneEffects = <div className="scene-effects" data-edge-chrome={mobileViewport ? undefined : 'right'} inert={chromeHidden} role="group" aria-label={t.scene.effectsGroup}>
-    <button type="button" className="icon-button scene-pulse" aria-label={t.scene.pulse} aria-pressed={pulseActive}
+    <button ref={pulseButton} type="button" className="icon-button scene-pulse" aria-label={t.scene.pulse} aria-pressed={pulseActive}
       data-tooltip={pulseActive ? t.scene.disablePulseTip : t.scene.enablePulseTip} onClick={() => {
         setQualityMode(pulseActive ? 'light' : 'auto');
         setReducedMotion(pulseActive);
@@ -1110,7 +1193,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </div>
     </section>
 
-    <SourceFilter variant="desktop" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} chromeHidden={chromeHidden} />
+    <SourceFilter variant="desktop" locale={locale} options={sourceOptions} scopeKey={sourceScopeKey} total={candidates.length} selected={sourceFilter} onToggle={toggleSource} onReset={resetSources} chromeHidden={chromeHidden} onRocheAlertChange={setRocheAlertOpen} />
 
     <div className={`rail-dock${selectedEvent ? ' behind-reader' : ''}`} data-edge-chrome="right" data-open={railOpen} data-reduced-motion={reducedMotion} inert={!!selectedEvent || chromeHidden}>
       <button type="button" className="rail-toggle" aria-label={railOpen ? t.rail.collapse : t.rail.expand} aria-expanded={railOpen} aria-controls="dispatch-rail" data-tooltip={railOpen ? t.rail.collapseTip : t.rail.expandTip} onClick={() => setRailOpen(value => !value)}>
@@ -1213,7 +1296,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </button>
     )}
     <div className="gesture-hint" data-edge-chrome="bottom" inert={chromeHidden}><span>{t.gesture.drag}</span><i />{t.gesture.zoom}<i />{t.gesture.click}</div>
-    {!onboardingDismissed && !sceneError && sceneReady && layout === 'globe' && !hasBlockingOverlay && !(placeCount === 0 && filtered.length > 0) && (
+    {!onboardingDismissed && !sceneError && sceneReady && layout === 'globe' && !hasBlockingOverlay && qualityNotice === 'hidden' && !(placeCount === 0 && filtered.length > 0) && (
       <div className="onboarding-pill" data-edge-chrome={mobileViewport ? 'left' : 'top'} inert={chromeHidden} role="region" aria-label={t.onboarding.text}>
         <span className="onboarding-dot" aria-hidden="true" />
         <span className="onboarding-text">{t.onboarding.text}</span>
@@ -1287,13 +1370,42 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <p className="modal-legal">{t.help.legal}</p>
     </Modal>}
     {onboardingOpen && <Modal title={t.onboarding.title} locale={locale} className="modal--onboarding" onClose={closeOnboarding}><OnboardingGuide locale={locale} onDone={closeOnboarding} /></Modal>}
-    {qualityMode === 'adaptive-light' && <div className="toast render-quality-notice">
-      <span role="status">{t.scene.adaptiveQualityNotice}</span>
-      <button type="button" className="subtle-button" onClick={() => {
-        setQualityMode('full');
-        (chromeHidden ? chromeBookmark.current : qualityButton.current)?.focus({ preventScroll: true });
-      }}>{t.scene.restoreFullQuality}</button>
-    </div>}
+    {qualityNotice !== 'hidden' && (
+      <div
+        className={`render-quality-anchor${mobileViewport ? ' is-mobile' : ''}`}
+        style={qualityAnchorStyle}
+      >
+        <div
+          ref={qualityBubble}
+          className="render-quality-notice"
+          data-closing={qualityNotice === 'closing' ? 'true' : 'false'}
+          onPointerEnter={() => setQualityNoticePaused(true)}
+          onPointerLeave={() => setQualityNoticePaused(false)}
+          onFocus={() => setQualityNoticePaused(true)}
+          onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setQualityNoticePaused(false);
+            }
+          }}
+          onAnimationEnd={event => {
+            if (qualityNotice === 'closing' && event.target === event.currentTarget) {
+              setQualityNotice('hidden');
+            }
+          }}
+        >
+          <span className="pulse-bubble-dot" aria-hidden="true" />
+          <span className="pulse-bubble-text" role="status">{t.scene.adaptiveQualityNotice}</span>
+          <button
+            type="button"
+            className="icon-button pulse-bubble-close"
+            aria-label={t.notice.close}
+            onClick={dismissQualityNotice}
+          >
+            <AnimatedIcon name="close" size={13} />
+          </button>
+        </div>
+      </div>
+    )}
     {process.env.NODE_ENV === 'development' && notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-button" aria-label={t.notice.close} data-tooltip={t.notice.close} onClick={() => setNotice('')}><AnimatedIcon name="close" size={15} /></button></div>}
     <TooltipLayer />
   </div>;

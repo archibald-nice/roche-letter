@@ -85,7 +85,7 @@ import {
 import { buildRegionOutline, disposeRegionOutline } from './regionOutline';
 import type { RegionOutline } from './regionOutline';
 import type { AnchorRegion } from '../regions';
-import { effectivePixelRatio, InteractionFrameBudget } from './renderBudget';
+import { effectivePixelRatio, InteractionFrameBudget, SceneFrameBudget } from './renderBudget';
 import landPointData from '../../assets/land-points.json';
 
 const LAND_POINTS = decodeLandPoints(landPointData);
@@ -100,6 +100,7 @@ const FLING_STALE_MS = 80;
 const INERTIA_DECAY = 2.8;
 const VELOCITY_STOP_EPSILON = 0.002;
 const AMBIENT_FRAME_MS = 1000 / 30;
+const AMBIENT_FRAME_TOLERANCE_MS = 4;
 const AUTO_ROTATE_DELAY_MS = 1200;
 const AUTO_ROTATE_RAMP_MS = 1200;
 const AUTO_ROTATE_RAD_PER_SEC = 0.015;
@@ -157,6 +158,10 @@ interface MarkerRecord {
   displayed: boolean;
   screenX: number;
   screenY: number;
+  lastOpacity: string;
+  lastFlipped: boolean;
+  lastTransform: string;
+  lastAim: string;
 }
 
 interface ThemeLabelRecord {
@@ -293,17 +298,29 @@ export class AtlasScene {
   private contentLang: ContentLanguageMode = 'original';
   private quality: SceneState['quality'] = 'full';
   private railOpen = true;
+  private paused = false;
   private selectedId: string | null = null;
   private layoutTarget: Layout = 'globe';
   private lastEventsRef: readonly NewsEvent[] | null = null;
   private unread: SceneState['unread'] = new Map();
   private lastFrame = 0;
+  private lastDrawAt = 0;
+  private introActiveMs = 0;
+  private ambientDelayTimer = 0;
+  private ambientReady = false;
   private lastGestureAt = -Infinity;
   private readonly frameBudget = new InteractionFrameBudget();
+  private readonly sceneFrameBudget = new SceneFrameBudget();
   private watchFrameRate = false;
   private lastDatasetPhase = -1;
   private lastDeclutter = 0;
   private hasSized = false;
+  private lastResizeWidth = 0;
+  private lastResizeHeight = 0;
+  private lastResizeOffsetX = Number.NaN;
+  private lastResizeOffsetY = Number.NaN;
+  private lastResizeDpr = 0;
+  private lastResizeQuality: SceneState['quality'] | '' = '';
 
   private readonly defaultQuat = new Quaternion();
   private readonly globeTargetQuat = new Quaternion();
@@ -348,13 +365,29 @@ export class AtlasScene {
 
   private readonly onVisibilityChange = (): void => {
     if (this.disposed || this.failed) return;
-    if (document.hidden) this.stopLoop();
-    else this.wake();
+    if (document.hidden) {
+      this.velocityX = 0;
+      this.velocityY = 0;
+      this.stopLoop();
+    } else {
+      this.wake();
+    }
+  };
+
+  private readonly onPageHide = (): void => {
+    if (this.disposed || this.failed) return;
+    this.velocityX = 0;
+    this.velocityY = 0;
+    this.stopLoop();
+  };
+
+  private readonly onPageShow = (): void => {
+    if (this.disposed || this.failed || document.hidden) return;
+    this.wake();
   };
 
   private readonly onWindowResize = (): void => {
     this.resize();
-    this.wake();
   };
 
   private readonly onWheel = (event: WheelEvent): void => {
@@ -837,7 +870,11 @@ export class AtlasScene {
     this.resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.resize());
     this.resizeObserver?.observe(this.canvas);
     window.addEventListener('resize', this.onWindowResize, { passive: true });
+    window.addEventListener('pagehide', this.onPageHide);
+    window.addEventListener('pageshow', this.onPageShow);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
+    (document as EventTarget).addEventListener('freeze', this.onPageHide);
+    (document as EventTarget).addEventListener('resume', this.onPageShow);
     this.canvas.addEventListener('webglcontextlost', this.onContextLost, false);
     this.canvas.addEventListener('webglcontextrestored', this.onContextRestored, false);
     this.canvas.addEventListener('wheel', this.onWheel, { passive: false });
@@ -853,11 +890,17 @@ export class AtlasScene {
 
   update(state: SceneState): void {
     if (this.disposed || this.failed) return;
+    const reducedChanged = state.reducedMotion !== this.reducedMotion;
+    const autoRotateChanged = state.autoRotate !== this.autoRotate;
+    const nextPaused = Boolean(state.paused);
+    const pausedChanged = nextPaused !== this.paused;
     this.reducedMotion = state.reducedMotion;
     this.autoRotate = state.autoRotate;
+    this.paused = nextPaused;
     if (this.watchFrameRate !== state.watchFrameRate) {
       this.watchFrameRate = state.watchFrameRate;
       this.frameBudget.reset();
+      this.sceneFrameBudget.reset();
     }
     const qualityChanged = state.quality !== this.quality;
     this.quality = state.quality;
@@ -921,7 +964,10 @@ export class AtlasScene {
         this.focusRecord = null;
       }
     }
-    this.wake();
+    if (qualityChanged || railChanged || layoutChanged || selectionChanged || eventsChanged || mailChanged
+      || pausedChanged || reducedChanged || autoRotateChanged) {
+      this.wake();
+    }
   }
 
   setLocale(locale: Locale, contentLang: ContentLanguageMode = this.contentLang): void {
@@ -995,7 +1041,11 @@ export class AtlasScene {
     this.stopLoop();
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.onWindowResize);
+    window.removeEventListener('pagehide', this.onPageHide);
+    window.removeEventListener('pageshow', this.onPageShow);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    (document as EventTarget).removeEventListener('freeze', this.onPageHide);
+    (document as EventTarget).removeEventListener('resume', this.onPageShow);
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.canvas.removeEventListener('wheel', this.onWheel);
@@ -1266,6 +1316,10 @@ export class AtlasScene {
         displayed: false,
         screenX: 0,
         screenY: 0,
+        lastOpacity: '',
+        lastFlipped: false,
+        lastTransform: '',
+        lastAim: '',
       };
       this.createMarkerElement(record, group);
       this.markers.push(record);
@@ -1535,7 +1589,7 @@ export class AtlasScene {
     this.canvas.dataset.quality = this.quality;
     this.syncRendererSize();
     if (this.quality === 'full') this.ensureComposer();
-    if (this.quality === 'light') this.composer?.setPixelRatio(this.pixelRatio);
+    else this.disposePost();
   }
 
   private ensureComposer(): void {
@@ -1545,11 +1599,12 @@ export class AtlasScene {
       let msaaTarget: WebGLRenderTarget | undefined;
       if (this.renderer.capabilities.isWebGL2 && (this.renderer.capabilities.maxSamples || 0) > 0) {
         try {
-          const targetWidth = Math.max(1, Math.round(this.width * this.pixelRatio));
-          const targetHeight = Math.max(1, Math.round(this.height * this.pixelRatio));
-          msaaTarget = new WebGLRenderTarget(targetWidth, targetHeight, {
+          // All 12 scene ShaderMaterials use depthWrite: false; restore depthBuffer: true if opaque 3D geometry is added.
+          msaaTarget = new WebGLRenderTarget(Math.max(1, this.width), Math.max(1, this.height), {
             type: HalfFloatType,
             samples: Math.min(4, this.renderer.capabilities.maxSamples),
+            depthBuffer: false,
+            resolveDepthBuffer: false,
           });
         } catch {
           msaaTarget?.dispose();
@@ -1610,11 +1665,33 @@ export class AtlasScene {
   private resize(): void {
     if (this.disposed || this.failed) return;
     const rect = this.canvas.getBoundingClientRect();
-    this.width = Math.max(1, Math.round(rect.width || this.overlay.clientWidth || window.innerWidth));
-    this.height = Math.max(1, Math.round(rect.height || this.overlay.clientHeight || window.innerHeight));
+    const nextWidth = Math.max(1, Math.round(rect.width || this.overlay.clientWidth || window.innerWidth));
+    const nextHeight = Math.max(1, Math.round(rect.height || this.overlay.clientHeight || window.innerHeight));
     const overlayRect = this.overlay.getBoundingClientRect();
-    this.overlayOffsetX = rect.left - overlayRect.left;
-    this.overlayOffsetY = rect.top - overlayRect.top;
+    const nextOffsetX = rect.left - overlayRect.left;
+    const nextOffsetY = rect.top - overlayRect.top;
+    const dpr = window.devicePixelRatio || 1;
+    if (
+      this.hasSized
+      && nextWidth === this.lastResizeWidth
+      && nextHeight === this.lastResizeHeight
+      && nextOffsetX === this.lastResizeOffsetX
+      && nextOffsetY === this.lastResizeOffsetY
+      && dpr === this.lastResizeDpr
+      && this.quality === this.lastResizeQuality
+    ) {
+      return;
+    }
+    this.lastResizeWidth = nextWidth;
+    this.lastResizeHeight = nextHeight;
+    this.lastResizeOffsetX = nextOffsetX;
+    this.lastResizeOffsetY = nextOffsetY;
+    this.lastResizeDpr = dpr;
+    this.lastResizeQuality = this.quality;
+    this.width = nextWidth;
+    this.height = nextHeight;
+    this.overlayOffsetX = nextOffsetX;
+    this.overlayOffsetY = nextOffsetY;
     const aspect = this.width / this.height;
     const wasMobile = this.mobile;
     this.shortLandscape = this.height <= 500 && this.width > this.height;
@@ -1820,13 +1897,27 @@ export class AtlasScene {
         if (!displayVisible && document.activeElement === record.button) record.button.blur();
       }
       if (displayVisible) {
-        record.button.style.opacity = presence >= 0.995 ? '' : presence.toFixed(2);
+        const opacityStr = presence >= 0.995 ? '' : presence.toFixed(2);
+        if (record.lastOpacity !== opacityStr) {
+          record.lastOpacity = opacityStr;
+          record.button.style.opacity = opacityStr;
+        }
         const flipped = x > w - 185;
-        record.button.style.flexDirection = flipped ? 'row-reverse' : '';
-        record.button.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(${flipped ? 'calc(-100% + 12px)' : '-12px'}, -50%)`;
+        if (record.lastFlipped !== flipped) {
+          record.lastFlipped = flipped;
+          record.button.style.flexDirection = flipped ? 'row-reverse' : '';
+        }
+        const transformStr = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(${flipped ? 'calc(-100% + 12px)' : '-12px'}, -50%)`;
+        if (record.lastTransform !== transformStr) {
+          record.lastTransform = transformStr;
+          record.button.style.transform = transformStr;
+        }
         if (record.isGlobal) {
-          const aimDeg = Math.atan2(globeCenterY - y, globeCenterX - x) * (180 / Math.PI);
-          record.button.style.setProperty('--orbit-aim', `${aimDeg.toFixed(1)}deg`);
+          const aimStr = `${(Math.atan2(globeCenterY - y, globeCenterX - x) * (180 / Math.PI)).toFixed(1)}deg`;
+          if (record.lastAim !== aimStr) {
+            record.lastAim = aimStr;
+            record.button.style.setProperty('--orbit-aim', aimStr);
+          }
         }
       }
     }
@@ -2124,18 +2215,35 @@ export class AtlasScene {
     if (this.disposed) return;
     this.rafHandle = 0;
     if (this.failed || this.contextLost) return;
-    if (document.hidden) return;
+    if (document.hidden) {
+      this.stopLoop();
+      return;
+    }
     const frameMs = this.lastFrame ? now - this.lastFrame : 0;
     // Draw ambient spin at most about 30 fps; input invalidation restores the interactive cadence.
-    if (this.ambientSince !== null && (now - this.ambientSince <= AUTO_ROTATE_DELAY_MS || frameMs < AMBIENT_FRAME_MS - 1)) {
+    if (this.ambientSince !== null && this.lastFrame > 0 && frameMs < AMBIENT_FRAME_MS - AMBIENT_FRAME_TOLERANCE_MS) {
       this.rafHandle = requestAnimationFrame(this.tick);
       return;
     }
     this.lastFrame = now;
+    const drawIntervalMs = this.lastDrawAt > 0 ? now - this.lastDrawAt : 0;
+    this.lastDrawAt = now;
     const dt = frameMs > 0 ? Math.min(0.05, frameMs / 1000) : 1 / 60;
-    if (this.watchFrameRate && this.frameBudget.sample(frameMs, this.intro === 1 && now - this.lastGestureAt < 250)) {
-      this.watchFrameRate = false;
-      this.onSlowInteraction?.();
+    if (!this.reducedMotion && this.intro < 1 && frameMs > 0 && frameMs <= 250) {
+      this.introActiveMs += frameMs;
+    }
+    if (this.watchFrameRate && this.quality === 'full') {
+      const slowInteractive = this.frameBudget.sample(frameMs, this.intro === 1 && now - this.lastGestureAt < 250);
+      const slowIntro = !this.reducedMotion && this.intro < 1
+        && this.sceneFrameBudget.sampleIntro(frameMs, this.introActiveMs);
+      const slowAmbient = this.ambientSince !== null && this.ambientReady
+        && this.sceneFrameBudget.sampleAmbient(drawIntervalMs, Math.max(0, now - this.ambientSince - AUTO_ROTATE_DELAY_MS));
+      if (slowInteractive || slowIntro || slowAmbient) {
+        this.watchFrameRate = false;
+        this.frameBudget.reset();
+        this.sceneFrameBudget.reset();
+        this.onSlowInteraction?.();
+      }
     }
     this.elapsed += this.reducedMotion ? 0 : dt;
     this.intro = this.reducedMotion ? 1 : Math.min(1, this.intro + dt / 1.15);
@@ -2164,14 +2272,29 @@ export class AtlasScene {
       && Math.abs(this.cameraDistance - this.desiredCameraDistance()) < 0.01
       && Math.abs(this.cameraLookX - this.desiredLookX) < 0.006
       && Math.abs(this.cameraLookY - this.desiredLookY) < 0.006
-      && (this.pointers.length > 0 || Math.hypot(this.velocityX, this.velocityY) < VELOCITY_STOP_EPSILON)
+      && this.pointers.length === 0
+      && Math.hypot(this.velocityX, this.velocityY) < VELOCITY_STOP_EPSILON
       && (!this.anchorOutline || Math.abs(anchorTarget - this.anchorOpacity) < 0.004)
       && Math.abs(orbitTarget - this.orbit.uniforms.uOpacity.value) < 0.004
       && Math.abs(Number(this.axisLocked) - this.axisLockProgress) < 0.004
       && this.globeGroup.quaternion.angleTo(this.globeTargetQuat) < 0.002) {
       if (this.autoRotate && this.layoutTarget === 'globe' && !this.focusRecord && !this.selectedId
-        && !this.anchorOutline && this.pointers.length === 0) {
-        this.ambientSince ??= now;
+        && !this.anchorOutline && !this.paused && !this.reducedMotion && this.pointers.length === 0) {
+        if (!this.ambientReady) {
+          if (this.ambientDelayTimer === 0) {
+            this.ambientDelayTimer = window.setTimeout(() => {
+              this.ambientDelayTimer = 0;
+              if (this.disposed || this.failed || this.contextLost || document.hidden) return;
+              this.ambientReady = true;
+              this.ambientSince = performance.now() - AUTO_ROTATE_DELAY_MS;
+              this.lastFrame = 0;
+              this.lastDrawAt = 0;
+              this.rafHandle = requestAnimationFrame(this.tick);
+            }, AUTO_ROTATE_DELAY_MS);
+          }
+          return;
+        }
+        this.ambientSince ??= now - AUTO_ROTATE_DELAY_MS;
       } else {
         this.stopLoop();
         return;
@@ -2220,22 +2343,37 @@ export class AtlasScene {
     }
   }
 
+  private clearAmbientDelay(): void {
+    if (this.ambientDelayTimer !== 0) {
+      window.clearTimeout(this.ambientDelayTimer);
+      this.ambientDelayTimer = 0;
+    }
+  }
+
   private wake(): void {
+    this.clearAmbientDelay();
     this.ambientSince = null;
+    this.ambientReady = false;
+    this.sceneFrameBudget.resetAmbient();
     if (this.disposed || this.failed || this.contextLost || document.hidden || this.rafHandle !== 0) return;
     if (!this.lastFrame) this.canvas.dataset.rendering = 'true';
     this.rafHandle = requestAnimationFrame(this.tick);
   }
 
   private stopLoop(): void {
+    this.clearAmbientDelay();
     if (this.rafHandle !== 0) {
       cancelAnimationFrame(this.rafHandle);
       this.rafHandle = 0;
     }
     this.lastFrame = 0;
+    this.lastDrawAt = 0;
     this.ambientSince = null;
+    this.ambientReady = false;
+    this.introActiveMs = 0;
     this.lastGestureAt = -Infinity;
     this.frameBudget.reset();
+    this.sceneFrameBudget.reset();
     delete this.canvas.dataset.rendering;
   }
 }

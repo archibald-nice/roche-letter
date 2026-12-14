@@ -76,6 +76,7 @@ export interface SceneState {
   quality: 'full' | 'light';
   watchFrameRate: boolean;
   railOpen: boolean;
+  paused?: boolean;
 }
 
 export interface SceneOptions {
