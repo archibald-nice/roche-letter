@@ -280,9 +280,7 @@ export async function exportOpenSourceTree(options = {}) {
       'src/data/editorial-overrides.json',
       'src/data/snapshot.json',
       'scripts/sources.json',
-      'docs/Q&A',
-      'docs/新时代独立开发者从0-1的满血指南.md',
-      'docs/新时代独立开发者从0-1的满血指南.html',
+      'docs/private',
     ]);
     for (const dir of COPY_DIRS) {
       await copyTree(path.join(root, dir), path.join(staging, dir), skip, dir);

@@ -6,6 +6,7 @@ dist/
 
 # Local personal overlays, drafts, scratch & QA captures (NEVER commit)
 /local/
+/docs/private/
 /drafts/
 /scratch/
 /verification/
@@ -30,3 +31,9 @@ dist/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# Syncthing metadata & conflict files
+.stfolder
+.stignore
+.stversions/
+*.sync-conflict-*
