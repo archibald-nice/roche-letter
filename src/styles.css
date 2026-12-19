@@ -378,7 +378,8 @@ button{transition:color var(--dur-fast) var(--ease-out),background-color var(--d
 .subtle-button{color:var(--muted);font-size:11px;padding:8px;border-radius:var(--radius-sm);white-space:nowrap}
 .subtle-button:is(:hover,:focus-visible){color:var(--ink);background:var(--surface-raised)}
 .scene-effects [aria-pressed=true]{color:var(--accent)}
-.footnote{position:absolute;z-index:5;left:50px;right:48px;bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--faint);font-size:10px;line-height:1.4}
+.footnote{position:absolute;z-index:5;left:50px;right:48px;bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:16px;color:var(--faint);font-size:10px;line-height:1.4;pointer-events:none}
+.footnote :is(button,a){pointer-events:auto}
 .footnote>span:first-child{white-space:nowrap}
 .footnote i{font-style:normal;margin-left:12px}
 .footnote button{font:10px/1.4 var(--mono);color:var(--faint);padding:4px 0}
@@ -386,6 +387,9 @@ button{transition:color var(--dur-fast) var(--ease-out),background-color var(--d
 .footnote button>span{margin-left:6px;color:var(--amber)}
 .footnote .unlocated-entry{min-height:24px;margin-left:12px;padding:2px 4px;color:var(--muted);font-family:inherit}
 .footnote-meta{display:inline-flex;align-items:center;gap:10px;margin-left:auto;min-width:0}
+.source-repo-link{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:32px;min-height:32px;border:1px solid var(--line);border-radius:999px;color:var(--muted);transition:color .2s ease,background-color .2s ease,border-color .2s ease}
+.source-repo-link:is(:hover,:focus-visible){color:var(--ink);background:var(--surface-raised);border-color:var(--line-strong)}
+.source-repo-link .atlas-icon{pointer-events:none}
 .snapshot-badge{display:inline-flex;align-items:center;gap:5px;flex:none;padding:2px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--board-accent) 32%,var(--line));background:repeating-linear-gradient(-45deg,rgba(216,183,134,.08) 0 4px,rgba(181,208,190,.025) 4px 8px),var(--surface-raised);font:500 10px/1.35 var(--mono);color:var(--muted);white-space:nowrap}
 .snapshot-badge i{width:5px;height:5px;flex:none;margin:0;border-radius:50%;background:var(--board-accent);box-shadow:0 0 6px color-mix(in srgb,var(--board-accent) 60%,transparent)}
 .gesture-hint{position:absolute;z-index:3;bottom:112px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-size:8px;letter-spacing:.04em;color:var(--faint);white-space:nowrap;pointer-events:none}

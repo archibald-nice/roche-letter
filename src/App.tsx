@@ -70,6 +70,7 @@ const waitlistTarget: WaitlistTarget | null = web3formsKey ? { kind: 'web3forms'
   : waitlistEndpoint ? { kind: 'worker', endpoint: waitlistEndpoint } : null;
 
 const readingFilters = ['all', 'unread', 'read', 'starred'] as const;
+const OPEN_SOURCE_REPO_URL = 'https://github.com/archibald-nice/roche-letter';
 
 function findAnchorRegion(token: string | undefined): AnchorRegion | null {
   if (!token) return null;
@@ -1296,10 +1297,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         ? <button type="button" className="unlocated-entry" aria-controls="dispatch-rail" data-tooltip={t.footer.unlocatedTip} onClick={() => { setEventGroup({ kind: 'unlocated' }); openRail(); }}>◌ {t.footer.global} {unlocatedEvents.length}</button>
         : <i className="footnote-legend">◌ {t.footer.global} {unlocatedEvents.length}</i>}</span>
       <div className="footnote-meta">
+        <a className="source-repo-link" href={OPEN_SOURCE_REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={t.footer.sourceCode} data-tooltip={t.footer.sourceCode}><AnimatedIcon name="github" size={16} /></a>
         <span className="snapshot-badge" data-tooltip={t.chrome.snapshotBadgeTip}><i />{t.chrome.snapshotBadge}</span>
         <button type="button" data-tooltip={t.footer.sourcesTip} onClick={() => setSourcesOpen(true)}>{t.footer.snapshot} {formatLocaleDate(activeSnapshot.generatedAt, locale, true)} UTC <span>↗</span></button>
       </div>
     </footer>
+
     {!hasBlockingOverlay && !sceneError && (
       <button
         ref={chromeBookmark}

@@ -304,7 +304,9 @@ export const ja: Messages = {
     unlocatedTip: '信頼できる位置座標のない記事を表示',
     snapshot: 'スナップショット',
     sourcesTip: '各ソースの取得時刻と利用条件を表示',
+    sourceCode: 'GitHub でソースコードを見る',
   },
+
   layout: {
     aria: '空間レイアウト',
     globe: '地球儀',
@@ -824,7 +826,9 @@ export const es: Messages = {
     unlocatedTip: 'Ver noticias sin coordenadas fiables',
     snapshot: 'Compilado',
     sourcesTip: 'Ver horas de captura y términos',
+    sourceCode: 'Ver el código fuente en GitHub',
   },
+
   layout: {
     aria: 'Vista espacial',
     globe: 'Globo',
@@ -1345,6 +1349,7 @@ export const de: Messages = {
     unlocatedTip: 'Meldungen ohne verlässliche Koordinaten zeigen',
     snapshot: 'Stand',
     sourcesTip: 'Abrufzeiten und Nutzungsbedingungen anzeigen',
+    sourceCode: 'Quellcode auf GitHub öffnen',
   },
   layout: {
     aria: 'Ansicht',

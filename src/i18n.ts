@@ -319,7 +319,9 @@ const zh = {
     unlocatedTip: '查看没有可靠地点坐标的资讯',
     snapshot: '资讯整理于',
     sourcesTip: '查看各信源的采集时间与使用条件',
+    sourceCode: '查看开源代码',
   },
+
   layout: {
     aria: '空间布局',
     globe: '地理',
@@ -841,7 +843,9 @@ const en: Messages = {
     unlocatedTip: 'View dispatches without reliable location coordinates',
     snapshot: 'Edition compiled',
     sourcesTip: 'View collection times and usage terms by source',
+    sourceCode: 'View source code on GitHub',
   },
+
   layout: {
     aria: 'Spatial layout',
     globe: 'Globe',
