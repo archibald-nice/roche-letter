@@ -10,6 +10,7 @@ dist/
 /drafts/
 /scratch/
 /verification/
+/marketing/
 /.archify/
 *.local.json
 *.local.md

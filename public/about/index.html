@@ -6,6 +6,15 @@
   <meta name="description" content="Discover Roche Letter: a local-first, globe-first reader for open news feeds, with evidence-based geolocation and a single-file offline app.">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#091719">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://archibald-nice.github.io/roche-letter/about/">
+  <meta property="og:title" content="About Roche Letter — Open signals, verifiable places">
+  <meta property="og:description" content="A local-first, globe-first reader for open news feeds, with evidence-based geolocation and a single-file offline app.">
+  <meta property="og:image" content="https://archibald-nice.github.io/roche-letter/og-cover.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="About Roche Letter — Open signals, verifiable places">
+  <meta name="twitter:description" content="A local-first, globe-first reader for open news feeds, with evidence-based geolocation and a single-file offline app.">
+  <meta name="twitter:image" content="https://archibald-nice.github.io/roche-letter/og-cover.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23091719'/%3E%3Ccircle cx='32' cy='32' r='13' fill='none' stroke='%23e8bd7f' stroke-width='3'/%3E%3Cellipse cx='32' cy='32' rx='27' ry='10' fill='none' stroke='%2380bdc0' stroke-width='2' transform='rotate(-24 32 32)'/%3E%3Ccircle cx='54' cy='21' r='3' fill='%23e8bd7f'/%3E%3C/svg%3E">
   <title>About Roche Letter — Open signals, verifiable places</title>
   <style>
@@ -204,6 +213,25 @@
     .facts dt { color: var(--gold); font-size: 1.65rem; font-weight: 700; letter-spacing: -.03em; }
     .facts dd { margin: .2rem 0 0; color: var(--muted); font-size: .9rem; }
 
+    .preview-figure { margin: 0; }
+    .preview-frame {
+      display: block;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: .9rem;
+      background: var(--surface-soft);
+    }
+    .preview-figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .preview-caption {
+      margin: .9rem 0 0;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
     .section { padding-block: clamp(3.5rem, 8vw, 6.5rem); }
     .section + .section { border-top: 1px solid var(--line); }
     .section-heading { max-width: 45rem; margin-bottom: 2.5rem; }
@@ -367,6 +395,21 @@
         <div><dt data-i18n="factThreeValue">0</dt><dd data-i18n="factThreeLabel">backend, tracking, or required sign-up</dd></div>
       </dl>
 
+      <section class="section" aria-labelledby="preview-title">
+        <div class="section-heading">
+          <p class="eyebrow" data-i18n="previewEyebrow">Inside the globe</p>
+          <h2 id="preview-title" data-i18n="previewTitle">One calm interface for signals and context.</h2>
+          <p data-i18n="previewCopy">Browse verified geographic events, switch into thematic space without losing your open article, and inspect every source directly.</p>
+        </div>
+        <figure class="preview-figure">
+          <div class="preview-frame">
+            <img id="about-preview-img" width="1440" height="860" loading="lazy" decoding="async" alt="Roche Letter 3D particle globe interface showing geographic dispatches and source filters" data-i18n-alt="previewAlt">
+            <noscript><img src="../og-cover.png" width="1440" height="860" alt="Roche Letter 3D particle globe interface showing geographic dispatches and source filters"></noscript>
+          </div>
+          <figcaption class="preview-caption" data-i18n="previewCaption">Screenshot of the desktop WebGL2 globe view with country anchor outline, Roche dust ring, and field dispatches rail. Map geometry: Natural Earth (public domain).</figcaption>
+        </figure>
+      </section>
+
       <section class="section" aria-labelledby="principles-title">
         <div class="section-heading">
           <p class="eyebrow" data-i18n="principlesEyebrow">A quieter way to stay informed</p>
@@ -451,6 +494,8 @@
         <a href="https://github.com/archibald-nice/roche-letter" data-i18n="footerRepo">Repository</a>
         <a href="https://github.com/archibald-nice/roche-letter/releases/latest" data-i18n="footerReleases">Releases</a>
         <a href="https://github.com/archibald-nice/roche-letter/blob/main/LICENSE" data-i18n="footerLicense">License</a>
+        <a href="https://github.com/archibald-nice/roche-letter/blob/main/THIRD_PARTY_NOTICES.txt" data-i18n="footerNotices">Notices</a>
+        <a href="https://github.com/archibald-nice/roche-letter/blob/main/docs/PUBLICATION.md" data-i18n="footerData">Data boundaries</a>
       </nav>
     </footer>
   </div>
@@ -480,6 +525,11 @@
           factTwoLabel: "完整离线应用",
           factThreeValue: "0",
           factThreeLabel: "后端、追踪或强制注册",
+          previewEyebrow: "产品实拍界面",
+          previewTitle: "在一个安静的界面里，兼顾信号与语境。",
+          previewCopy: "按地理位置浏览已核实事件，切换主题空间而不打断正在阅读的来信，并随时回溯原始出处。",
+          previewAlt: "洛希来信 3D 粒子地球界面，展示地理快讯列表与信源筛选",
+          previewCaption: "桌面端 WebGL2 地理视角截图，呈现锚定国界轮廓、赤道洛希尘埃环与现场快讯栏。地图几何：Natural Earth（公有领域）。",
           principlesEyebrow: "更安静地了解世界",
           principlesTitle: "依据证据阅读，而非依赖猜测。",
           principlesCopy: "地图是进入报道的方式，而不是原始来源的替代品。洛希来信将出处、地点与阅读上下文保留在一起。",
@@ -516,7 +566,9 @@
           footerGlobe: "网页地球仪",
           footerRepo: "代码仓库",
           footerReleases: "发布版本",
-          footerLicense: "开源许可"
+          footerLicense: "开源许可",
+          footerNotices: "第三方声明",
+          footerData: "数据与发布边界"
         },
         ja: {
           metaTitle: "Roche Letterについて — オープンな信号、検証できる場所",
@@ -538,6 +590,11 @@
           factTwoLabel: "完全なオフラインアプリ",
           factThreeValue: "0",
           factThreeLabel: "バックエンド・トラッキング・必須登録",
+          previewEyebrow: "製品スクリーンショット",
+          previewTitle: "信号と文脈を、ひとつの静かな画面に。",
+          previewCopy: "検証済みの地理的出来事を閲覧し、開いた記事を保ったままテーマ空間へ切り替え、各出典を直接確認できます。",
+          previewAlt: "Roche Letter の 3D パーティクル地球儀画面（地理ニュース一覧とソース絞り込み）",
+          previewCaption: "デスクトップ版 WebGL2 地理ビューのスクリーンショット（国のアンカー輪郭、ロッシュ・ダストリング、速報レール）。地図データ: Natural Earth（パブリックドメイン）。",
           principlesEyebrow: "静かに情報と向き合うために",
           principlesTitle: "推測ではなく、根拠とともに読む。",
           principlesCopy: "地図は記事への入口であり、一次ソースの代わりではありません。Roche Letterは出典、場所、閲覧の文脈を一緒に保ちます。",
@@ -574,7 +631,9 @@
           footerGlobe: "Web地球儀",
           footerRepo: "リポジトリ",
           footerReleases: "リリース",
-          footerLicense: "ライセンス"
+          footerLicense: "ライセンス",
+          footerNotices: "サードパーティ表記",
+          footerData: "データ境界"
         },
         es: {
           metaTitle: "Acerca de Roche Letter — Señales abiertas, lugares verificables",
@@ -596,6 +655,11 @@
           factTwoLabel: "para la app offline completa",
           factThreeValue: "0",
           factThreeLabel: "backend, rastreo o registro obligatorio",
+          previewEyebrow: "Vista real del producto",
+          previewTitle: "Una interfaz serena para señales y contexto.",
+          previewCopy: "Explora eventos verificados en el globo, cambia al espacio temático sin cerrar el artículo abierto y revisa cada fuente original.",
+          previewAlt: "Interfaz del globo de partículas 3D de Roche Letter mostrando noticias geográficas y filtros de fuentes",
+          previewCaption: "Captura de escritorio en WebGL2 con contorno de país fijado, anillo de polvo de Roche y panel de despachos. Geometría del mapa: Natural Earth (dominio público).",
           principlesEyebrow: "Una forma más tranquila de informarse",
           principlesTitle: "Lee con evidencia, no con suposiciones.",
           principlesCopy: "El mapa es una entrada a la historia, no un sustituto de la fuente. Roche Letter mantiene unidos la procedencia, el lugar y el contexto de lectura.",
@@ -632,7 +696,9 @@
           footerGlobe: "Globo web",
           footerRepo: "Repositorio",
           footerReleases: "Versiones",
-          footerLicense: "Licencia"
+          footerLicense: "Licencia",
+          footerNotices: "Avisos de terceros",
+          footerData: "Límites de datos"
         },
         de: {
           metaTitle: "Über Roche Letter — Offene Signale, überprüfbare Orte",
@@ -654,6 +720,11 @@
           factTwoLabel: "für die komplette Offline-App",
           factThreeValue: "0",
           factThreeLabel: "Backend, Tracking oder Pflichtregistrierung",
+          previewEyebrow: "Einblick in die Oberfläche",
+          previewTitle: "Eine ruhige Ansicht für Signale und Kontext.",
+          previewCopy: "Entdecke belegte Ereignisse auf dem Globus, wechsle in den Themenraum ohne den geöffneten Beitrag zu schließen und prüfe jede Originalquelle.",
+          previewAlt: "3D-Partikelglobus-Oberfläche von Roche Letter mit geografischen Meldungen und Quellenfiltern",
+          previewCaption: "Desktop-Screenshot der WebGL2-Globusansicht mit fixierter Landesgrenze, Roche-Staubring und Meldungsleiste. Kartengeometrie: Natural Earth (Public Domain).",
           principlesEyebrow: "Ruhiger informiert bleiben",
           principlesTitle: "Mit Belegen lesen statt mit Annahmen.",
           principlesCopy: "Die Karte ist ein Einstieg in die Geschichte, kein Ersatz für die Quelle. Roche Letter hält Herkunft, Ort und Lesekontext zusammen.",
@@ -690,21 +761,30 @@
           footerGlobe: "Web-Globus",
           footerRepo: "Repository",
           footerReleases: "Releases",
-          footerLicense: "Lizenz"
+          footerLicense: "Lizenz",
+          footerNotices: "Drittanbieter-Hinweise",
+          footerData: "Datengrenzen"
         }
       };
 
       const textNodes = [...document.querySelectorAll("[data-i18n]")];
       const labelNodes = [...document.querySelectorAll("[data-i18n-aria-label]")];
+      const altNodes = [...document.querySelectorAll("[data-i18n-alt]")];
       const buttons = [...document.querySelectorAll("[data-lang]")];
       const english = Object.fromEntries(textNodes.map((node) => [node.dataset.i18n, node.textContent]));
       const englishLabels = Object.fromEntries(labelNodes.map((node) => [node.dataset.i18nAriaLabel, node.getAttribute("aria-label")]));
+      const englishAlts = Object.fromEntries(altNodes.map((node) => [node.dataset.i18nAlt, node.getAttribute("alt")]));
       const defaultTitle = document.title;
       const languageNav = document.getElementById("languages");
+      const previewImg = document.getElementById("about-preview-img");
+      if (previewImg) {
+        previewImg.src = window.location.protocol === "file:" ? "../../docs/images/hero-globe.png" : "../og-cover.png";
+      }
 
       function setLanguage(language) {
         const copy = messages[language] || english;
         const labels = messages[language] || englishLabels;
+        const alts = messages[language] || englishAlts;
         document.documentElement.lang = language;
         document.title = language === "en" ? defaultTitle : copy.metaTitle;
 
@@ -716,6 +796,11 @@
         for (const node of labelNodes) {
           const key = node.dataset.i18nAriaLabel;
           node.setAttribute("aria-label", labels[key] ?? englishLabels[key]);
+        }
+
+        for (const node of altNodes) {
+          const key = node.dataset.i18nAlt;
+          node.setAttribute("alt", alts[key] ?? englishAlts[key]);
         }
 
         for (const button of buttons) {
