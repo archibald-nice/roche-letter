@@ -46,6 +46,14 @@ test('rejects inconsistent source counts and invalid attempt timestamps', () => 
   assert.throws(() => validateSnapshot(badAttempt), /尝试时间无效/);
 });
 
+test('matches security board only for explicitly tagged events', async () => {
+  const { matchesBoard } = await import('../src/domain.ts');
+  assert.equal(matchesBoard({ theme: 'ai', tags: ['security'] }, 'security'), true);
+  assert.equal(matchesBoard({ theme: 'ai', tags: ['Security'] }, 'security'), true);
+  assert.equal(matchesBoard({ theme: 'ai', tags: ['cybersecurity'] }, 'security'), false);
+  assert.equal(matchesBoard({ theme: 'ai', tags: undefined }, 'security'), false);
+});
+
 test('accepts the expanded feed catalog and still rejects oversized snapshots', () => {
   const next = snapshot();
   const [sample] = next.sources;

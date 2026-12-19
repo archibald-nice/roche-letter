@@ -28,6 +28,12 @@ test('URL state ignores invalid enums, malformed encoding, empty values, and unk
   assert.equal(serializeUrlHash({ view: 'read' }), '#view=read');
 });
 
+test('security board round-trips in the share URL', () => {
+  const state = { board: 'security', period: 'day' };
+  assert.equal(serializeUrlHash(state), '#board=security&period=day');
+  assert.deepEqual(parseUrlHash('#board=security&period=day'), state);
+});
+
 test('share URLs retain the base path and query and replace an existing fragment', () => {
   assert.equal(buildShareUrl('file:///tmp/Atlas%20Dispatch.html#layout=themes', { event: 'one' }), 'file:///tmp/Atlas%20Dispatch.html#event=one');
   assert.equal(buildShareUrl('https://example.org/atlas?mode=offline#old', {}), 'https://example.org/atlas?mode=offline');

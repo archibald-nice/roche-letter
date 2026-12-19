@@ -29,7 +29,7 @@ export function parseUrlHash(hash: string): UrlViewState {
   const params = new URLSearchParams(fields.join('&'));
   const choice = <T extends string>(key: string, allowed: readonly T[]) => allowed.find(value => value === params.get(key));
   const state: UrlViewState = {};
-  const board = choice('board', ['all', 'finance', 'tech'] as const);
+  const board = choice('board', ['all', 'finance', 'tech', 'security'] as const);
   const track = board === 'tech' ? choice('track', techTracks) : undefined;
   const layout = choice('layout', ['globe', 'themes'] as const);
   const period = choice('period', ['day', 'week', 'all'] as const);

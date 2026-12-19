@@ -48,11 +48,13 @@ const zh = {
       all: '全视板',
       finance: '金融板',
       tech: '科技板',
+      security: '安全板',
     },
     boardTips: {
       all: '切换到全视板',
       finance: '切换到金融板',
       tech: '切换到科技板',
+      security: '切换到安全板',
     },
     snapshotBadge: '离线资讯',
     snapshotBadgeTip: '公共演示每日两次自动刷新（06:00 & 21:00 CST / 13:00 & 22:00 UTC）；在观星的「管理」中可在本机随时直连与手动刷新你的个人信源。',
@@ -568,11 +570,13 @@ const en: Messages = {
       all: 'All stories',
       finance: 'Finance',
       tech: 'Technology',
+      security: 'Security',
     },
     boardTips: {
       all: 'Switch to all stories',
       finance: 'Switch to the finance board',
       tech: 'Switch to the technology board',
+      security: 'Switch to the security board',
     },
     snapshotBadge: 'Offline edition',
     snapshotBadgeTip: 'Public snapshots auto-refresh twice daily (13:00 & 22:00 UTC). Open Observatory → Manage to connect & refresh personal feeds locally.',
@@ -1154,6 +1158,7 @@ const themeNames: Record<ThemeId, Record<Locale, string>> = {
   economy: { 'zh-CN': '经济与政策', en: 'Economy & policy', ja: '経済・政策', es: 'Economía y política', de: 'Wirtschaft & Politik' },
   ai: { 'zh-CN': '人工智能', en: 'Artificial intelligence', ja: '人工知能', es: 'Inteligencia artificial', de: 'Künstliche Intelligenz' },
   space: { 'zh-CN': '太空与科学', en: 'Space & science', ja: '宇宙・科学', es: 'Espacio y ciencia', de: 'Raumfahrt & Wissenschaft' },
+
 };
 
 export function themeLabel(theme: ThemeId, locale: Locale): string {

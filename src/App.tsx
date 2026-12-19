@@ -737,7 +737,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const placeDigits = useMemo(() => countPlaceLinks(activeSnapshot.events).toString().length, [activeSnapshot.events]);
   const eventDigits = activeSnapshot.events.length.toString().length;
   const snapshotDay = formatEditionDay(activeSnapshot.generatedAt, locale);
-  const hero = t.chrome.hero[board];
+  const hero = t.chrome.hero[board === 'security' ? 'all' : board];
   const viewState: UrlViewState = {
     board, track: techTrack, layout, period: activePeriod, theme: themeFilter ?? undefined,
     region: (areaScope ?? anchoredRegion)?.id, area: !!areaScope, tag: tagFilter ?? undefined,
@@ -1009,8 +1009,9 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const changeScope = (next: Board, track = techTrack) => {
     const applicable = new Set(activeSnapshot.events.filter(event => matchesScope(event, next, track)).map(event => event.sourceId));
     setBoard(next); setTechTrack(track); setEventGroup(null);
-    if (next !== board) setThemeFilter(current => current && matchesBoard({ theme: current }, next) ? current : null);
+    if (next !== board) setThemeFilter(current => current && next !== 'security' && matchesBoard({ theme: current, tags: undefined }, next) ? current : null);
     setTagFilter(null);
+
     if (next === 'tech' && board !== 'tech') openRail();
     setSourceFilter(current => {
       if (current.size === 0) return current;
@@ -1157,8 +1158,9 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <button type="button" className="brand" onClick={reset} aria-label={t.brand.homeLabel} data-tooltip={t.brand.homeTip}><AtlasMark /><span className="brand-name">{t.brand.primary}<span>{t.brand.secondary}</span></span></button>
       <div className="board-cluster">
         {mobileViewport && <RegionAnchor locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
-        <nav className="board-nav" aria-label={t.chrome.boardNav}>{(['all', 'finance', 'tech'] as const).map(id => <button type="button" key={id} className={board === id ? 'active' : ''} aria-pressed={board === id} data-tooltip={t.chrome.boardTips[id]} onClick={() => changeScope(id)}>{t.chrome.boards[id]}</button>)}</nav>
+        <nav className="board-nav" aria-label={t.chrome.boardNav}>{(['all', 'finance', 'tech', 'security'] as const).map(id => <button type="button" key={id} className={board === id ? 'active' : ''} aria-pressed={board === id} data-tooltip={t.chrome.boardTips[id]} onClick={() => changeScope(id)}>{t.chrome.boards[id]}</button>)}</nav>
       </div>
+
       {!mobileViewport && <RegionAnchor className="region-anchor--divider" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
       <div className="topbar-tools">
         <button type="button" className="icon-button observe-trigger" data-letter={unreadKind} aria-label={`${observatoryCopy[locale].title} · ${mailLabel} ${unreadCount}`} data-tooltip={unreadKind ? mailLabel : observatoryCopy[locale].find} onClick={() => setObserving('find')}>

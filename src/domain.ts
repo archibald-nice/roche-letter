@@ -1,4 +1,4 @@
-export type Board = 'all' | 'finance' | 'tech';
+export type Board = 'all' | 'finance' | 'tech' | 'security';
 export type Layout = 'globe' | 'themes';
 export type ThemeId = 'earth' | 'economy' | 'ai' | 'space';
 export type SupportedLocale = 'zh-CN' | 'en' | 'ja' | 'es' | 'de';
@@ -97,8 +97,11 @@ export const themes: Record<ThemeId, { color: string }> = {
   space: { color: '#8cb8db' },
 };
 
-export function matchesBoard(event: Pick<NewsEvent, 'theme'>, board: Board): boolean {
-  return board === 'all' || (board === 'finance' ? event.theme === 'economy' : event.theme === 'ai' || event.theme === 'space');
+export function matchesBoard(event: Pick<NewsEvent, 'theme' | 'tags'>, board: Board): boolean {
+  if (board === 'all') return true;
+  if (board === 'finance') return event.theme === 'economy';
+  if (board === 'tech') return event.theme === 'ai' || event.theme === 'space';
+  return event.tags?.some(tag => tag.toLowerCase() === 'security') ?? false;
 }
 
 export function normalizeTag(value: string): string {
