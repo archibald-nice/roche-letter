@@ -1198,6 +1198,73 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
     visibility: visible;
   }
 }
+.waitlist-welcome {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 12px);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(248px, calc(100vw - var(--waitlist-edge, 48px) - 72px));
+  padding: 11px 10px 11px 13px;
+  border: 1px solid rgb(232 189 127 / 54%);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgb(28 44 49 / 97%), rgb(17 30 36 / 97%));
+  color: var(--ink);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 25%), 0 0 0 1px rgb(145 201 200 / 8%);
+  font-size: 12px;
+  line-height: 1.5;
+  transform: translateY(-50%);
+  animation: waitlist-welcome-in 420ms var(--ease-out) both;
+}
+
+.waitlist-welcome::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -7px;
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid rgb(232 189 127 / 54%);
+  border-right: 1px solid rgb(232 189 127 / 54%);
+  background: rgb(24 39 44);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.waitlist-welcome span { position: relative; z-index: 1; }
+.waitlist-welcome button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px -3px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.waitlist-welcome button:hover,
+.waitlist-welcome button:focus-visible {
+  background: rgb(145 201 200 / 14%);
+  color: var(--ink);
+}
+
+@keyframes waitlist-welcome-in {
+  from { opacity: 0; transform: translate(10px, -50%) scale(.96); }
+  to { opacity: 1; transform: translate(0, -50%) scale(1); }
+}
+
+@keyframes waitlist-welcome-in-mobile {
+  from { opacity: 0; transform: translateY(-6px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+
 .waitlist-popover {
   position: absolute;
   top: 0;
@@ -1354,6 +1421,25 @@ kbd{font:10px var(--mono);padding:3px 6px;border:1px solid var(--line);border-ra
     width: min(336px, calc(100vw - var(--waitlist-edge) - max(16px, env(safe-area-inset-left))));
     max-height: calc(100dvh - var(--waitlist-top) - 68px - env(safe-area-inset-bottom));
   }
+
+  .waitlist-welcome {
+    top: calc(100% + 10px);
+    right: 0;
+    width: min(270px, calc(100vw - var(--waitlist-edge) - max(16px, env(safe-area-inset-left))));
+    transform: none;
+    animation-name: waitlist-welcome-in-mobile;
+  }
+
+  .waitlist-welcome::after {
+    top: -7px;
+    right: 14px;
+    border-top: 0;
+    border-right: 1px solid rgb(232 189 127 / 54%);
+    border-bottom: 1px solid rgb(232 189 127 / 54%);
+    transform: rotate(45deg);
+  }
+
+  .waitlist-popover-heading h2 { font-size: 13.5px; }
   .waitlist-popover-heading h2 { font-size: 13.5px; }
   .waitlist-popover p { font-size: 10.5px; }
   .waitlist-close { width: 36px; height: 36px; }

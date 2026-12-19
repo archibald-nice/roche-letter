@@ -4,6 +4,8 @@ export interface WaitlistCopy {
   triggerAria: string;
   triggerTip: string;
   telegraph: string;
+  welcomeTip: string;
+  dismissTip: string;
   receipt: string;
   title: string;
   subtitle: string;
@@ -25,6 +27,8 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     triggerAria: '打开 Roche Cloud 候补名单',
     triggerTip: '加入候补名单',
     telegraph: '来自外太空的邀请… 滋滋滋',
+    welcomeTip: '欢迎订阅 Roche Cloud，抢先获取上线通知。',
+    dismissTip: '暂时关闭提示',
     receipt: '哔哔哔… 已收到',
     title: '加入 Roche Cloud 候补名单',
     subtitle: '留下邮箱，Roche Cloud 开放时会通知你。',
@@ -44,6 +48,8 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     triggerAria: 'Open the Roche Cloud waitlist',
     triggerTip: 'Join the waitlist',
     telegraph: 'Transmission from outer orbit… bzzzt',
+    welcomeTip: 'Join Roche Cloud early and be first to hear when it launches.',
+    dismissTip: 'Dismiss this invitation',
     receipt: 'Beep beep… Signal received',
     title: 'Join the Roche Cloud waitlist',
     subtitle: 'Leave your email and we’ll let you know when Roche Cloud opens.',
@@ -63,6 +69,8 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     triggerAria: 'Roche Cloud の先行登録を開く',
     triggerTip: '先行登録',
     telegraph: '軌道の彼方から招待状… ザザッ',
+    welcomeTip: 'Roche Cloud に登録して、公開のお知らせをいち早く受け取りましょう。',
+    dismissTip: 'この案内を閉じる',
     receipt: 'ピピピ… 信号を受信しました',
     title: 'Roche Cloud の先行登録',
     subtitle: 'Roche Cloud の公開をメールでお知らせします。',
@@ -82,6 +90,8 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     triggerAria: 'Abrir la lista de espera de Roche Cloud',
     triggerTip: 'Inscribirse en la lista de espera',
     telegraph: 'Transmisión desde la órbita exterior… bzzzt',
+    welcomeTip: 'Suscríbete a Roche Cloud para recibir primero las novedades del lanzamiento.',
+    dismissTip: 'Cerrar esta invitación',
     receipt: 'Bip, bip… Señal recibida',
     title: 'Lista de espera de Roche Cloud',
     subtitle: 'Deja tu correo y te avisaremos cuando Roche Cloud esté disponible.',
@@ -101,6 +111,8 @@ export const WAITLIST_COPY: Record<Locale, WaitlistCopy> = {
     triggerAria: 'Warteliste für Roche Cloud öffnen',
     triggerTip: 'Auf die Warteliste',
     telegraph: 'Funkspruch aus der äußeren Umlaufbahn… bzzzt',
+    welcomeTip: 'Abonniere Roche Cloud und erfahre als Erste:r vom Start.',
+    dismissTip: 'Hinweis schließen',
     receipt: 'Piep, piep… Signal empfangen',
     title: 'Warteliste für Roche Cloud',
     subtitle: 'Hinterlasse deine E-Mail-Adresse und wir geben dir zum Start von Roche Cloud Bescheid.',

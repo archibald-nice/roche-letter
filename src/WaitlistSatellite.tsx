@@ -40,8 +40,10 @@ export function WaitlistSatellite({
   const [record, setRecord] = useState(loadWaitlistRecord);
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<WaitlistStatus>('idle');
+  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
   const launching = status === 'launching';
   const showReceipt = record !== null && !launching;
+  const showWelcome = !open && !record && !welcomeDismissed;
   const busy = status === 'submitting' || launching;
 
   const dismiss = useCallback((restoreFocus: boolean) => {
@@ -160,6 +162,12 @@ export function WaitlistSatellite({
       </svg>
       <span>{copy.telegraph}</span>
     </div>
+    {showWelcome && <div className="waitlist-welcome" role="note">
+      <span>{copy.welcomeTip}</span>
+      <button type="button" aria-label={copy.dismissTip} onClick={() => setWelcomeDismissed(true)}>
+        <AnimatedIcon name="close" size={12} />
+      </button>
+    </div>}
     {open && <div
       ref={popover}
       className="waitlist-popover"

@@ -140,8 +140,8 @@ test('waitlist storage persists, validates, and clears the local record', t => {
 
 test('waitlist copy covers every required field in all five locales', () => {
   const fields = [
-    'triggerAria', 'triggerTip', 'telegraph', 'receipt', 'title', 'subtitle', 'emailLabel', 'emailPlaceholder',
-    'submit', 'submitting', 'privacyNote', 'alreadyJoined', 'changeEmail', 'invalidEmail',
+    'triggerAria', 'triggerTip', 'telegraph', 'welcomeTip', 'dismissTip', 'receipt', 'title', 'subtitle',
+    'emailLabel', 'emailPlaceholder', 'submit', 'submitting', 'privacyNote', 'alreadyJoined', 'changeEmail', 'invalidEmail',
     'web3formsNotice', 'errorPrefix', 'closeAria',
   ];
   assert.deepEqual(Object.keys(WAITLIST_COPY).sort(), [...SUPPORTED_LOCALES].sort());
