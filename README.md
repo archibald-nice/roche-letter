@@ -178,3 +178,7 @@ Build-time LLM enrichment defaults to `LLM_MODE=backfill`, which only fills conc
 - **Code:** First-party source code is licensed under [**AGPL-3.0**](LICENSE).
 - **Map Geometry:** Bundled country & coastline shapes derive from [**Natural Earth**](THIRD_PARTY_NOTICES.txt) (public domain).
 - **Content Rights:** Feed titles, summaries, and links remain subject to their respective publishers' terms; see [`docs/PUBLICATION.md`](docs/PUBLICATION.md) before redistributing third-party feeds publicly.
+
+## Community
+
+- Thanks to the [LINUX DO](https://linux.do/) community for open-source discussion and feedback.

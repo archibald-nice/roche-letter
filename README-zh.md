@@ -182,3 +182,7 @@ npm test
 - **代码协议：** 第一方源代码采用 [**AGPL-3.0**](LICENSE) 开源许可。
 - **地图几何：** 内置国家与海岸线边界数据源自 [**Natural Earth**](THIRD_PARTY_NOTICES.txt)（Public Domain）。
 - **内容版权：** 各资讯的标题、摘要与链接仍受原发布机构条款约束；公开再分发第三方信源前，请务必先阅读 [`docs/PUBLICATION.md`](docs/PUBLICATION.md)。
+
+## 社区致谢
+
+- 感谢 [LINUX DO 社区](https://linux.do/) 提供的开源交流与反馈平台。
