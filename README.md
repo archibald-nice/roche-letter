@@ -14,6 +14,7 @@
 [![Node](https://img.shields.io/badge/Node.js-22.18%2B-3c6e78?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
 [![Bundle](https://img.shields.io/badge/Offline%20Bundle-~2.3%20MiB%20HTML-1e3c44?style=flat-square)](#quick-start)
 [![Architecture](https://img.shields.io/badge/Backend-Zero%20%C2%B7%20Local--First-0b1518?style=flat-square)](#architecture)
+[![LINUX DO](https://img.shields.io/badge/LINUX%20DO-Community-ffb003?style=flat-square&labelColor=1c1c1e&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI%2BPGNsaXBQYXRoIGlkPSJjIj48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIxNSIvPjwvY2xpcFBhdGg%2BPGcgY2xpcC1wYXRoPSJ1cmwoI2MpIj48cmVjdCB3aWR0aD0iMzIiIGhlaWdodD0iMTEiIGZpbGw9IiMxYzFjMWUiLz48cmVjdCB5PSIxMSIgd2lkdGg9IjMyIiBoZWlnaHQ9IjEwIiBmaWxsPSIjZmZmIi8%2BPHJlY3QgeT0iMjEiIHdpZHRoPSIzMiIgaGVpZ2h0PSIxMSIgZmlsbD0iI2ZmYjAwMyIvPjwvZz48Y2lyY2xlIGN4PSIxNiIgY3k9IjE2IiByPSIxNC41IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMSIvPjwvc3ZnPg%3D%3D)](https://linux.do/)
 
 <p>
   <strong>English</strong> &nbsp;|&nbsp;
