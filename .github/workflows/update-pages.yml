@@ -36,7 +36,37 @@ jobs:
           key: llm-enrich-${{ github.run_id }}
           restore-keys: llm-enrich-
       - name: Refresh snapshot from public catalog (keep prior valid snapshot if all feeds fail)
-        run: node scripts/refresh.mjs --catalog presets/public-demo.sources.json || true
+        run: node scripts/refresh.mjs --catalog presets/public-demo.sources.json --report .cache/refresh-report.json || true
+      - name: Publish refresh health summary
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const reportPath = ".cache/refresh-report.json";
+            const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+            if (!fs.existsSync(reportPath)) {
+              console.log("::warning::refresh-report.json missing; snapshot refresh status unavailable.");
+              process.exit(0);
+            }
+            const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+            const { total, ok, failed, retained, newlyFailed, totalEvents } = report.summary;
+            if (report.allFailed) {
+              console.log(`::warning::All ${total} sources failed to refresh; keeping previous snapshot.`);
+            } else if (failed > 0) {
+              console.log(`::warning::${failed}/${total} sources failed to refresh (${retained} retained previous items, ${newlyFailed} newly failed).`);
+            }
+            if (summaryPath) {
+              const failedRows = report.sources.filter(s => s.status === "error").map(s => `| ${s.id} | ${s.retained ? `retained (${s.count})` : "empty"} | ${(s.error || "").replace(/\|/g, "/").slice(0, 140)} |`);
+              const lines = [
+                "### Snapshot Refresh Health",
+                "",
+                `- **Attempted**: ${report.attemptedAt}`,
+                `- **Result**: ${ok}/${total} ok · ${failed} failed · ${retained} retained · ${totalEvents} total events`,
+                ...(failedRows.length ? ["", "| Source | State | Error |", "| --- | --- | --- |", ...failedRows] : []),
+                "",
+              ];
+              fs.appendFileSync(summaryPath, lines.join("\n"));
+            }
+          '
       - name: Optional build-time LLM enrichment (skipped unless LLM_API_KEY secret is set; cache-only on push)
         run: |
           if [ "${{ github.event_name }}" = "push" ] && [ "${{ vars.LLM_ENRICH_ON_PUSH }}" != "true" ]; then

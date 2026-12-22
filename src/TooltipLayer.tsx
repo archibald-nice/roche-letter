@@ -62,6 +62,10 @@ export function TooltipLayer() {
     const onPointerOver = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
       const next = control(event.target);
+      if (next?.dataset.hoverPreview === 'true') {
+        hide();
+        return;
+      }
       if (next) schedule(next, false);
     };
     const onPointerOut = (event: PointerEvent) => {

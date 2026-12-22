@@ -74,8 +74,10 @@ function searchText(region: AnchorRegion): string {
 
 const searchIndex = new Map(ANCHOR_REGIONS.map(region => [region.id, searchText(region)]));
 
-export function RegionAnchor({ className, locale, selected, scope, onSelect, onBrowse, onExit }: {
+export function RegionAnchor({ className, chromeHidden, edgeChrome, locale, selected, scope, onSelect, onBrowse, onExit }: {
   className?: string;
+  chromeHidden?: boolean;
+  edgeChrome?: 'left' | 'top';
   locale: Locale;
   selected: AnchorRegion | null;
   scope: AnchorRegion | null;
@@ -87,6 +89,7 @@ export function RegionAnchor({ className, locale, selected, scope, onSelect, onB
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const browseButton = useRef<HTMLButtonElement>(null);
@@ -107,11 +110,39 @@ export function RegionAnchor({ className, locale, selected, scope, onSelect, onB
     if (restoreFocus) trigger.current?.focus();
   };
 
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (!open || !node) return;
+    const supportsPopover = typeof node.showPopover === 'function';
+    const position = () => {
+      const box = trigger.current?.getBoundingClientRect();
+      if (!box) return;
+      const width = Math.min(320, window.innerWidth - 28);
+      const left = Math.min(window.innerWidth - width - 12, Math.max(12, box.left + (box.width - width) / 2));
+      const maxTop = Math.max(12, window.innerHeight - 160);
+      const top = Math.min(maxTop, box.bottom + 8);
+      node.style.setProperty('--anchor-panel-left', `${Math.round(left)}px`);
+      node.style.setProperty('--anchor-panel-top', `${Math.round(top)}px`);
+    };
+    position();
+    if (supportsPopover) {
+      try { node.showPopover(); } catch { /* Ignore if already open. */ }
+    }
+    window.addEventListener('resize', position, { passive: true });
+    return () => {
+      window.removeEventListener('resize', position);
+      if (supportsPopover) {
+        try { if (node.matches(':popover-open')) node.hidePopover(); } catch { /* Ignore detached node. */ }
+      }
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     search.current?.focus();
     const outside = (event: PointerEvent) => {
-      if (root.current && event.target instanceof Node && root.current.contains(event.target)) return;
+      const target = event.target;
+      if (target instanceof Node && (root.current?.contains(target) || panel.current?.contains(target))) return;
       setOpen(false);
       setQuery('');
     };
@@ -154,7 +185,7 @@ export function RegionAnchor({ className, locale, selected, scope, onSelect, onB
     options[next].focus();
   };
 
-  return <div ref={root} className={`region-anchor${className ? ` ${className}` : ''}`} data-selected={selected ? 'true' : 'false'} onKeyDown={handleKeyDown}>
+  return <div ref={root} className={`region-anchor${className ? ` ${className}` : ''}`} data-edge-chrome={edgeChrome} inert={chromeHidden} data-selected={selected ? 'true' : 'false'} onKeyDown={handleKeyDown}>
     <button
       ref={trigger}
       type="button"
@@ -176,7 +207,7 @@ export function RegionAnchor({ className, locale, selected, scope, onSelect, onB
       <AnimatedIcon name="pin" size={15} />
       <span className="region-anchor-label">{selected ? currentName : t.regionAnchor.trigger}</span>
     </button>
-    {open && <div className="region-anchor-panel" id={panelId} role="dialog" aria-modal="false" aria-labelledby={titleId}>
+    {open && <div ref={panel} className="region-anchor-panel" id={panelId} popover="manual" role="dialog" aria-modal="false" aria-labelledby={titleId}>
       <div className="region-anchor-heading">
         <h3 className="region-anchor-title" id={titleId}>{t.regionAnchor.title}</h3>
         <button

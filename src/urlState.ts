@@ -1,7 +1,7 @@
 import type { Board, Layout, ThemeId } from './domain.ts';
 import type { ReadingFilter } from './readingState.ts';
 
-export const techTracks = ['releases', 'research', 'other'] as const;
+export const techTracks = ['releases', 'research', 'embodied', 'other'] as const;
 export type TechTrack = typeof techTracks[number];
 export type Period = 'day' | 'week' | 'all';
 
@@ -33,7 +33,7 @@ export function parseUrlHash(hash: string): UrlViewState {
   const track = board === 'tech' ? choice('track', techTracks) : undefined;
   const layout = choice('layout', ['globe', 'themes'] as const);
   const period = choice('period', ['day', 'week', 'all'] as const);
-  const theme = choice('theme', ['earth', 'economy', 'ai', 'space'] as const);
+  const theme = choice('theme', ['earth', 'economy', 'ai', 'space', 'security'] as const);
   const region = token(params.get('region'));
   const tag = token(params.get('tag'));
   const view = choice('view', ['all', 'unread', 'read', 'starred'] as const);

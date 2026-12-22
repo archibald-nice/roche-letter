@@ -17,6 +17,8 @@ test('URL state omits defaults, inactive track and area, and empty tokens', () =
   assert.equal(serializeUrlHash({ board: 'all', track: 'other', layout: 'globe', period: 'week', view: 'all', area: true, event: '', tag: '' }), '');
   assert.equal(serializeUrlHash({ board: 'tech', track: 'releases', region: 'JP', area: false }), '#board=tech&region=JP');
   assert.deepEqual(parseUrlHash('#track=research&area=1'), {});
+  assert.deepEqual(parseUrlHash('#board=tech&track=embodied'), { board: 'tech', track: 'embodied' });
+  assert.equal(serializeUrlHash({ board: 'tech', track: 'embodied' }), '#board=tech&track=embodied');
   assert.deepEqual(parseUrlHash('#board=finance&track=other&region=JP&area=true'), { board: 'finance', region: 'JP' });
 });
 
@@ -28,10 +30,10 @@ test('URL state ignores invalid enums, malformed encoding, empty values, and unk
   assert.equal(serializeUrlHash({ view: 'read' }), '#view=read');
 });
 
-test('security board round-trips in the share URL', () => {
-  const state = { board: 'security', period: 'day' };
-  assert.equal(serializeUrlHash(state), '#board=security&period=day');
-  assert.deepEqual(parseUrlHash('#board=security&period=day'), state);
+test('security board and theme round-trip in the share URL', () => {
+  const state = { board: 'security', period: 'day', theme: 'security' };
+  assert.equal(serializeUrlHash(state), '#board=security&period=day&theme=security');
+  assert.deepEqual(parseUrlHash('#board=security&period=day&theme=security'), state);
 });
 
 test('share URLs retain the base path and query and replace an existing fragment', () => {

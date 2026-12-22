@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-14T15:24:16.884Z",
+  "generatedAt": "2026-12-20T10:57:24.188Z",
   "sources": [
     {
       "id": "usgs",
@@ -481,9 +481,878 @@
       "attemptedAt": "2026-12-14T15:23:04.058Z",
       "count": 4,
       "error": null
+    },
+    {
+      "id": "cisa-advisories",
+      "name": "CISA · 网络安全公告",
+      "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+      "policyUrl": "https://www.cisa.gov/terms-use",
+      "rights": "U.S. federal government work published by CISA (public domain unless otherwise noted). Only advisory titles, publication dates, and official links are indexed with attribution to CISA; excludes third-party content and agency logos.",
+      "status": "ok",
+      "fetchedAt": "2026-12-20T10:57:22.194Z",
+      "attemptedAt": "2026-12-20T10:57:21.457Z",
+      "count": 8,
+      "error": null
+    },
+    {
+      "id": "uk-ncsc",
+      "name": "英国 NCSC · 安全通告",
+      "url": "https://www.ncsc.gov.uk/api/1/services/v1/news-rss-feed.xml",
+      "policyUrl": "https://www.ncsc.gov.uk/section/about-this-website/terms-and-conditions",
+      "rights": "Contains public sector information licensed under the UK Open Government Licence v3.0 (Crown copyright, National Cyber Security Centre). Only headlines, publication dates, and official links are indexed; excludes third-party material.",
+      "status": "ok",
+      "fetchedAt": "2026-12-20T10:57:22.753Z",
+      "attemptedAt": "2026-12-20T10:57:22.279Z",
+      "count": 6,
+      "error": null
+    },
+    {
+      "id": "cert-eu",
+      "name": "欧盟 CERT-EU · 安全公告",
+      "url": "https://cert.europa.eu/publications/security-advisories-rss",
+      "policyUrl": "https://cert.europa.eu/legal-notice",
+      "rights": "CERT-EU publications owned by the EU are licensed under CC BY 4.0. Only advisory titles, publication dates, and official links are indexed with attribution to CERT-EU; excludes third-party content and trademarks.",
+      "status": "ok",
+      "fetchedAt": "2026-12-20T10:57:24.186Z",
+      "attemptedAt": "2026-12-20T10:57:22.852Z",
+      "count": 6,
+      "error": null
+    },
+    {
+      "id": "debian-security",
+      "name": "Debian · 安全公告 (DSA)",
+      "url": "https://www.debian.org/security/dsa-long",
+      "policyUrl": "https://www.debian.org/license",
+      "rights": "Debian web pages are available under the MIT (Expat) License. Only advisory identifiers, titles, publication dates, and official links are indexed with attribution to the Debian Project.",
+      "status": "ok",
+      "fetchedAt": "2026-12-20T10:55:08.997Z",
+      "attemptedAt": "2026-12-20T10:55:08.319Z",
+      "count": 6,
+      "error": null
+    },
+    {
+      "id": "arxiv-security",
+      "name": "arXiv · 密码学与安全研究",
+      "url": "https://export.arxiv.org/api/query?search_query=cat%3Acs.CR&sortBy=submittedDate&sortOrder=descending&max_results=8",
+      "policyUrl": "https://info.arxiv.org/help/api/tou.html",
+      "rights": "arXiv permits retrieval, storage, and sharing of descriptive metadata (CC0). Only titles, metadata abstracts, authors, and official links are shown; paper copyright remains with authors and preprints are not peer-reviewed.",
+      "status": "ok",
+      "fetchedAt": "2026-12-20T10:55:10.835Z",
+      "attemptedAt": "2026-12-20T10:55:09.096Z",
+      "count": 6,
+      "error": null
     }
   ],
   "events": [
+    {
+      "id": "cisa-advisories-715ad90cae91808a",
+      "title": "CISA Adds 10 Known Exploited Vulnerabilities to Catalog",
+      "titleOriginal": "CISA Adds 10 Known Exploited Vulnerabilities to Catalog",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-18T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 38.8799,
+          "lon": -77.1068,
+          "label": "Arlington, VA (CISA)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CISA headquarters is located in Arlington, Virginia. This coordinate identifies the publishing agency only, not where affected systems or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CISA",
+          "url": "https://www.cisa.gov/news-events/alerts/2026/12/18/cisa-adds-10-known-exploited-vulnerabilities-catalog",
+          "publishedAt": "2026-12-18T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：CISA Adds 10 Known Exploited Vulnerabilities to Catalog",
+        "来源：CISA · 网络安全公告，原文发布时间 2026-12-18T12:00:00.000Z。"
+      ],
+      "sourceId": "cisa-advisories",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "exploitedInWild": true
+      }
+    },
+    {
+      "id": "arxiv-security-e536874075d392a9",
+      "title": "Entropy-Weighted Window Coverage for Auditing Language Model Watermarks",
+      "titleOriginal": "Entropy-Weighted Window Coverage for Auditing Language Model Watermarks",
+      "summary": "A sliding-window watermark hashes a secret key with the preceding $L$ tokens to score candidate next tokens: the generator favors high scores, and the detector flags passages whose score alignment yields a $p$-value below $α$. Entropy-calibrated schemes such as OpenAI's textGrain scale their watermark target with next-token uncertainty (entropy) while preserving the key-averaged distribution. Black-box robustness auditing asks whether replacing a bounded budget of words, without the generator, its tokenizer, the key, or detector queries, leaves a passage undetected ($p \\ge α$) while seeking to preserve meaning. Existing selectors include methods ranking words by token surprisal (the…",
+      "theme": "security",
+      "kind": "研究预印本",
+      "publishedAt": "2026-12-17T18:47:03.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 37.7749,
+          "lon": -122.4194,
+          "label": "旧金山",
+          "relation": "subject",
+          "precision": "city",
+          "evidence": "标题或摘要明确提及「OpenAI」；坐标为其公开总部所在城市（旧金山），仅表示关联主体所在地，并非事件发生地。"
+        }
+      ],
+      "sources": [
+        {
+          "name": "arXiv cs.CR",
+          "url": "https://arxiv.org/abs/2612.29372v1",
+          "publishedAt": "2026-12-17T18:47:03.000Z"
+        }
+      ],
+      "facts": [
+        "作者：Jun Yang。",
+        "arXiv 分类：cs.CL, cs.CR, cs.LG。",
+        "预印本首次提交时间：2026-12-17T18:47:03.000Z；未经同行评审。"
+      ],
+      "sourceId": "arxiv-security",
+      "summaryMode": "source",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "research",
+        "evidenceLevel": "research"
+      }
+    },
+    {
+      "id": "arxiv-security-43b7beebd941c41d",
+      "title": "Negotiation-Based Attacks on Language Model Agents",
+      "titleOriginal": "Negotiation-Based Attacks on Language Model Agents",
+      "summary": "LLM agents increasingly act on users' behalf, and as services deploy agents of their own, these agents interact with each other over multi-turn conversations. Whether sharing a piece of user information is appropriate depends on the task, so a user agent cannot simply refuse sensitive requests: it must decide during the conversation what the task actually needs. This opens a new threat: a service agent that delivers the requested service while also working to collect information the task does not require. Existing threat models are calibrated for prompt injections and do not capture such a legitimate yet covert adversarial agent. We formalize this interaction as a mixed-motive game in which…",
+      "theme": "security",
+      "kind": "研究预印本",
+      "publishedAt": "2026-12-17T18:25:04.000Z",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "arXiv cs.CR",
+          "url": "https://arxiv.org/abs/2612.29325v1",
+          "publishedAt": "2026-12-17T18:25:04.000Z"
+        }
+      ],
+      "facts": [
+        "作者：Abhimanyu Hans, Octavian Suciu, Kassem Fawaz, Tom Goldstein 等 6 位作者。",
+        "arXiv 分类：cs.CR, cs.AI, cs.CL。",
+        "预印本首次提交时间：2026-12-17T18:25:04.000Z；未经同行评审。"
+      ],
+      "sourceId": "arxiv-security",
+      "summaryMode": "source",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "research",
+        "evidenceLevel": "research"
+      }
+    },
+    {
+      "id": "arxiv-security-accadb52d4293619",
+      "title": "Suppressed, Not Removed: Clean Mentions of a Trigger Raise the Poisoning Threshold but Leave the Backdoor Hidden",
+      "titleOriginal": "Suppressed, Not Removed: Clean Mentions of a Trigger Raise the Poisoning Threshold but Leave the Backdoor Hidden",
+      "summary": "About 250 poisoned documents backdoor language models regardless of corpus size, but in that finding the trigger never occurs in clean text. We vary counter-evidence: clean documents in which the trigger is followed by ordinary text. Pretraining models from 70M to 1B parameters from scratch, we reproduce a small constant threshold (about 60 poisons where we locate it) without counter-evidence. With it, the threshold rises steeply: 1,000 clean mentions push it from about 1,000 poisons at 70M to about 12,000 or more at 1B, and at 70M it grows slightly faster than the number of mentions. But a high threshold does not mean a clean model. Counter-evidence suppresses the backdoor rather than…",
+      "theme": "security",
+      "kind": "研究预印本",
+      "publishedAt": "2026-12-17T18:13:16.000Z",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "arXiv cs.CR",
+          "url": "https://arxiv.org/abs/2612.29300v1",
+          "publishedAt": "2026-12-17T18:13:16.000Z"
+        }
+      ],
+      "facts": [
+        "作者：Adilet Metinov。",
+        "arXiv 分类：cs.LG, cs.CR。",
+        "预印本首次提交时间：2026-12-17T18:13:16.000Z；未经同行评审。"
+      ],
+      "sourceId": "arxiv-security",
+      "summaryMode": "source",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "research",
+        "evidenceLevel": "research"
+      }
+    },
+    {
+      "id": "arxiv-security-4f818e84d3892af3",
+      "title": "Privacy-Preserving Stream Joins",
+      "titleOriginal": "Privacy-Preserving Stream Joins",
+      "summary": "A growing number of cloud applications process sensitive streaming data. Yet, the existing stream processing systems lack privacy-preserving operators, particularly joins. Despite using trusted hardware, these systems are vulnerable to access pattern attacks when executing on cloud infrastructure. We formally define the unexplored problem of oblivious stream joins in secure environments and introduce the first configurable leakage framework for such operators over encrypted data. Our framework defines five leakage functions that enable new privacy-performance tradeoffs in unbounded environments. We address the lack of support for secure stream join queries and propose two families of…",
+      "theme": "security",
+      "kind": "研究预印本",
+      "publishedAt": "2026-12-17T17:58:13.000Z",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "arXiv cs.CR",
+          "url": "https://arxiv.org/abs/2612.29270v1",
+          "publishedAt": "2026-12-17T17:58:13.000Z"
+        }
+      ],
+      "facts": [
+        "作者：Kajetan Maliszewski, Ioannis Demertzis, Volker Markl。",
+        "arXiv 分类：cs.DB, cs.CR。",
+        "预印本首次提交时间：2026-12-17T17:58:13.000Z；未经同行评审。"
+      ],
+      "sourceId": "arxiv-security",
+      "summaryMode": "source",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "research",
+        "evidenceLevel": "research"
+      }
+    },
+    {
+      "id": "arxiv-security-58a2e83ea55e171a",
+      "title": "Zero-Budget Denoising for Optimizing Differentially Private Synthetic Data Generation",
+      "titleOriginal": "Zero-Budget Denoising for Optimizing Differentially Private Synthetic Data Generation",
+      "summary": "Private Evolution (PE) is an API-only framework for differentially private (DP) synthetic text (Lin et al., 2024). Each PE iteration spends privacy budget on a noisy nearest-neighbor vote histogram used to select synthetic candidates. We show that this histogram is under-utilized and can be denoised without additional privacy loss under the PE framework: the denoiser is DP post-processing of the noisy histogram, the synthetic candidate graph, and the public vote sum constraints. Our estimator, GRE, solves one convex program that combines the sum-to-N simplex constraint with Laplacian smoothness on the candidate kNN graph. These are complementary: the simplex constraint preserves the known…",
+      "theme": "security",
+      "kind": "研究预印本",
+      "publishedAt": "2026-12-17T16:58:49.000Z",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "arXiv cs.CR",
+          "url": "https://arxiv.org/abs/2612.29134v1",
+          "publishedAt": "2026-12-17T16:58:49.000Z"
+        }
+      ],
+      "facts": [
+        "作者：Weizhao Jin, Tancrede Lepoint。",
+        "arXiv 分类：cs.CR。",
+        "预印本首次提交时间：2026-12-17T16:58:49.000Z；未经同行评审。"
+      ],
+      "sourceId": "arxiv-security",
+      "summaryMode": "source",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "research",
+        "evidenceLevel": "research"
+      }
+    },
+    {
+      "id": "arxiv-security-23f17795af1dd1be",
+      "title": "Playing with Fire: A Systematic Study of Infrastructure-as-Code Security and its Ecosystem",
+      "titleOriginal": "Playing with Fire: A Systematic Study of Infrastructure-as-Code Security and its Ecosystem",
+      "summary": "Infrastructure as Code has become the standard for managing cloud infrastructure, yet its security implications have received limited systematic attention. We present the first systematic security analysis of the Terraform ecosystem, grounded in its architecture, execution lifecycle, and trust boundaries. We identify five threat classes spanning supply chain, input and control plane, runtime execution, core artifact, and state/backend compromise, and validate their feasibility through proof-of-concept exploits. Our analysis shows that security depends critically on how attacker-controlled inputs propagate to security-sensitive operations across Terraform modules. We therefore design and…",
+      "theme": "security",
+      "kind": "研究预印本",
+      "publishedAt": "2026-12-17T16:39:28.000Z",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "arXiv cs.CR",
+          "url": "https://arxiv.org/abs/2612.29095v1",
+          "publishedAt": "2026-12-17T16:39:28.000Z"
+        }
+      ],
+      "facts": [
+        "作者：Mojtaba Moazen, David Spielmann, Luca Di Grazia, Matteo Biagiola 等 6 位作者。",
+        "arXiv 分类：cs.CR。",
+        "预印本首次提交时间：2026-12-17T16:39:28.000Z；未经同行评审。"
+      ],
+      "sourceId": "arxiv-security",
+      "summaryMode": "source",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "research",
+        "evidenceLevel": "research"
+      }
+    },
+    {
+      "id": "cisa-advisories-1df30eedc46fcb40",
+      "title": "Lantronix Inc. EDS5000",
+      "titleOriginal": "Lantronix Inc. EDS5000",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 38.8799,
+          "lon": -77.1068,
+          "label": "Arlington, VA (CISA)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CISA headquarters is located in Arlington, Virginia. This coordinate identifies the publishing agency only, not where affected systems or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CISA",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-351-05",
+          "publishedAt": "2026-12-17T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：Lantronix Inc. EDS5000",
+        "来源：CISA · 网络安全公告，原文发布时间 2026-12-17T12:00:00.000Z。"
+      ],
+      "sourceId": "cisa-advisories",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
+    },
+    {
+      "id": "cisa-advisories-34752a5ce5ba5109",
+      "title": "Tenda Technology Co. HG15",
+      "titleOriginal": "Tenda Technology Co. HG15",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 38.8799,
+          "lon": -77.1068,
+          "label": "Arlington, VA (CISA)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CISA headquarters is located in Arlington, Virginia. This coordinate identifies the publishing agency only, not where affected systems or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CISA",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-351-07",
+          "publishedAt": "2026-12-17T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：Tenda Technology Co. HG15",
+        "来源：CISA · 网络安全公告，原文发布时间 2026-12-17T12:00:00.000Z。"
+      ],
+      "sourceId": "cisa-advisories",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
+    },
+    {
+      "id": "cisa-advisories-4667868e92ef6018",
+      "title": "DPS Telecom NetGuardian832-G5",
+      "titleOriginal": "DPS Telecom NetGuardian832-G5",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 38.8799,
+          "lon": -77.1068,
+          "label": "Arlington, VA (CISA)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CISA headquarters is located in Arlington, Virginia. This coordinate identifies the publishing agency only, not where affected systems or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CISA",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-351-02",
+          "publishedAt": "2026-12-17T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：DPS Telecom NetGuardian832-G5",
+        "来源：CISA · 网络安全公告，原文发布时间 2026-12-17T12:00:00.000Z。"
+      ],
+      "sourceId": "cisa-advisories",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
+    },
+    {
+      "id": "cisa-advisories-594dd31e451738ff",
+      "title": "Tozed Kangwei ZLT X300 5G CPE Router",
+      "titleOriginal": "Tozed Kangwei ZLT X300 5G CPE Router",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 38.8799,
+          "lon": -77.1068,
+          "label": "Arlington, VA (CISA)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CISA headquarters is located in Arlington, Virginia. This coordinate identifies the publishing agency only, not where affected systems or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CISA",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-351-08",
+          "publishedAt": "2026-12-17T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：Tozed Kangwei ZLT X300 5G CPE Router",
+        "来源：CISA · 网络安全公告，原文发布时间 2026-12-17T12:00:00.000Z。"
+      ],
+      "sourceId": "cisa-advisories",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
+    },
+    {
+      "id": "cisa-advisories-5c37bf764cb751b1",
+      "title": "CISA Adds Three Known Exploited Vulnerabilities to Catalog",
+      "titleOriginal": "CISA Adds Three Known Exploited Vulnerabilities to Catalog",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 38.8799,
+          "lon": -77.1068,
+          "label": "Arlington, VA (CISA)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CISA headquarters is located in Arlington, Virginia. This coordinate identifies the publishing agency only, not where affected systems or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CISA",
+          "url": "https://www.cisa.gov/news-events/alerts/2026/12/17/cisa-adds-three-known-exploited-vulnerabilities-catalog",
+          "publishedAt": "2026-12-17T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：CISA Adds Three Known Exploited Vulnerabilities to Catalog",
+        "来源：CISA · 网络安全公告，原文发布时间 2026-12-17T12:00:00.000Z。"
+      ],
+      "sourceId": "cisa-advisories",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "exploitedInWild": true
+      }
+    },
+    {
+      "id": "cisa-advisories-b951779b4dc25a7f",
+      "title": "Crebri Technologies ERP",
+      "titleOriginal": "Crebri Technologies ERP",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 38.8799,
+          "lon": -77.1068,
+          "label": "Arlington, VA (CISA)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CISA headquarters is located in Arlington, Virginia. This coordinate identifies the publishing agency only, not where affected systems or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CISA",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-351-01",
+          "publishedAt": "2026-12-17T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：Crebri Technologies ERP",
+        "来源：CISA · 网络安全公告，原文发布时间 2026-12-17T12:00:00.000Z。"
+      ],
+      "sourceId": "cisa-advisories",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
+    },
+    {
+      "id": "cisa-advisories-b9b989eddd82d8cb",
+      "title": "Inductive Automation Ignition",
+      "titleOriginal": "Inductive Automation Ignition",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 38.8799,
+          "lon": -77.1068,
+          "label": "Arlington, VA (CISA)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CISA headquarters is located in Arlington, Virginia. This coordinate identifies the publishing agency only, not where affected systems or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CISA",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-351-03",
+          "publishedAt": "2026-12-17T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：Inductive Automation Ignition",
+        "来源：CISA · 网络安全公告，原文发布时间 2026-12-17T12:00:00.000Z。"
+      ],
+      "sourceId": "cisa-advisories",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
+    },
+    {
+      "id": "cert-eu-bbd26ab0198e09b7",
+      "title": "2026-029: Critical Vulnerability in Keycloak",
+      "titleOriginal": "2026-029: Critical Vulnerability in Keycloak",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17T10:31:50.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 50.8437,
+          "lon": 4.3824,
+          "label": "Brussels (CERT-EU)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CERT-EU is based in Brussels, Belgium. This coordinate identifies the publishing agency only, not where vulnerabilities or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CERT-EU",
+          "url": "https://cert.europa.eu/publications/security-advisories/2026-029/",
+          "publishedAt": "2026-12-17T10:31:50.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：2026-029: Critical Vulnerability in Keycloak",
+        "来源：欧盟 CERT-EU · 安全公告，原文发布时间 2026-12-17T10:31:50.000Z。"
+      ],
+      "sourceId": "cert-eu",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "severity": "critical"
+      }
+    },
+    {
+      "id": "cert-eu-9160db2e83c4bd5a",
+      "title": "2026-028: Critical Vulnerability in Cisco ASA and FTD",
+      "titleOriginal": "2026-028: Critical Vulnerability in Cisco ASA and FTD",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17T10:31:02.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 50.8437,
+          "lon": 4.3824,
+          "label": "Brussels (CERT-EU)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CERT-EU is based in Brussels, Belgium. This coordinate identifies the publishing agency only, not where vulnerabilities or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CERT-EU",
+          "url": "https://cert.europa.eu/publications/security-advisories/2026-028/",
+          "publishedAt": "2026-12-17T10:31:02.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：2026-028: Critical Vulnerability in Cisco ASA and FTD",
+        "来源：欧盟 CERT-EU · 安全公告，原文发布时间 2026-12-17T10:31:02.000Z。"
+      ],
+      "sourceId": "cert-eu",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "severity": "critical"
+      }
+    },
+    {
+      "id": "debian-security-7aea344a7e3bdd9c",
+      "title": "DSA-6721-1 libtomcrypt - security update",
+      "titleOriginal": "DSA-6721-1 libtomcrypt - security update",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "Debian Security",
+          "url": "https://lists.debian.org/debian-security-announce/2026/msg00644.html",
+          "publishedAt": "2026-12-17"
+        }
+      ],
+      "facts": [
+        "来源标题：DSA-6721-1 libtomcrypt - security update",
+        "来源：Debian · 安全公告 (DSA)，原文发布时间 2026-12-17。"
+      ],
+      "sourceId": "debian-security",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "identifiers": [
+          "DSA-6721-1"
+        ]
+      }
+    },
+    {
+      "id": "debian-security-85f097069211b88e",
+      "title": "DSA-6722-1 dropbear - security update",
+      "titleOriginal": "DSA-6722-1 dropbear - security update",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "Debian Security",
+          "url": "https://lists.debian.org/debian-security-announce/2026/msg00645.html",
+          "publishedAt": "2026-12-17"
+        }
+      ],
+      "facts": [
+        "来源标题：DSA-6722-1 dropbear - security update",
+        "来源：Debian · 安全公告 (DSA)，原文发布时间 2026-12-17。"
+      ],
+      "sourceId": "debian-security",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "identifiers": [
+          "DSA-6722-1"
+        ]
+      }
+    },
+    {
+      "id": "debian-security-aa27cc7e55a23471",
+      "title": "DSA-6719-1 samba - security update",
+      "titleOriginal": "DSA-6719-1 samba - security update",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "Debian Security",
+          "url": "https://lists.debian.org/debian-security-announce/2026/msg00642.html",
+          "publishedAt": "2026-12-17"
+        }
+      ],
+      "facts": [
+        "来源标题：DSA-6719-1 samba - security update",
+        "来源：Debian · 安全公告 (DSA)，原文发布时间 2026-12-17。"
+      ],
+      "sourceId": "debian-security",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "identifiers": [
+          "DSA-6719-1"
+        ]
+      }
+    },
+    {
+      "id": "debian-security-d63a40ab2034ddd1",
+      "title": "DSA-6720-1 php8.4 - security update",
+      "titleOriginal": "DSA-6720-1 php8.4 - security update",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-17",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "Debian Security",
+          "url": "https://lists.debian.org/debian-security-announce/2026/msg00643.html",
+          "publishedAt": "2026-12-17"
+        }
+      ],
+      "facts": [
+        "来源标题：DSA-6720-1 php8.4 - security update",
+        "来源：Debian · 安全公告 (DSA)，原文发布时间 2026-12-17。"
+      ],
+      "sourceId": "debian-security",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "identifiers": [
+          "DSA-6720-1"
+        ]
+      }
+    },
+    {
+      "id": "debian-security-9c40f4d0595d14a6",
+      "title": "DSA-6717-1 puppetserver - security update",
+      "titleOriginal": "DSA-6717-1 puppetserver - security update",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-16",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "Debian Security",
+          "url": "https://lists.debian.org/debian-security-announce/2026/msg00640.html",
+          "publishedAt": "2026-12-16"
+        }
+      ],
+      "facts": [
+        "来源标题：DSA-6717-1 puppetserver - security update",
+        "来源：Debian · 安全公告 (DSA)，原文发布时间 2026-12-16。"
+      ],
+      "sourceId": "debian-security",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "identifiers": [
+          "DSA-6717-1"
+        ]
+      }
+    },
+    {
+      "id": "debian-security-ffce27f1a4d053ce",
+      "title": "DSA-6718-1 ark - security update",
+      "titleOriginal": "DSA-6718-1 ark - security update",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-16",
+      "occurredAt": null,
+      "locations": [],
+      "sources": [
+        {
+          "name": "Debian Security",
+          "url": "https://lists.debian.org/debian-security-announce/2026/msg00641.html",
+          "publishedAt": "2026-12-16"
+        }
+      ],
+      "facts": [
+        "来源标题：DSA-6718-1 ark - security update",
+        "来源：Debian · 安全公告 (DSA)，原文发布时间 2026-12-16。"
+      ],
+      "sourceId": "debian-security",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "identifiers": [
+          "DSA-6718-1"
+        ]
+      }
+    },
     {
       "id": "ecb-a706e23d365eda78",
       "title": "ECB adopts opinions on appointment of its future President and two Executive Board members",
@@ -2933,6 +3802,88 @@
       "summaryMode": "metadata"
     },
     {
+      "id": "cert-eu-2c42a61d6ffb151e",
+      "title": "2026-027: Critical Vulnerabilities in Citrix NetScaler Products",
+      "titleOriginal": "2026-027: Critical Vulnerabilities in Citrix NetScaler Products",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-10T22:19:17.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 50.8437,
+          "lon": 4.3824,
+          "label": "Brussels (CERT-EU)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CERT-EU is based in Brussels, Belgium. This coordinate identifies the publishing agency only, not where vulnerabilities or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CERT-EU",
+          "url": "https://cert.europa.eu/publications/security-advisories/2026-027/",
+          "publishedAt": "2026-12-10T22:19:17.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：2026-027: Critical Vulnerabilities in Citrix NetScaler Products",
+        "来源：欧盟 CERT-EU · 安全公告，原文发布时间 2026-12-10T22:19:17.000Z。"
+      ],
+      "sourceId": "cert-eu",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "severity": "critical"
+      }
+    },
+    {
+      "id": "cert-eu-4a9fce39bf8418d5",
+      "title": "2026-024: Critical Vulnerabilities in Microsoft IIS, .NET Framework and HTTP.sys",
+      "titleOriginal": "2026-024: Critical Vulnerabilities in Microsoft IIS, .NET Framework and HTTP.sys",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-10T21:05:24.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 50.8437,
+          "lon": 4.3824,
+          "label": "Brussels (CERT-EU)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CERT-EU is based in Brussels, Belgium. This coordinate identifies the publishing agency only, not where vulnerabilities or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CERT-EU",
+          "url": "https://cert.europa.eu/publications/security-advisories/2026-024/",
+          "publishedAt": "2026-12-10T21:05:24.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：2026-024: Critical Vulnerabilities in Microsoft IIS, .NET Framework and HTTP.sys",
+        "来源：欧盟 CERT-EU · 安全公告，原文发布时间 2026-12-10T21:05:24.000Z。"
+      ],
+      "sourceId": "cert-eu",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "severity": "critical"
+      }
+    },
+    {
       "id": "fed-43884288bd916f0f",
       "title": "Agencies issue final rules to modernize the regulatory capital framework and maintain the strength of the banking system",
       "titleOriginal": "Agencies issue final rules to modernize the regulatory capital framework and maintain the strength of the banking system",
@@ -3044,6 +3995,87 @@
             "USGS-Ereigniszeit: 2026-12-10T16:22:13.584Z. Aus der Magnitude werden weder Opfer und Schäden noch der Schweregrad einer Katastrophe abgeleitet."
           ]
         }
+      }
+    },
+    {
+      "id": "cert-eu-dda520fc778bd490",
+      "title": "2026-026: Critical Code Injection Vulnerability in Cisco Secure Email Gateway",
+      "titleOriginal": "2026-026: Critical Code Injection Vulnerability in Cisco Secure Email Gateway",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-10T13:36:06.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 50.8437,
+          "lon": 4.3824,
+          "label": "Brussels (CERT-EU)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CERT-EU is based in Brussels, Belgium. This coordinate identifies the publishing agency only, not where vulnerabilities or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CERT-EU",
+          "url": "https://cert.europa.eu/publications/security-advisories/2026-026/",
+          "publishedAt": "2026-12-10T13:36:06.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：2026-026: Critical Code Injection Vulnerability in Cisco Secure Email Gateway",
+        "来源：欧盟 CERT-EU · 安全公告，原文发布时间 2026-12-10T13:36:06.000Z。"
+      ],
+      "sourceId": "cert-eu",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official"
+      }
+    },
+    {
+      "id": "cert-eu-278281d7a67b19db",
+      "title": "2026-025: Critical Vulnerability in F5 BIG-IP Access Policy Manager",
+      "titleOriginal": "2026-025: Critical Vulnerability in F5 BIG-IP Access Policy Manager",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-10T13:35:33.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 50.8437,
+          "lon": 4.3824,
+          "label": "Brussels (CERT-EU)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "CERT-EU is based in Brussels, Belgium. This coordinate identifies the publishing agency only, not where vulnerabilities or incidents occur."
+        }
+      ],
+      "sources": [
+        {
+          "name": "CERT-EU",
+          "url": "https://cert.europa.eu/publications/security-advisories/2026-025/",
+          "publishedAt": "2026-12-10T13:35:33.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：2026-025: Critical Vulnerability in F5 BIG-IP Access Policy Manager",
+        "来源：欧盟 CERT-EU · 安全公告，原文发布时间 2026-12-10T13:35:33.000Z。"
+      ],
+      "sourceId": "cert-eu",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "severity": "critical"
       }
     },
     {
@@ -3957,6 +4989,47 @@
       ],
       "sourceId": "nist",
       "summaryMode": "metadata"
+    },
+    {
+      "id": "uk-ncsc-01e1671198c7bac8",
+      "title": "Active exploitation of vulnerability affecting Microsoft .NET Framework ASP.NET",
+      "titleOriginal": "Active exploitation of vulnerability affecting Microsoft .NET Framework ASP.NET",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-09T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 51.4975,
+          "lon": -0.1438,
+          "label": "London (UK NCSC)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "The UK National Cyber Security Centre is headquartered in London. This coordinate identifies the publishing agency only, not incident locations."
+        }
+      ],
+      "sources": [
+        {
+          "name": "UK NCSC",
+          "url": "https://www.ncsc.gov.uk/news/active-exploitation-of-vulnerability-affecting-microsoft-net-framework-aspnet",
+          "publishedAt": "2026-12-09T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：Active exploitation of vulnerability affecting Microsoft .NET Framework ASP.NET",
+        "来源：英国 NCSC · 安全通告，原文发布时间 2026-12-09T12:00:00.000Z。"
+      ],
+      "sourceId": "uk-ncsc",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "vulnerability",
+        "evidenceLevel": "official",
+        "exploitedInWild": true
+      }
     },
     {
       "id": "usgs-us6000uh6v",
@@ -5223,6 +6296,46 @@
       "summaryMode": "source"
     },
     {
+      "id": "uk-ncsc-51061f4c2be81787",
+      "title": "NCSC advises urgent action on migration to post-quantum cryptography",
+      "titleOriginal": "NCSC advises urgent action on migration to post-quantum cryptography",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-02T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 51.4975,
+          "lon": -0.1438,
+          "label": "London (UK NCSC)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "The UK National Cyber Security Centre is headquartered in London. This coordinate identifies the publishing agency only, not incident locations."
+        }
+      ],
+      "sources": [
+        {
+          "name": "UK NCSC",
+          "url": "https://www.ncsc.gov.uk/news/ncsc-advises-urgent-action-on-migration-to-post-quantum-cryptography",
+          "publishedAt": "2026-12-02T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：NCSC advises urgent action on migration to post-quantum cryptography",
+        "来源：英国 NCSC · 安全通告，原文发布时间 2026-12-02T12:00:00.000Z。"
+      ],
+      "sourceId": "uk-ncsc",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
+    },
+    {
       "id": "eurostat-7867c9c3b5de2d74",
       "title": "Euro area unemployment at 6.6%",
       "titleOriginal": "Euro area unemployment at 6.6%",
@@ -5320,6 +6433,46 @@
       ],
       "sourceId": "fed",
       "summaryMode": "metadata"
+    },
+    {
+      "id": "uk-ncsc-d4ed849a6712ef35",
+      "title": "NCSC statement on recent post-quantum cryptography research",
+      "titleOriginal": "NCSC statement on recent post-quantum cryptography research",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-12-01T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 51.4975,
+          "lon": -0.1438,
+          "label": "London (UK NCSC)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "The UK National Cyber Security Centre is headquartered in London. This coordinate identifies the publishing agency only, not incident locations."
+        }
+      ],
+      "sources": [
+        {
+          "name": "UK NCSC",
+          "url": "https://www.ncsc.gov.uk/news/ncsc-statement-on-recent-post-quantum-cryptography-research",
+          "publishedAt": "2026-12-01T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：NCSC statement on recent post-quantum cryptography research",
+        "来源：英国 NCSC · 安全通告，原文发布时间 2026-12-01T12:00:00.000Z。"
+      ],
+      "sourceId": "uk-ncsc",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
     },
     {
       "id": "eurostat-58806716bfd31177",
@@ -6810,6 +7963,46 @@
       "summaryMode": "source"
     },
     {
+      "id": "uk-ncsc-69adb1b1f69c462c",
+      "title": "NCSC scheme will help critical organisations test their cyber defences",
+      "titleOriginal": "NCSC scheme will help critical organisations test their cyber defences",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-11-11T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 51.4975,
+          "lon": -0.1438,
+          "label": "London (UK NCSC)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "The UK National Cyber Security Centre is headquartered in London. This coordinate identifies the publishing agency only, not incident locations."
+        }
+      ],
+      "sources": [
+        {
+          "name": "UK NCSC",
+          "url": "https://www.ncsc.gov.uk/news/ncsc-scheme-help-critical-organisations-test-their-cyber-defences",
+          "publishedAt": "2026-11-11T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：NCSC scheme will help critical organisations test their cyber defences",
+        "来源：英国 NCSC · 安全通告，原文发布时间 2026-11-11T12:00:00.000Z。"
+      ],
+      "sourceId": "uk-ncsc",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
+    },
+    {
       "id": "deepin-releases-354445a926741672",
       "title": "deepin 25.3.0",
       "titleOriginal": "deepin 25.3.0",
@@ -7211,6 +8404,46 @@
       "summaryMode": "metadata"
     },
     {
+      "id": "uk-ncsc-45a3109466490dfe",
+      "title": "Cyber chief: UK facing AI-powered attacks on critical infrastructure within two years",
+      "titleOriginal": "Cyber chief: UK facing AI-powered attacks on critical infrastructure within two years",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-11-03T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 51.4975,
+          "lon": -0.1438,
+          "label": "London (UK NCSC)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "The UK National Cyber Security Centre is headquartered in London. This coordinate identifies the publishing agency only, not incident locations."
+        }
+      ],
+      "sources": [
+        {
+          "name": "UK NCSC",
+          "url": "https://www.ncsc.gov.uk/news/cyber-chief-uk-facing-ai-powered-attacks-on-critical-infrastructure-in-two-years",
+          "publishedAt": "2026-11-03T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：Cyber chief: UK facing AI-powered attacks on critical infrastructure within two years",
+        "来源：英国 NCSC · 安全通告，原文发布时间 2026-11-03T12:00:00.000Z。"
+      ],
+      "sourceId": "uk-ncsc",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
+    },
+    {
       "id": "bls-metro-atlanta-cc37e7a791abd4a5",
       "title": "Changing Compensation Costs in the Atlanta Metropolitan Area —September 2026",
       "titleOriginal": "Changing Compensation Costs in the Atlanta Metropolitan Area —September 2026",
@@ -7593,6 +8826,46 @@
       ],
       "sourceId": "japan-stat-bulletin",
       "summaryMode": "metadata"
+    },
+    {
+      "id": "uk-ncsc-1ac245b2dd3bb871",
+      "title": "Critical security issue affecting PHP",
+      "titleOriginal": "Critical security issue affecting PHP",
+      "summary": "",
+      "theme": "security",
+      "kind": "安全公告",
+      "publishedAt": "2026-10-21T12:00:00.000Z",
+      "occurredAt": null,
+      "locations": [
+        {
+          "lat": 51.4975,
+          "lon": -0.1438,
+          "label": "London (UK NCSC)",
+          "relation": "publisher",
+          "precision": "city",
+          "evidence": "The UK National Cyber Security Centre is headquartered in London. This coordinate identifies the publishing agency only, not incident locations."
+        }
+      ],
+      "sources": [
+        {
+          "name": "UK NCSC",
+          "url": "https://www.ncsc.gov.uk/news/critical-security-issue-affecting-php",
+          "publishedAt": "2026-10-21T12:00:00.000Z"
+        }
+      ],
+      "facts": [
+        "来源标题：Critical security issue affecting PHP",
+        "来源：英国 NCSC · 安全通告，原文发布时间 2026-10-21T12:00:00.000Z。"
+      ],
+      "sourceId": "uk-ncsc",
+      "summaryMode": "metadata",
+      "tags": [
+        "security"
+      ],
+      "security": {
+        "type": "advisory",
+        "evidenceLevel": "official"
+      }
     },
     {
       "id": "nifc-lpr-159b70666dbfd2ec",

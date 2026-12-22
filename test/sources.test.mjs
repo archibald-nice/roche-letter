@@ -416,3 +416,56 @@ test('ESA: includes Paris HQ publisher location and explicit facility subject lo
   assert.equal(events[0].locations[1].relation, 'subject');
   assert.equal(events[0].locations[1].label, '库鲁航天发射场');
 });
+
+test('parseDateValue normalizes European RSS timezone abbreviations', () => {
+  assert.equal(parseDateValue('Thu, 17 Dec 2026 11:31:50 CET'), '2026-12-17T10:31:50.000Z');
+  assert.equal(parseDateValue('Thu, 17 Jul 2026 11:31:50 CEST'), '2026-07-17T09:31:50.000Z');
+});
+
+test('security feeds use security theme, extract explicit metadata only, and preserve publisher locations', () => {
+  const cisaDef = SOURCE_DEFINITIONS.find(source => source.id === 'cisa-advisories');
+  const certEuDef = SOURCE_DEFINITIONS.find(source => source.id === 'cert-eu');
+  assert.ok(cisaDef && certEuDef);
+
+  const cisaEvents = parseSource(rss(rssItem({
+    title: 'CISA Adds Known Exploited Vulnerability CVE-2026-99999',
+    link: 'https://www.cisa.gov/news-events/alerts/2026/12/18/sample',
+    description: '<p>Full advisory body should be omitted.</p>',
+    pubDate: 'Fri, 18 Dec 2026 12:00:00 GMT',
+    guid: 'cisa-1',
+  })), cisaDef);
+  assert.equal(cisaEvents.length, 1);
+  assert.equal(cisaEvents[0].theme, 'security');
+  assert.deepEqual(cisaEvents[0].tags, ['security']);
+  assert.equal(cisaEvents[0].kind, '安全公告');
+  assert.equal(cisaEvents[0].summary, '');
+  assert.equal(cisaEvents[0].summaryMode, 'metadata');
+  assert.equal(cisaEvents[0].locations[0].relation, 'publisher');
+  assert.deepEqual(cisaEvents[0].security, {
+    type: 'vulnerability',
+    identifiers: ['CVE-2026-99999'],
+    exploitedInWild: true,
+    evidenceLevel: 'official',
+  });
+
+  const certEuEvents = parseSource(rss(rssItem({
+    title: '2026-029: Critical Vulnerability in Keycloak',
+    link: 'https://cert.europa.eu/publications/security-advisories/2026-029/',
+    description: 'Detailed advisory description should be omitted.',
+    pubDate: 'Thu, 17 Dec 2026 11:31:50 CET',
+    guid: 'cert-eu-1',
+  })), certEuDef);
+  assert.equal(certEuEvents.length, 1);
+  assert.equal(certEuEvents[0].theme, 'security');
+  assert.equal(certEuEvents[0].publishedAt, '2026-12-17T10:31:50.000Z');
+  assert.deepEqual(certEuEvents[0].tags, ['security']);
+  assert.equal(certEuEvents[0].kind, '安全公告');
+  assert.equal(certEuEvents[0].summary, '');
+  assert.equal(certEuEvents[0].summaryMode, 'metadata');
+  assert.equal(certEuEvents[0].locations[0].relation, 'publisher');
+  assert.deepEqual(certEuEvents[0].security, {
+    type: 'vulnerability',
+    severity: 'critical',
+    evidenceLevel: 'official',
+  });
+});

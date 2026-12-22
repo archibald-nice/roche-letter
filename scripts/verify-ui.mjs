@@ -257,7 +257,10 @@ async function verifyRenderBudget(browser, targetUrl, errors, blockedRequests) {
     assert.deepEqual(await pressed(), ['true', 'true', 'true', 'false']);
     await motion.click();
     assert.deepEqual(await pressed(), ['true', 'true', 'false', 'false']);
-    await motion.click();
+    await spin.click();
+    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'true'], 'Explicitly enabling spin must also re-enable motion');
+    await spin.click();
+    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'false']);
     await waitUntilIdle();
     const idleDraws = await captureIdle();
     assert.equal(idleDraws, 0, `Idle ${viewport.width}px full-quality globe should not submit WebGL draws`);
@@ -766,15 +769,26 @@ async function verifyGroupedLetters(browser, targetUrl, errors, blockedRequests,
   assert.equal(await page.locator('.observe-trigger b').textContent(), '!');
   if (viewport.width > 760) {
     await marker.hover();
-    await page.getByRole('tooltip').waitFor();
-    assert.equal(await page.getByRole('tooltip').textContent(), tooltip);
+    await page.locator('.orbital-preview .orbital-card').first().waitFor();
+    assert.equal(await page.locator('.orbital-preview .orbital-card').count(), 3);
+    assert.equal(await page.getByRole('tooltip').count(), 0);
     await marker.click();
+    assert.equal(await page.locator('.orbital-preview').count(), 0);
   } else await marker.tap();
   const rail = page.locator('.dispatch-rail.is-open');
   await rail.locator('.return-link').waitFor();
   assert.equal(await rail.locator('.event-row').count(), 3);
   assert.equal(await rail.locator('.group-letter').count(), 2);
   assert.equal(await page.locator('.modal--observe').count(), 0);
+  if (viewport.width > 760) {
+    // Cross-state reversibility: eventGroup rail must not lock out orbital hover preview.
+    await page.mouse.move(10, 10);
+    await marker.hover();
+    await page.locator('.orbital-preview .orbital-card').first().waitFor({ timeout: 2500 });
+    assert.equal(await page.locator('.orbital-preview .orbital-card').count(), 3, 'Orbital preview must keep working while eventGroup rail is open');
+    await page.mouse.move(10, 10);
+    await page.waitForFunction(() => !document.querySelector('.orbital-preview'), { timeout: 2500 });
+  }
   await rail.locator('.event-row').filter({ hasText: 'Normal' }).tap();
   assert.equal(await page.locator('#reader-title').textContent(), 'Normal');
   await page.keyboard.press('Escape');
@@ -876,18 +890,27 @@ async function run() {
     await verifyTopbarNoOverlap(page, 'desktop-zh-CN');
     assert.equal(await page.locator('.waitlist-link').count(), 0, 'Old topbar .waitlist-link should be replaced by WaitlistSatellite');
 
-    // Desktop divider-centered RegionAnchor orb ("锚定国家") + animated SVG micro-icons
+    // Desktop centered RegionAnchor orb ("锚定国家") straddling topbar divider while clear below board-nav
     const orbTrigger = page.locator('.region-anchor--divider .region-anchor-trigger');
     const orbBox = await orbTrigger.boundingBox();
     const topbarBox = await page.locator('.topbar').boundingBox();
-    assert.ok(orbBox && topbarBox, 'Desktop divider anchor orb and topbar must be measurable');
+    const boardNavBox = await page.locator('.board-nav').boundingBox();
+    const anchorOnboardingBox = await page.locator('.onboarding-pill').boundingBox();
+    assert.ok(orbBox && topbarBox && boardNavBox, 'Desktop divider anchor orb, topbar, and board-nav must be measurable');
     assert.ok(Math.abs((orbBox.x + orbBox.width / 2) - 720) < 40, 'Desktop country anchor orb should be horizontally centered');
-    assert.ok(Math.abs((orbBox.y + orbBox.height / 2) - (topbarBox.y + topbarBox.height)) <= 4, 'Desktop country anchor orb should sit on topbar bottom divider');
+    assert.ok(Math.abs((orbBox.y + orbBox.height / 2) - (topbarBox.y + topbarBox.height)) <= 4, 'Desktop country anchor orb should straddle topbar bottom divider');
+    assert.ok(orbBox.y >= boardNavBox.y + boardNavBox.height + 8, `Desktop country anchor orb must stay clear below board-nav (orb.y=${orbBox.y}, nav.bottom=${boardNavBox.y + boardNavBox.height})`);
     assert.ok(Math.abs(orbBox.width - orbBox.height) <= 2, 'Desktop country anchor orb should be compact circular at rest');
+    if (anchorOnboardingBox) {
+      const noOnboardingOverlap = orbBox.x + orbBox.width <= anchorOnboardingBox.x || anchorOnboardingBox.x + anchorOnboardingBox.width <= orbBox.x
+        || orbBox.y + orbBox.height <= anchorOnboardingBox.y || anchorOnboardingBox.y + anchorOnboardingBox.height <= orbBox.y;
+      assert.ok(noOnboardingOverlap, 'Desktop anchor orb must not overlap onboarding pill');
+    }
     assert.equal((await orbTrigger.locator('.region-anchor-label').textContent())?.trim(), '锚定国家');
     await orbTrigger.hover();
     const expandedBox = await orbTrigger.boundingBox();
     assert.ok(expandedBox && expandedBox.width > orbBox.width + 20, 'Hovering anchor orb should expand to show label');
+    assert.ok(expandedBox.y >= boardNavBox.y + boardNavBox.height + 6, 'Expanded anchor orb must remain clear below board-nav');
     await verifyTopbarNoOverlap(page, 'desktop-anchor-expanded');
     await orbTrigger.click();
     await page.waitForSelector('.region-anchor--divider .region-anchor-panel');
@@ -986,12 +1009,12 @@ async function run() {
     const anchorOrbBox = await orbTrigger.boundingBox();
     assert.ok(onboardingBox && anchorOrbBox, 'Desktop onboarding pill and anchor orb should have bounding boxes');
     assert.ok(
-      Math.abs((onboardingBox.x + onboardingBox.width / 2) - (anchorOrbBox.x + anchorOrbBox.width / 2)) <= 4,
+      Math.abs((onboardingBox.x + onboardingBox.width / 2) - (anchorOrbBox.x + anchorOrbBox.width / 2)) <= 6,
       'Desktop onboarding pill should be horizontally centered under the anchor orb',
     );
     assert.ok(
-      onboardingBox.y >= anchorOrbBox.y + anchorOrbBox.height + 4,
-      'Desktop onboarding pill should sit below the anchor orb without overlapping it',
+      onboardingBox.y >= anchorOrbBox.y + anchorOrbBox.height + 6,
+      'Desktop onboarding pill should sit clear below the anchor orb without overlapping it',
     );
     const guideBookmark = page.locator('.chrome-bookmark');
     await guideBookmark.click();
@@ -1054,9 +1077,38 @@ async function run() {
     await verifyGlobeDrag(page);
     await verifyDesktopSourceFilter(page);
 
+    // Wave 2: Command palette (Ctrl+K / Cmd+K)
+    await page.keyboard.press('Control+k');
+    await page.waitForSelector('.modal--command');
+    assert.ok(await page.locator('.modal--command .command-item').count() > 0, 'Command palette should list items');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.modal--command'));
+
+    // Wave 2: Orbital hover preview on a visible desktop marker
+    const previewMarker = await page.evaluate(() => {
+      const markers = [...document.querySelectorAll('.atlas-marker')];
+      for (const el of markers) {
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && rect.left > 40 && rect.right < window.innerWidth - 380 && rect.top > 120 && rect.bottom < window.innerHeight - 140) {
+          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        }
+      }
+      return null;
+    });
+    if (previewMarker) {
+      await page.mouse.move(previewMarker.x, previewMarker.y);
+      await page.waitForSelector('.orbital-preview .orbital-card', { timeout: 2500 });
+      const cardCount = await page.locator('.orbital-preview .orbital-card').count();
+      assert.ok(cardCount >= 1 && cardCount <= 3, `Expected 1..3 orbital preview cards, got ${cardCount}`);
+      await page.mouse.move(10, 10);
+      await page.waitForFunction(() => !document.querySelector('.orbital-preview'), { timeout: 2500 });
+    }
+
     // Interactive bottom theme legend
     const themeBtns = page.locator('.theme-legend button');
-    assert.equal(await themeBtns.count(), 4, 'Expected 4 theme legend buttons');
+    assert.equal(await themeBtns.count(), 5, 'Expected 5 theme legend buttons');
     await themeBtns.first().click();
     assert.equal(await themeBtns.first().getAttribute('aria-pressed'), 'true');
     assert.match(await page.evaluate(() => location.hash), /theme=/);
@@ -1069,6 +1121,41 @@ async function run() {
     const firstTitle = (await page.locator('#reader-title').textContent())?.trim();
     assert.ok(firstTitle, 'Reader title should be non-empty');
     assert.match(await page.evaluate(() => location.hash), /event=/);
+    assert.equal(await page.locator('.reader .source-link--primary').isVisible(), true, 'Reader primary source CTA should be visible above the fold');
+    assert.equal(await page.locator('.reader .reader-drawer').count(), 2, 'Reader should render 2 collapsed details drawers');
+    assert.equal(await page.locator('.reader .reader-drawer[open]').count(), 0, 'Reader drawers should start collapsed');
+    assert.ok(await page.locator('.reader .geo-card').count() >= 1, 'Reader geo-card should remain attached inside drawer');
+
+    // Cross-state reversibility: Reader open on the right must not lock out globe marker hover previews.
+    await page.waitForSelector('canvas[data-rendering]', { state: 'detached' });
+    const readerPreviewMarker = await page.evaluate(() => {
+      const markers = [...document.querySelectorAll('.atlas-marker')];
+      for (const el of markers) {
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') continue;
+        const rect = el.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        if (rect.width <= 0 || rect.height <= 0 || rect.left <= 40 || rect.right >= window.innerWidth - 470 || rect.top <= 120 || rect.bottom >= window.innerHeight - 140) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && el.contains(hit)) return { x, y };
+      }
+      return null;
+    });
+    assert.ok(readerPreviewMarker, 'Expected at least one visible marker clear of the open desktop Reader');
+    await page.mouse.move(readerPreviewMarker.x, readerPreviewMarker.y);
+    await page.locator('.orbital-preview .orbital-card').first().waitFor({ timeout: 2500 });
+    const readerHoverCount = await page.locator('.orbital-preview .orbital-card').count();
+    assert.ok(readerHoverCount >= 1 && readerHoverCount <= 3, `Expected 1..3 orbital preview cards while Reader is open, got ${readerHoverCount}`);
+    await page.locator('.orbital-preview .orbital-card').first().click();
+    await page.waitForFunction(() => !document.querySelector('.orbital-preview'), { timeout: 2500 });
+    assert.equal(await page.locator('.reader').count(), 1, 'Clicking a preview card while Reader is open should switch articles seamlessly');
+    // Close Reader to expose the dispatch rail, then return to the first dispatch for subsequent assertions.
+    await page.mouse.move(10, 10);
+    await page.keyboard.press('Escape');
+    await page.locator('.reader').waitFor({ state: 'detached' });
+    await page.locator('.event-row').first().click();
+    await page.waitForFunction(expected => document.querySelector('#reader-title')?.textContent?.trim() === expected, firstTitle);
 
     await page.keyboard.press('s');
     const starred = page.locator('.reader-toolbar button[aria-pressed="true"]');

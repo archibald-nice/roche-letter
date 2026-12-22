@@ -32,10 +32,13 @@ async function runIsolatedRefresh(t, options = {}) {
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, 'scripts'));
   await mkdir(path.join(root, 'src/data'), { recursive: true });
+  await mkdir(path.join(root, 'src/feed-core'), { recursive: true });
   for (const file of [
     'scripts/refresh.mjs', 'scripts/adapters.mjs', 'scripts/official-records.mjs', 'scripts/china-tech.mjs', 'scripts/global-feeds.mjs',
     'scripts/city-statistics.mjs', 'scripts/regional-tech.mjs', 'scripts/usgs-i18n.mjs',
-    'scripts/sources.json', 'src/domain.ts', 'src/entityGeo.ts', 'src/entityResolver.ts', 'src/data/snapshot.json', 'src/data/editorial-overrides.json',
+    'scripts/sources.json', 'src/domain.ts', 'src/entityGeo.ts', 'src/entityResolver.ts',
+    'src/feed-core/text.ts', 'src/feed-core/dates.ts', 'src/feed-core/url.ts',
+    'src/data/snapshot.json', 'src/data/editorial-overrides.json',
   ]) {
     await cp(path.join(project, file), path.join(root, file));
   }
@@ -247,4 +250,33 @@ test('invalid old snapshots are not retained as trusted data', async t => {
     assert.equal(source.count, 0);
     assert.equal(after.events.filter(event => event.sourceId === source.id).length, 0);
   }
+});
+
+test('--report writes structured refresh summary JSON on partial success and all-failed runs', async t => {
+  const reportRoot = await mkdtemp(path.join(tmpdir(), 'atlas-report-'));
+  t.after(() => rm(reportRoot, { recursive: true, force: true }));
+  const partialReport = path.join(reportRoot, 'partial.json');
+  const runPartial = await runIsolatedRefresh(t, {
+    args: ['--report', partialReport],
+    responses: { 'www.federalreserve.gov': rssFixture('isolated-policy-release', 'Test policy release', fedFixtureUrl) },
+  });
+  assert.equal(runPartial.code, 0, runPartial.stderr);
+  const parsedPartial = JSON.parse(await readFile(partialReport, 'utf8'));
+  assert.equal(parsedPartial.schemaVersion, 1);
+  assert.equal(parsedPartial.allFailed, false);
+  assert.equal(parsedPartial.summary.ok, 1);
+  assert.equal(parsedPartial.summary.failed, SOURCE_DEFINITIONS.length - 1);
+  assert.equal(parsedPartial.sources.length, SOURCE_DEFINITIONS.length);
+
+  const failedReport = path.join(reportRoot, 'failed.json');
+  const runFailed = await runIsolatedRefresh(t, {
+    args: ['--report', failedReport],
+    responses: {},
+  });
+  assert.equal(runFailed.code, 1);
+  const parsedFailed = JSON.parse(await readFile(failedReport, 'utf8'));
+  assert.equal(parsedFailed.schemaVersion, 1);
+  assert.equal(parsedFailed.allFailed, true);
+  assert.equal(parsedFailed.summary.ok, 0);
+  assert.equal(parsedFailed.summary.failed, SOURCE_DEFINITIONS.length);
 });

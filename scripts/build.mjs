@@ -150,4 +150,20 @@ if (args.length === 0) {
   const hasLlms = await access(llmsSource, constants.F_OK).then(() => true, () => false);
   if (hasLlms) await copyFile(llmsSource, path.join(path.dirname(destination), 'llms.txt'));
 }
-console.log(`Built ${path.relative(root, destination)} (${(Buffer.byteLength(html) / 1024).toFixed(0)} KiB). Open directly; no server required.`);
+const htmlBytes = Buffer.byteLength(html);
+const jsBytes = Buffer.byteLength(script);
+const cssBytes = Buffer.byteLength(css);
+const snapshotBytes = Buffer.byteLength(snapshot);
+const toKiB = bytes => (bytes / 1024).toFixed(0);
+console.log(`Built ${path.relative(root, destination)} (${toKiB(htmlBytes)} KiB: js ${toKiB(jsBytes)} KiB, css ${toKiB(cssBytes)} KiB, snapshot ${toKiB(snapshotBytes)} KiB). Open directly; no server required.`);
+const budgetWarnings = [];
+if (htmlBytes > 3 * 1024 * 1024) budgetWarnings.push(`HTML ${toKiB(htmlBytes)} KiB > 3072 KiB`);
+if (cssBytes > 150 * 1024) budgetWarnings.push(`CSS ${toKiB(cssBytes)} KiB > 150 KiB`);
+if (snapshotBytes > 600 * 1024) budgetWarnings.push(`snapshot ${toKiB(snapshotBytes)} KiB > 600 KiB`);
+if (budgetWarnings.length) {
+  const message = `[budget warning] Single-file bundle budget exceeded: ${budgetWarnings.join(', ')}`;
+  if (process.env.ATLAS_ENFORCE_BUDGET === '1') {
+    throw new Error(message);
+  }
+  console.warn(message);
+}

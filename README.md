@@ -161,7 +161,7 @@ npm test
 1. Click **Use this template** (or fork this repository) on GitHub.
 2. Customize [`scripts/sources.json`](scripts/sources.json) or start from [`presets/public-demo.sources.json`](presets/public-demo.sources.json) (redistributable public catalog) — use [`presets/personal-global.sources.json`](presets/personal-global.sources.json) for personal local reading only.
 3. Enable **Settings → Pages → Build and deployment → GitHub Actions**.
-4. [`update-pages.yml`](.github/workflows/update-pages.yml) verifies types and tests, refreshes your feeds **twice daily** (`13:23` & `22:23 UTC`), retains the last valid snapshot if upstream feeds fail, and publishes `dist/index.html` and [`llms.txt`](llms.txt) to your GitHub Pages URL.
+4. [`update-pages.yml`](.github/workflows/update-pages.yml) verifies types and tests, runs a scheduled snapshot refresh (actual freshness is shown by each snapshot's last successful collection timestamp), retains the last valid snapshot with CI warnings if upstream feeds fail, and publishes `dist/index.html` and [`llms.txt`](llms.txt) to your GitHub Pages URL.
 
 The official Roche Letter Pages demo has a Roche Cloud waitlist. Downloadable offline builds, `npm run build`, and forks using the default Pages workflow do not show it. The official workflow uses `--official-demo` with the public Web3Forms Access Key configured in GitHub Actions. Use the default build for offline distribution, not the Pages HTML. See the [Web3Forms privacy policy](https://web3forms.com/privacy).
 

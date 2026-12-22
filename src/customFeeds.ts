@@ -1,6 +1,11 @@
 import { normalizeTag, safeExternalUrl } from './domain.ts';
 import type { GeoReference, NewsEvent, SourceStatus, ThemeId } from './domain.ts';
 import { resolveEntityLocations } from './entityResolver.ts';
+import { cleanText as stripTags, clipText as clip, decodeEntities as decodeXmlEntities } from './feed-core/text.ts';
+import { parseDateValue as validDateIso } from './feed-core/dates.ts';
+import { canonicalizeFeedUrl, isPrivateOrLanHost } from './feed-core/url.ts';
+
+export { canonicalizeFeedUrl, isPrivateOrLanHost };
 
 export type CustomFeedFormat = 'auto' | 'feed' | 'json-feed' | 'geojson' | 'eonet';
 
@@ -66,9 +71,6 @@ function sourceTags(config: CustomSourceConfig): string[] {
   return normalizeTags([config.tag, ...(config.tags ?? [])].join(','));
 }
 const MAX_FETCH_BYTES = 4 * 1024 * 1024;
-const TRACKING_PARAMS = new Set([
-  'fbclid', 'gclid', 'dclid', 'mc_cid', 'mc_eid', '_hsenc', '_hsmi', 'igshid', 'ref_src', 'ref_url', 'cmpid',
-]);
 
 function hashId(prefix: string, basis: string): string {
   let h = 2166136261;
@@ -77,24 +79,6 @@ function hashId(prefix: string, basis: string): string {
     h = Math.imul(h, 16777619);
   }
   return `${prefix}-${(h >>> 0).toString(16).padStart(8, '0')}`;
-}
-
-export function isPrivateOrLanHost(rawHost: string): boolean {
-  const host = rawHost.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1');
-  if (!host) return false;
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.lan') || host.endsWith('.internal')) {
-    return true;
-  }
-  if (host === '::1' || host === '::' || host.startsWith('fc') || host.startsWith('fd') || /^fe[89ab]/i.test(host)) {
-    return true;
-  }
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (!v4) return false;
-  const parts = v4.slice(1).map(Number);
-  if (parts.some(n => n < 0 || n > 255)) return false;
-  const [a, b] = parts;
-  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127)
-    || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
 
 export function safeCustomEventUrl(value: string): boolean {
@@ -107,69 +91,8 @@ export function safeCustomEventUrl(value: string): boolean {
   }
 }
 
-export function canonicalizeFeedUrl(raw: string, baseUrl?: string): string | null {
-  if (typeof raw !== 'string' || !raw.trim()) return null;
-  let parsed: URL;
-  try {
-    parsed = baseUrl ? new URL(raw.trim(), baseUrl) : new URL(raw.trim());
-  } catch {
-    return null;
-  }
-  const privateHost = isPrivateOrLanHost(parsed.hostname);
-  if (parsed.protocol === 'http:' && !privateHost) parsed.protocol = 'https:';
-  const allowedProtocol = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && privateHost);
-  if (!allowedProtocol || parsed.username || parsed.password || parsed.href.length > 2048) return null;
-  parsed.hash = '';
-  for (const key of [...parsed.searchParams.keys()]) {
-    const lower = key.toLowerCase();
-    if (TRACKING_PARAMS.has(lower) || lower.startsWith('utm_')) parsed.searchParams.delete(key);
-  }
-  parsed.searchParams.sort();
-  return parsed.href;
-}
-
-function decodeXmlEntities(text: string): string {
-  const named: Record<string, string> = {
-    amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
-    ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', hellip: '…', middot: '·',
-  };
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16) || 32))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number.parseInt(dec, 10) || 32))
-    .replace(/&([a-z][a-z0-9]+);/gi, (m, name) => named[name.toLowerCase()] ?? m);
-}
-
-function stripTags(raw: string): string {
-  const withoutCdata = raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1');
-  const decoded = decodeXmlEntities(withoutCdata);
-  return decoded
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<\/?[a-z][a-z0-9:-]*(?:\s[^<>]*)?\/?>/gi, ' ')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function clip(raw: string, limit: number): string {
-  const text = stripTags(raw);
-  if (text.length <= limit) return text;
-  const cut = text.slice(0, limit);
-  const space = cut.lastIndexOf(' ');
-  return `${(space > limit * 0.7 ? cut.slice(0, space) : cut).trimEnd()}…`;
-}
-
 function coordinateNumber(value: unknown): number {
   return typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
-}
-
-function validDateIso(raw: string): string | null {
-  const clean = stripTags(raw);
-  if (!clean) return null;
-  const ts = Date.parse(clean);
-  if (!Number.isFinite(ts)) return null;
-  return /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : new Date(ts).toISOString();
 }
 
 function readTagText(block: string, ...tagNames: string[]): string {

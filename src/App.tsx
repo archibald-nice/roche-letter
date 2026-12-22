@@ -1,38 +1,40 @@
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { AtlasScene } from './scene/AtlasScene';
-import { matchesBoard, themes, validateSnapshot } from './domain';
-import type { Board, ContentLanguageMode, GeoReference, Layout, NewsEvent, Snapshot, SourceStatus, ThemeId } from './domain';
-import { clearCustomSource, loadCustomState, saveCustomState, updateCustomSourceMetadata } from './customFeeds';
+import { isEmbodiedEvent, matchesBoard, themes, validateSnapshot } from './domain';
+import type { Board, ContentLanguageMode, GeoReference, HoveredMarkerPayload, Layout, NewsEvent, Snapshot, SourceStatus, ThemeId } from './domain';
+import { buildRelatedEventsMap } from './eventDedup';
+import { Reader } from './Reader';
+import { OrbitalPreview } from './OrbitalPreview';
+import { CommandPalette } from './CommandPalette';
+import { deriveInteractionLayers } from './interactionLayers';
+import { clearCustomSource, loadCustomState, saveCustomState, tryFetchCustomFeed, updateCustomSourceMetadata } from './customFeeds';
 import type { CustomFeedState, CustomSourceConfig } from './customFeeds';
+import { SourcesModal } from './SourcesModal';
+import type { RetryFeedback } from './SourcesModal';
 import { downloadTextFile, SourceStudio } from './SourceStudio';
 import { Observatory } from './Observatory';
 import { catalogResult } from './catalog';
 import { observatoryCopy } from './observatoryCopy';
 import { loadLetters, saveLetters } from './letters';
-import { EventDates, EventSummary } from './EventEvidence';
 import { useLetterDelivery } from './useLetterDelivery';
 import type { Letter } from './letters';
 import { useFeedRefresh } from './useFeedRefresh';
 import { LanguageHub } from './LanguageHub';
 import { OnboardingGuide } from './OnboardingGuide';
 import {
-  containsCjk,
   eventTitle,
   formatEditionDay,
   formatLocaleDate,
-  formatUtcStamp,
   getStoredContentLang,
   getStoredLocale,
   isOfficialModelRelease,
   isResearchPreprint,
   kindLabel,
   messages,
-  placeEvidence,
   placeLabel,
   providerLabel,
   resolveTargetContentLocale,
-  sourceRights,
   storeContentLang,
   storeLocale,
   themeLabel,
@@ -55,11 +57,10 @@ import {
   selectQuickSources,
 } from './sourceFilter.ts';
 import type { SourceOption } from './sourceFilter.ts';
-import { formatCoordinates, formatMarkdownBrief, loadReadingState, markRead, markUnread, saveReadingState, toggleStarred } from './readingState';
+import { formatMarkdownBrief, loadReadingState, markRead, markUnread, saveReadingState, toggleStarred } from './readingState';
 import type { ReadingFilter, ReadingState } from './readingState';
 import { buildShareUrl, parseUrlHash, readLocationHash, serializeUrlHash, techTracks, writeLocationHash } from './urlState';
 import type { Period, TechTrack, UrlViewState } from './urlState';
-import gemmaLicense from '../assets/gemma-docs-license.json';
 
 // Both entry points replace these expressions at build time.
 declare const process: { env: { NODE_ENV: string; ATLAS_BUILD_WEB3FORMS_FORM: string; ATLAS_WAITLIST_ENDPOINT: string } };
@@ -83,6 +84,8 @@ type EventGroup = { kind: 'place'; ids: string[] } | { kind: 'unlocated' };
 function matchesScope(event: NewsEvent, board: Board, track: TechTrack): boolean {
   if (!matchesBoard(event, board)) return false;
   if (board !== 'tech') return true;
+  if (track === 'embodied') return isEmbodiedEvent(event);
+  if (isEmbodiedEvent(event)) return false;
   const kind = isOfficialModelRelease(event.kind) ? 'releases' : isResearchPreprint(event.kind) ? 'research' : 'other';
   return kind === track;
 }
@@ -122,72 +125,6 @@ function EventRow({ event, active, retained, isRead, isStarred, locale, contentL
     {places && <span className="event-region-places">{places.map((place, index) => <span key={index}>{t.reader.relations[place.relation]} · {placeLabel(place.label, locale)}</span>)}</span>}
     <span className="event-bottom"><span>{providerLabel(event.sources[0].name, locale)}{retained && <em className="retained-tag">{t.event.retained}</em>}</span><AnimatedIcon name="arrow" size={15} /></span>
   </button>;
-}
-
-function Reader({ event, locked, filteredOut, retainedAt, isRead, isStarred, locale, contentLang, shareUrl, onClose, onStar, onMarkUnread }: {
-  event: NewsEvent; locked: boolean; filteredOut: boolean; retainedAt?: string; isRead: boolean; isStarred: boolean;
-  locale: Locale; contentLang: ContentLanguageMode; shareUrl: string; onClose: () => void; onStar: () => void; onMarkUnread: () => void;
-}) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const scroll = useRef<HTMLDivElement>(null);
-  const copyTimer = useRef<number | undefined>(undefined);
-  const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null);
-  const copyBurst = useIconBurst();
-  const t = messages[locale];
-  const primaryTitle = eventTitle(event, locale, contentLang);
-  const target = resolveTargetContentLocale(locale, contentLang);
-  const titleLang = target && event.i18n?.[target]?.title?.trim() ? target : undefined;
-  const secondaryTitle = primaryTitle !== event.titleOriginal.trim() && event.titleOriginal.trim()
-    ? { label: t.reader.originalTitleLabel, text: event.titleOriginal }
-    : primaryTitle !== event.title.trim() && event.title.trim()
-      ? { label: t.reader.editorialTitleLabel, text: event.title, lang: 'zh-CN' }
-      : null;
-  const starLabel = isStarred ? t.reading.unstar : t.reading.star;
-  useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; heading.current?.focus({ preventScroll: true }); }, [event.id]);
-  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
-  const copyLink = async () => {
-    try {
-      if (!navigator.clipboard) throw new Error('Clipboard unavailable');
-      await navigator.clipboard.writeText(shareUrl);
-      setCopyStatus('copied');
-      copyBurst.replay();
-    } catch {
-      setCopyStatus('failed');
-    }
-    window.clearTimeout(copyTimer.current);
-    copyTimer.current = window.setTimeout(() => setCopyStatus(null), 1800);
-  };
-  const copyLabel = copyStatus === 'copied' ? t.reading.copied : copyStatus === 'failed' ? t.reading.copyFailed : t.reading.copyLink;
-  return <aside className="reader" role="dialog" aria-modal="false" aria-labelledby="reader-title" style={{ '--event-color': themes[event.theme].color } as CSSProperties}>
-    <header className="reader-toolbar">
-      <span className="eyebrow"><span className="reader-lock">◇</span> {t.reader.locked}</span>
-      <div className="reader-actions">
-        <button type="button" className="icon-button reader-star" aria-label={starLabel} aria-pressed={isStarred} aria-keyshortcuts="S" data-tooltip={starLabel} onClick={onStar}><AnimatedIcon name="star" size={17} /></button>
-        <button type="button" className="icon-button" aria-label={t.reading.markUnread} data-tooltip={t.reading.markUnread} disabled={!isRead} onClick={onMarkUnread}><AnimatedIcon name="unread" size={17} /></button>
-        <button type="button" className="icon-button" aria-label={t.reading.copyLink} data-tooltip={copyLabel} onClick={copyLink}><AnimatedIcon name={copyStatus === 'copied' ? 'check' : 'link'} size={17} burst={copyStatus === 'copied' ? copyBurst.burst : undefined} /></button>
-        <span className="reading-copy-status" role="status">{copyStatus && copyLabel}</span>
-        <button type="button" className="icon-button" aria-label={t.reader.close} data-tooltip={t.reader.closeTip} onClick={onClose}><AnimatedIcon name="close" /></button>
-      </div>
-    </header>
-    <div className="reader-scroll" ref={scroll}>
-      <div className="reader-kind"><i />{themeLabel(event.theme, locale)}<span>/</span>{kindLabel(event.kind, locale)}</div>
-      <h2 id="reader-title" ref={heading} tabIndex={-1} lang={titleLang}>{primaryTitle}</h2>
-      {secondaryTitle && <p className="original-title">{secondaryTitle.label} · <span lang={secondaryTitle.lang}>{secondaryTitle.text}</span></p>}
-      <EventDates event={event} locale={locale} />
-      {(locked || filteredOut) && <p className="context-notice">{locked ? t.reader.lockedNotice : t.reader.filteredNotice}</p>}
-      {retainedAt && !locked && <p className="context-notice">{t.reader.retainedNotice(formatUtcStamp(retainedAt, locale))}</p>}
-      <div className="reader-divider" />
-      <span className="section-kicker">{t.reader.summaryKicker}</span>
-      <EventSummary event={event} locale={locale} contentLang={contentLang} />
-      <section className="reader-section"><h3>{t.reader.relationHeading}</h3>{event.locations.length ? event.locations.map((geo, i) => {
-        const label = placeLabel(geo.label, locale);
-        const evidence = placeEvidence(geo.evidence, locale);
-        return <div className="geo-card" key={`${geo.label}-${i}`}><div><strong>{label}</strong><span className={`relation-tag ${geo.relation === 'event' ? '' : 'association'}`}>{t.reader.relations[geo.relation]}</span></div><p lang={locale !== 'zh-CN' && containsCjk(evidence) ? 'zh-CN' : undefined}>{evidence}</p><span className="geo-precision">{t.reader.precisions[geo.precision]} · {formatCoordinates(geo.lat, geo.lon)}</span></div>;
-      }) : <div className="geo-card"><strong>{t.reader.noLocationTitle}</strong><p>{t.reader.noLocationBody}</p></div>}</section>
-      <section className="reader-section"><h3>{t.reader.sources} <span>{event.sources.length.toString().padStart(2, '0')}</span></h3>{event.sources.map(source => <a className="source-link" href={source.url} target="_blank" rel="noopener noreferrer" key={source.url}><span><strong>{providerLabel(source.name, locale)}</strong><small>{new URL(source.url).hostname}</small></span><AnimatedIcon name="arrow" /></a>)}</section>
-      <p className="reader-footnote">{t.reader.footnote}</p>
-    </div>
-  </aside>;
 }
 
 function SourceFilter({ variant, locale, options, scopeKey, total, selected, onToggle, onReset, chromeHidden, onRocheAlertChange }: {
@@ -453,6 +390,10 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [eventGroup, setEventGroup] = useState<EventGroup | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [sourcesFilter, setSourcesFilter] = useState<'all' | 'failed'>('all');
+  const [sessionOverrides, setSessionOverrides] = useState<ReadonlyMap<string, { source: SourceStatus; events: NewsEvent[] }>>(() => new Map());
+  const [builtinRetrying, setBuiltinRetrying] = useState<ReadonlySet<string>>(() => new Set());
+  const [retryFeedback, setRetryFeedback] = useState<ReadonlyMap<string, RetryFeedback>>(() => new Map());
   const [helpOpen, setHelpOpen] = useState(false);
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [langHubOpen, setLangHubOpen] = useState(false);
@@ -496,7 +437,26 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [chromeOverride, setChromeOverride] = useState<'shown' | 'hidden' | null>(null);
   const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(getInitialOnboardingDismissed);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [hoveredMarker, setHoveredMarker] = useState<HoveredMarkerPayload | null>(null);
   const [rocheAlertOpen, setRocheAlertOpen] = useState(false);
+  const hoverOpenTimerRef = useRef<number | undefined>(undefined);
+  const hoverCloseTimerRef = useRef<number | undefined>(undefined);
+  const pointerInPreviewRef = useRef(false);
+  const hoverPositionUpdaterRef = useRef<((x: number, y: number) => void) | null>(null);
+  const hoveredMarkerRef = useRef<HoveredMarkerPayload | null>(null);
+  hoveredMarkerRef.current = hoveredMarker;
+  const mobileViewportRef = useRef(mobileViewport);
+  mobileViewportRef.current = mobileViewport;
+  const clearHoverPreview = useCallback(() => {
+    window.clearTimeout(hoverOpenTimerRef.current);
+    window.clearTimeout(hoverCloseTimerRef.current);
+    pointerInPreviewRef.current = false;
+    setHoveredMarker(null);
+  }, []);
+  const registerHoverPositionUpdater = useCallback((fn: ((x: number, y: number) => void) | null) => {
+    hoverPositionUpdaterRef.current = fn;
+  }, []);
   const [qualityNotice, setQualityNotice] = useState<'hidden' | 'open' | 'closing'>('hidden');
   const [qualityNoticePaused, setQualityNoticePaused] = useState(false);
   const [qualityAnchorStyle, setQualityAnchorStyle] = useState<CSSProperties | undefined>(undefined);
@@ -558,21 +518,43 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
 
   const activeSnapshot = useMemo<Snapshot>(() => {
-    if (!customState.sources.length) return snapshot;
+    const hasSession = sessionOverrides.size > 0;
+    const baseSources = hasSession
+      ? snapshot.sources.map(source => sessionOverrides.get(source.id)?.source ?? source)
+      : snapshot.sources;
+    const baseEvents = hasSession
+      ? [...snapshot.events.filter(event => !sessionOverrides.has(event.sourceId)), ...[...sessionOverrides.values()].flatMap(entry => entry.events)]
+      : snapshot.events;
+    if (!customState.sources.length) {
+      return hasSession ? { ...snapshot, sources: baseSources, events: baseEvents } : snapshot;
+    }
     const hidden = new Set(customState.configs.filter(cfg => cfg.watchOnly).map(cfg => cfg.id));
     const personal = customState.sources.filter(source => !hidden.has(source.id));
-    const replaced = new Set(snapshot.sources.filter(source => personal.some(item => item.url === source.url)).map(source => source.id));
+    const replaced = new Set(baseSources.filter(source => personal.some(item => item.url === source.url)).map(source => source.id));
     return {
       ...snapshot,
-      sources: [...snapshot.sources.filter(source => !replaced.has(source.id)), ...personal],
-      events: [...snapshot.events.filter(event => !replaced.has(event.sourceId)), ...customState.events.filter(event => !hidden.has(event.sourceId))],
+      sources: [...baseSources.filter(source => !replaced.has(source.id)), ...personal],
+      events: [...baseEvents.filter(event => !replaced.has(event.sourceId)), ...customState.events.filter(event => !hidden.has(event.sourceId))],
     };
-  }, [snapshot, customState]);
+  }, [snapshot, customState, sessionOverrides]);
+  const customSourceIds = useMemo(() => new Set(customState.configs.map(cfg => cfg.id)), [customState.configs]);
+  const sessionRefreshedIds = useMemo(() => new Set(sessionOverrides.keys()), [sessionOverrides]);
+  const openSourcesModal = useCallback((initial: 'all' | 'failed' = 'all') => {
+    setSourcesFilter(initial);
+    setSourcesOpen(true);
+  }, []);
   const tags = useMemo(() => [...new Set(activeSnapshot.events.flatMap(event => event.tags ?? []))], [activeSnapshot]);
 
   const eventMap = useMemo(() => new Map(activeSnapshot.events.map(event => [event.id, event])), [activeSnapshot]);
   const sourceMap = useMemo(() => new Map(activeSnapshot.sources.map(source => [source.id, source])), [activeSnapshot]);
+  const relatedEventsMap = useMemo(() => buildRelatedEventsMap(activeSnapshot.events), [activeSnapshot.events]);
   const selectedEvent = selectedId ? (pinnedEvent?.id === selectedId ? pinnedEvent : eventMap.get(selectedId)) ?? null : null;
+  const selectedRelatedEvents = useMemo(() => {
+    if (!selectedEvent) return [];
+    const ids = relatedEventsMap.get(selectedEvent.id);
+    if (!ids?.length) return [];
+    return ids.map(id => eventMap.get(id)).filter((item): item is NewsEvent => Boolean(item));
+  }, [selectedEvent, relatedEventsMap, eventMap]);
   const selectedSource = selectedEvent ? sourceMap.get(selectedEvent.sourceId) : undefined;
   const selectedRef = useRef(selectedEvent);
   selectedRef.current = selectedEvent;
@@ -727,18 +709,19 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const releaseEmpty = isReleaseTrack && candidates.length === 0 && !query.trim();
   const hasReleaseHistory = isReleaseTrack && scopeEvents.length > 0;
   const themeCounts = useMemo(() => {
-    const counts = { earth: 0, economy: 0, ai: 0, space: 0 };
+    const counts: Record<ThemeId, number> = { earth: 0, economy: 0, ai: 0, space: 0, security: 0 };
     readingMatched.forEach(event => counts[event.theme]++);
     return counts;
   }, [readingMatched]);
   const sourceOk = activeSnapshot.sources.filter(source => source.status === 'ok').length;
+  const failedSourceCount = activeSnapshot.sources.length - sourceOk;
   const areaName = areaScope ? regionName(areaScope, locale) : null;
   const railTitle = areaName ? t.regionBrowse.title(areaName) : eventGroup?.kind === 'unlocated' ? t.footer.global : eventGroup ? t.rail.regionTitle : board === 'tech' ? t.rail.techTitle : t.rail.worldTitle;
   const placeCount = useMemo(() => countPlaceLinks(sceneEvents), [sceneEvents]);
   const placeDigits = useMemo(() => countPlaceLinks(activeSnapshot.events).toString().length, [activeSnapshot.events]);
   const eventDigits = activeSnapshot.events.length.toString().length;
   const snapshotDay = formatEditionDay(activeSnapshot.generatedAt, locale);
-  const hero = t.chrome.hero[board === 'security' ? 'all' : board];
+  const hero = t.chrome.hero[board];
   const viewState: UrlViewState = {
     board, track: techTrack, layout, period: activePeriod, theme: themeFilter ?? undefined,
     region: (areaScope ?? anchoredRegion)?.id, area: !!areaScope, tag: tagFilter ?? undefined,
@@ -789,10 +772,28 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
   useEffect(() => { storeContentLang(contentLang); }, [contentLang]);
 
-  const hasBlockingOverlay = Boolean(selectedEvent || (mobileViewport && railOpen) || eventGroup || searchOpen
-    || sourcesOpen || observing || helpOpen || onboardingOpen || waitlistOpen || langHubOpen);
-  const scenePaused = Boolean(observing || sourcesOpen || helpOpen || onboardingOpen || rocheAlertOpen || (mobileViewport && railOpen));
-  const chromeHidden = !hasBlockingOverlay && !sceneError && (
+  const {
+    canHoverGlobeMarkers,
+    canAutoSubdueChrome,
+    scenePaused,
+  } = deriveInteractionLayers({
+    mobileViewport,
+    railOpen,
+    hasSelectedEvent: Boolean(selectedEvent),
+    hasEventGroup: Boolean(eventGroup),
+    searchOpen,
+    sourcesOpen,
+    observing: Boolean(observing),
+    helpOpen,
+    onboardingOpen,
+    commandOpen,
+    waitlistOpen,
+    langHubOpen,
+    rocheAlertOpen,
+  });
+  const canHoverGlobeMarkersRef = useRef(canHoverGlobeMarkers);
+  canHoverGlobeMarkersRef.current = canHoverGlobeMarkers;
+  const chromeHidden = canAutoSubdueChrome && !sceneError && (
     chromeOverride === 'hidden' ? true : chromeOverride === 'shown' ? false : zoomSubdued
   );
   const sceneRailOpen = railOpen && !chromeHidden;
@@ -820,7 +821,32 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           setZoomSubdued(false);
           setChromeOverride(null);
         },
+        onMarkerHoverPosition: (x, y) => {
+          hoverPositionUpdaterRef.current?.(x, y);
+        },
+        onMarkerHover: payload => {
+          window.clearTimeout(hoverOpenTimerRef.current);
+          if (!payload) {
+            window.clearTimeout(hoverCloseTimerRef.current);
+            hoverCloseTimerRef.current = window.setTimeout(() => {
+              if (!pointerInPreviewRef.current) setHoveredMarker(null);
+            }, 260);
+            return;
+          }
+          window.clearTimeout(hoverCloseTimerRef.current);
+          if (!canHoverGlobeMarkersRef.current) return;
+          if (hoveredMarkerRef.current) {
+            setHoveredMarker(payload);
+          } else {
+            hoverOpenTimerRef.current = window.setTimeout(() => {
+              if (canHoverGlobeMarkersRef.current) {
+                setHoveredMarker(payload);
+              }
+            }, 180);
+          }
+        },
         onPick: (id, groupIds) => {
+          clearHoverPreview();
           const letter = groupIds.length === 1 && letterRef.current.get(groupIds[0]);
           if (letter) { setObserving(letter); return; }
           if (groupIds.length > 1) {
@@ -832,8 +858,13 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         },
       });
     } catch (error) { setSceneError(error instanceof Error ? error.message : messages[localeRef.current].scene.initError); }
-    return () => { scene.current?.dispose(); scene.current = null; };
-  }, [markEventRead, openRail]);
+    return () => {
+      window.clearTimeout(hoverOpenTimerRef.current);
+      window.clearTimeout(hoverCloseTimerRef.current);
+      scene.current?.dispose();
+      scene.current = null;
+    };
+  }, [clearHoverPreview, markEventRead, openRail]);
 
   const dismissQualityNotice = useCallback(() => {
     const systemReduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -920,6 +951,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     scene.current?.update({ events: sceneEvents, unread, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, railOpen: sceneRailOpen, paused: scenePaused });
   }, [sceneEvents, unread, layout, selectedId, reducedMotion, autoRotate, quality, watchFrameRate, sceneRailOpen, scenePaused]);
   useEffect(() => {
+    if (!canHoverGlobeMarkers) clearHoverPreview();
+  }, [canHoverGlobeMarkers, clearHoverPreview]);
+  useEffect(() => {
+    scene.current?.setHoverPause(Boolean(hoveredMarker));
+  }, [hoveredMarker]);
+  useEffect(() => {
     if (!sceneReady || !restoreSceneView.current) return;
     restoreSceneView.current = false;
     scene.current?.setAnchorRegion(anchoredRegion, anchoredRegion !== null);
@@ -957,7 +994,14 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (event.defaultPrevented || event.isComposing || target?.closest('dialog') || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.defaultPrevented || event.isComposing) return;
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+        if (sourcesOpen || observing || helpOpen || onboardingOpen) return;
+        event.preventDefault();
+        setCommandOpen(open => !open);
+        return;
+      }
+      if (target?.closest('dialog') || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'Escape') {
         if (searchOpen) closeSearch();
         else if (selectedId !== null) { setSelectedId(null); setPinnedEvent(null); }
@@ -987,7 +1031,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [areaScope, closeSearch, eventGroup, railEvents, railOpen, readingFilter, searchOpen, selectEvent, selectedId, sourceFilter.size, starEvent, tagFilter, themeFilter]);
+  }, [areaScope, closeSearch, eventGroup, helpOpen, observing, onboardingOpen, railEvents, railOpen, readingFilter, searchOpen, selectEvent, selectedId, sourceFilter.size, sourcesOpen, starEvent, tagFilter, themeFilter]);
 
   const toggleSource = (id: string) => {
     const next = new Set(sourceFilter);
@@ -1007,10 +1051,85 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     setZoomSubdued(false); setChromeOverride(null);
     setLayout('globe'); scene.current?.resetView();
   };
+  const retrySource = useCallback(async (source: SourceStatus) => {
+    if (customSourceIds.has(source.id)) {
+      setRetryFeedback(current => {
+        const next = new Map(current);
+        next.delete(source.id);
+        return next;
+      });
+      const ok = await feedRefresh.refresh(source.id);
+      if (!ok) {
+        setRetryFeedback(current => new Map(current).set(source.id, { kind: 'error' }));
+      }
+      return;
+    }
+    if (builtinRetrying.has(source.id)) return;
+    setBuiltinRetrying(current => new Set(current).add(source.id));
+    setRetryFeedback(current => {
+      const next = new Map(current);
+      next.delete(source.id);
+      return next;
+    });
+    try {
+      const existingEvents = activeSnapshot.events.filter(event => event.sourceId === source.id);
+      const sampleTheme: ThemeId = existingEvents[0]?.theme ?? (source.id.includes('security') || source.id === 'cisa-advisories' || source.id === 'uk-ncsc' || source.id === 'cert-eu' ? 'security' : 'earth');
+      const config: CustomSourceConfig = {
+        id: source.id,
+        name: source.name,
+        url: source.url,
+        format: source.id === 'usgs' ? 'geojson' : source.id === 'eonet' ? 'eonet' : 'feed',
+        theme: sampleTheme,
+        tag: sampleTheme === 'security' ? 'security' : '',
+        maxEvents: Math.max(8, existingEvents.length),
+      };
+      const result = await tryFetchCustomFeed(config, companionAvailable);
+      if (result.ok) {
+        const normalizedEvents = result.events.map(event => ({
+          ...event,
+          theme: existingEvents[0]?.theme ?? sampleTheme,
+          kind: existingEvents[0]?.kind ?? event.kind,
+          locations: event.locations.length ? event.locations : (existingEvents[0]?.locations ?? []),
+          tags: sampleTheme === 'security' && !(event.tags?.some(tag => tag.toLowerCase() === 'security'))
+            ? [...(event.tags ?? []), 'security']
+            : event.tags,
+        }));
+        const patchedSource: SourceStatus = {
+          ...source,
+          status: 'ok',
+          error: null,
+          fetchedAt: result.source.fetchedAt,
+          attemptedAt: new Date().toISOString(),
+          count: normalizedEvents.length,
+        };
+        setPinnedEvent(current => current ?? selectedRef.current);
+        setSessionOverrides(current => new Map(current).set(source.id, { source: patchedSource, events: normalizedEvents }));
+        setRetryFeedback(current => new Map(current).set(source.id, { kind: 'ok' }));
+      } else {
+        setRetryFeedback(current => new Map(current).set(source.id, {
+          kind: result.corsBlocked ? 'cors' : 'error',
+          message: result.message,
+        }));
+      }
+    } finally {
+      setBuiltinRetrying(current => {
+        const next = new Set(current);
+        next.delete(source.id);
+        return next;
+      });
+    }
+  }, [activeSnapshot.events, builtinRetrying, companionAvailable, customSourceIds, feedRefresh]);
+
+  const retryingIds = useMemo(() => {
+    const merged = new Set(feedRefresh.refreshing);
+    for (const id of builtinRetrying) merged.add(id);
+    return merged;
+  }, [builtinRetrying, feedRefresh.refreshing]);
+
   const changeScope = (next: Board, track = techTrack) => {
     const applicable = new Set(activeSnapshot.events.filter(event => matchesScope(event, next, track)).map(event => event.sourceId));
     setBoard(next); setTechTrack(track); setEventGroup(null);
-    if (next !== board) setThemeFilter(current => current && next !== 'security' && matchesBoard({ theme: current, tags: undefined }, next) ? current : null);
+    if (next !== board) setThemeFilter(current => current && matchesBoard({ theme: current, tags: undefined }, next) ? current : null);
     setTagFilter(null);
 
     if (next === 'tech' && board !== 'tech') openRail();
@@ -1127,6 +1246,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     }
   } : undefined;
 
+  const spinPaused = autoRotate && !reducedMotion && (layout !== 'globe' || Boolean(selectedEvent || anchoredRegion || scenePaused));
   const sceneEffects = <div className="scene-effects" inert={chromeHidden} role="group" aria-label={t.scene.effectsGroup}>
     <button ref={pulseButton} type="button" className="icon-button scene-pulse" aria-label={t.scene.pulse} aria-pressed={pulseActive}
       data-tooltip={pulseActive ? t.scene.disablePulseTip : t.scene.enablePulseTip} onClick={() => {
@@ -1142,11 +1262,20 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <AnimatedIcon name="quality" />
     </button>
     <button type="button" className="icon-button" aria-label={t.scene.motion} aria-pressed={!reducedMotion}
-      data-tooltip={reducedMotion ? t.scene.enableMotionTip : t.scene.reduceMotionTip} onClick={() => setReducedMotion(value => !value)}>
+      data-tooltip={reducedMotion ? t.scene.enableMotionTip : t.scene.reduceMotionTip} onClick={() => setReducedMotion(value => {
+        const next = !value;
+        if (next) setAutoRotate(false);
+        return next;
+      })}>
       <AnimatedIcon name="motion" />
     </button>
     <button type="button" className="icon-button" aria-label={t.scene.spin} aria-pressed={autoRotate}
-      data-tooltip={autoRotate ? t.scene.stopSpinTip : t.scene.startSpinTip} onClick={() => setAutoRotate(value => !value)}>
+      data-spin-paused={spinPaused ? 'true' : undefined}
+      data-tooltip={spinPaused ? t.scene.spinPausedTip : autoRotate ? t.scene.stopSpinTip : t.scene.startSpinTip} onClick={() => setAutoRotate(value => {
+        const next = !value;
+        if (next) setReducedMotion(false);
+        return next;
+      })}>
       <AnimatedIcon name="spin" />
     </button>
   </div>;
@@ -1162,14 +1291,13 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         <nav className="board-nav" aria-label={t.chrome.boardNav}>{(['all', 'finance', 'tech', 'security'] as const).map(id => <button type="button" key={id} className={board === id ? 'active' : ''} aria-pressed={board === id} data-tooltip={t.chrome.boardTips[id]} onClick={() => changeScope(id)}>{t.chrome.boards[id]}</button>)}</nav>
       </div>
 
-      {!mobileViewport && <RegionAnchor className="region-anchor--divider" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
       <div className="topbar-tools">
         <button type="button" className="icon-button observe-trigger" data-letter={unreadKind} aria-label={`${observatoryCopy[locale].title} · ${mailLabel} ${unreadCount}`} data-tooltip={unreadKind ? mailLabel : observatoryCopy[locale].find} onClick={() => setObserving('find')}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="11" ry="3.6" transform="rotate(-35 12 12)"/><circle cx="19" cy="5" r="1.7" fill="currentColor"/></svg>
           <span>{observatoryCopy[locale].title}</span>{unreadKind && <b aria-hidden="true">{unreadKind === 'update' ? '!' : '•'}</b>}
         </button>
         <button ref={searchToggle} type="button" className="icon-button search-toggle" aria-label={t.chrome.search} aria-expanded={searchOpen} data-tooltip={t.chrome.searchTip} onClick={() => searchOpen ? closeSearch() : setSearchOpen(true)}><AnimatedIcon name="search" /></button>
-        <button type="button" className="icon-button sources-trigger" aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => setSourcesOpen(true)}><AnimatedIcon name="layers" /></button>
+        <button type="button" className="icon-button sources-trigger" data-has-errors={failedSourceCount > 0 ? 'true' : undefined} aria-label={t.chrome.sources} data-tooltip={t.chrome.sources} onClick={() => openSourcesModal('all')}><AnimatedIcon name="layers" /></button>
         <button ref={helpTrigger} type="button" className="icon-button help-trigger" aria-label={t.chrome.help} data-tooltip={t.chrome.help} onClick={() => setHelpOpen(true)}><AnimatedIcon name="info" /></button>
         <LanguageHub
           locale={locale}
@@ -1180,6 +1308,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           onContentLangChange={setContentLang}
         />
       </div>
+      {!mobileViewport && <RegionAnchor className="region-anchor--divider" locale={locale} selected={anchoredRegion} scope={areaScope} onSelect={changeAnchor} onBrowse={browseArea} onExit={exitArea} />}
     </header>
 
     <div className="edition" data-edge-chrome="left" inert={chromeHidden}><span>{t.chrome.edition}</span><time dateTime={activeSnapshot.generatedAt}>{snapshotDay.toUpperCase()} <i>/</i> UTC</time></div>
@@ -1264,7 +1393,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
               {hasReleaseHistory && activePeriod !== 'all' && <button type="button" onClick={() => { changePeriod('all'); rangeSelect.current?.focus({ preventScroll: true }); }}>{t.rail.releaseHistoryAction}<AnimatedIcon name="arrow" size={14} /></button>}
             </div> : railEvents.length === 0 && <div className="empty-state"><AnimatedIcon name="search" size={26} /><h3>{t.rail.emptyTitle}</h3><p>{t.rail.emptyBody[0]}<br />{t.rail.emptyBody[1]}</p><button type="button" data-tooltip={t.rail.emptyTip} onClick={() => { setQuery(''); setSourceFilter(new Set<string>()); setThemeFilter(null); setReadingFilter('all'); changePeriod('all'); }}>{board === 'tech' ? t.rail.emptyTrackAction : t.rail.emptyAction}</button></div>}
           </div>
-          <button type="button" className="rail-foot" data-tooltip={t.rail.footTip} onClick={() => setSourcesOpen(true)}><span>{t.rail.foot(sourceOk, activeSnapshot.sources.length)}</span><AnimatedIcon name="arrow" size={15} /></button>
+          <button type="button" className="rail-foot" data-has-errors={failedSourceCount > 0 ? 'true' : undefined} data-tooltip={t.rail.footTip} onClick={() => openSourcesModal(failedSourceCount > 0 ? 'failed' : 'all')}><span>{t.rail.foot(sourceOk, activeSnapshot.sources.length)}{failedSourceCount > 0 && <em className="rail-foot-error">{t.sources.failedBadge(failedSourceCount)}</em>}</span><AnimatedIcon name="arrow" size={15} /></button>
         </div>
       </aside>
     </div>
@@ -1273,10 +1402,46 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       filteredOut={!filtered.some(event => event.id === selectedEvent.id)} retainedAt={selectedSource?.status === 'error' ? selectedSource.fetchedAt : undefined}
       isRead={readIds.has(selectedEvent.id)} isStarred={starredIds.has(selectedEvent.id)} locale={locale} contentLang={contentLang}
       shareUrl={buildShareUrl(window.location.href, viewState)}
+      relatedEvents={selectedRelatedEvents}
+      onSelectEvent={selectEvent}
       onClose={() => { setSelectedId(null); setPinnedEvent(null); }}
       onStar={() => starEvent(selectedEvent.id)}
       onMarkUnread={() => updateReading(state => markUnread(state, selectedEvent.id))}
     />}
+    {canHoverGlobeMarkers && hoveredMarker && (
+      <OrbitalPreview
+        payload={hoveredMarker}
+        eventsById={eventMap}
+        locale={locale}
+        contentLang={contentLang}
+        reducedMotion={reducedMotion}
+        readerOpen={Boolean(selectedEvent)}
+        railOpen={railOpen}
+        onPickEvent={id => {
+          clearHoverPreview();
+          selectEvent(id);
+        }}
+        onOpenGroup={(_id, groupIds) => {
+          clearHoverPreview();
+          setSelectedId(null);
+          setPinnedEvent(null);
+          setEventGroup({ kind: 'place', ids: groupIds });
+          openRail();
+        }}
+        onEnterPreview={() => {
+          pointerInPreviewRef.current = true;
+          window.clearTimeout(hoverCloseTimerRef.current);
+        }}
+        onLeavePreview={() => {
+          pointerInPreviewRef.current = false;
+          window.clearTimeout(hoverCloseTimerRef.current);
+          hoverCloseTimerRef.current = window.setTimeout(() => {
+            if (!pointerInPreviewRef.current) setHoveredMarker(null);
+          }, 260);
+        }}
+        registerPositionUpdater={registerHoverPositionUpdater}
+      />
+    )}
 
     <div className="bottom-interface" data-edge-chrome="bottom" inert={chromeHidden}>
       <div className="theme-legend" role="group" aria-label={t.themeFilter.aria}>{(Object.keys(themes) as ThemeId[]).map(id => {
@@ -1299,11 +1464,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <div className="footnote-meta">
         <a className="source-repo-link" href={OPEN_SOURCE_REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={t.footer.sourceCode} data-tooltip={t.footer.sourceCode}><AnimatedIcon name="github" size={16} /></a>
         <span className="snapshot-badge" data-tooltip={t.chrome.snapshotBadgeTip}><i />{t.chrome.snapshotBadge}</span>
-        <button type="button" data-tooltip={t.footer.sourcesTip} onClick={() => setSourcesOpen(true)}>{t.footer.snapshot} {formatLocaleDate(activeSnapshot.generatedAt, locale, true)} UTC <span>↗</span></button>
+        {failedSourceCount > 0 && <button type="button" className="footnote-error-pill" onClick={() => openSourcesModal('failed')}>{t.sources.failedBadge(failedSourceCount)}</button>}
+        <button type="button" data-tooltip={t.footer.sourcesTip} onClick={() => openSourcesModal('all')}>{t.footer.snapshot} {formatLocaleDate(activeSnapshot.generatedAt, locale, true)} UTC <span>↗</span></button>
       </div>
     </footer>
 
-    {!hasBlockingOverlay && !sceneError && (
+    {canAutoSubdueChrome && !sceneError && (
       <button
         ref={chromeBookmark}
         type="button"
@@ -1318,7 +1484,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </button>
     )}
     <div className="gesture-hint" data-edge-chrome="bottom" inert={chromeHidden}><span>{t.gesture.drag}</span><i />{t.gesture.zoom}<i />{t.gesture.click}</div>
-    {!onboardingDismissed && !sceneError && sceneReady && layout === 'globe' && !hasBlockingOverlay && qualityNotice === 'hidden' && !(placeCount === 0 && filtered.length > 0) && (
+    {!onboardingDismissed && !sceneError && sceneReady && layout === 'globe' && canAutoSubdueChrome && qualityNotice === 'hidden' && !(placeCount === 0 && filtered.length > 0) && (
       <div className="onboarding-pill" data-edge-chrome={mobileViewport ? 'left' : 'top'} inert={chromeHidden} role="region" aria-label={t.onboarding.text}>
         <span className="onboarding-dot" aria-hidden="true" />
         <span className="onboarding-text">{t.onboarding.text}</span>
@@ -1342,33 +1508,23 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
     {searchOpen && <section className="search-panel" role="search" aria-label={t.search.aria}><AnimatedIcon name="search" /><input ref={searchInput} aria-label={t.search.inputAria} placeholder={t.search.placeholder} value={query} onChange={e => { setQuery(e.target.value); setEventGroup(null); openRail(); }} /><kbd>/</kbd>{(query || eventGroup) && <button type="button" className="clear-filter" data-tooltip={t.search.clearTip} onClick={() => { setQuery(''); setEventGroup(null); }}>{t.search.clear}</button>}<button type="button" className="icon-button" aria-label={t.search.close} data-tooltip={t.search.closeTip} onClick={closeSearch}><AnimatedIcon name="close" /></button></section>}
 
-    {sourcesOpen && <Modal title={t.sources.title} locale={locale} className="modal--sources" onClose={() => setSourcesOpen(false)}>
-      <p className="modal-lede">{t.sources.lede}</p>
-      <dl className="data-edition">
-        <div><dt>{t.sources.snapshotUtc}</dt><dd><time dateTime={activeSnapshot.generatedAt}>{formatUtcStamp(activeSnapshot.generatedAt, locale, true)}</time></dd></div>
-        <div><dt>{t.sources.refreshScheduleLabel}</dt><dd>{t.sources.refreshScheduleValue}</dd></div>
-        <div><dt>{t.sources.totalDispatches}</dt><dd>{activeSnapshot.events.length.toLocaleString(locale)}</dd></div>
-        <div><dt>{t.sources.healthySources}</dt><dd>{sourceOk.toLocaleString(locale)}</dd></div>
-      </dl>
-      <div className="studio-actions"><button type="button" className="subtle-button" data-tooltip={t.chrome.addSourceTip} onClick={() => { setSourcesOpen(false); setObserving('manage'); }}>{t.chrome.addSource}</button></div>
-      <div className="source-catalog">{activeSnapshot.sources.map(source => {
-        const rights = sourceRights(source.rights, locale);
-        return <section key={source.id}>
-          <div className="catalog-top"><h3>{providerLabel(source.name, locale)}</h3><span className={source.status === 'ok' ? 'status-ok' : 'status-error'}>{source.status === 'ok' ? t.sources.count(source.count) : source.count ? t.sources.retained(source.count) : t.sources.failed}</span></div>
-          <p lang={locale !== 'zh-CN' && containsCjk(rights) ? 'zh-CN' : undefined}>{rights}</p>{source.error && <p className="source-error" lang={locale !== 'zh-CN' && containsCjk(source.error) ? 'zh-CN' : undefined}>{source.error} · {t.sources.errorSuffix}</p>}
-          <small>{source.count ? t.sources.lastFetch(formatUtcStamp(source.fetchedAt, locale)) : t.sources.noFetch}<br />{source.attemptedAt ? t.sources.attempted(formatUtcStamp(source.attemptedAt, locale)) : t.sources.noAttempt}</small>
-          <div className="catalog-links"><a href={source.url} target="_blank" rel="noopener noreferrer">{t.sources.sourceLink}</a><a href={source.policyUrl} target="_blank" rel="noopener noreferrer">{t.sources.policyLink}</a></div>
-        </section>;
-      })}</div>
-      <details className="content-license"><summary>{t.sources.gemmaSummary}</summary><p lang="zh-CN">{gemmaLicense.source} · {gemmaLicense.modifications}</p><a href={gemmaLicense.sourceUrl} target="_blank" rel="noopener noreferrer">{t.sources.gemmaSource}</a><pre lang="en">{gemmaLicense.text}</pre></details>
-      {process.env.NODE_ENV === 'development' && <details className="snapshot-debug">
-        <summary>{t.snapshotDebug.title}</summary>
-        <p>{t.snapshotDebug.description}</p>
-        <button type="button" className="primary-button" onClick={() => fileInput.current?.click()}><AnimatedIcon name="import" size={16} />{t.snapshotDebug.action}</button>
-        <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importSnapshot} aria-label={t.snapshotDebug.fileInput} />
-      </details>}
-      <p className="modal-legal">{t.sources.legal}</p>
-    </Modal>}
+    {sourcesOpen && <SourcesModal
+      locale={locale}
+      activeSnapshot={activeSnapshot}
+      sourceOk={sourceOk}
+      initialFilter={sourcesFilter}
+      customSourceIds={customSourceIds}
+      companionAvailable={companionAvailable}
+      retryingIds={retryingIds}
+      sessionRefreshedIds={sessionRefreshedIds}
+      retryFeedback={retryFeedback}
+      fileInput={fileInput}
+      onRetrySource={source => { void retrySource(source); }}
+      onAddSource={() => { setSourcesOpen(false); setObserving('manage'); }}
+      onImportSnapshot={process.env.NODE_ENV === 'development' ? importSnapshot : undefined}
+      onClose={() => setSourcesOpen(false)}
+      renderModal={({ title, className, onClose, children }) => <Modal title={title} locale={locale} className={className} onClose={onClose}>{children}</Modal>}
+    />}
     {observing && <Modal className="modal--observe" title={observatoryCopy[locale].title} locale={locale} onClose={() => setObserving(null)}>
       <Observatory locale={locale} contentLang={contentLang} snapshot={snapshot} custom={customState} companion={companionAvailable} refresh={feedRefresh}
         modelAvailable={modelAvailable} modelFailed={modelFailed} delivery={delivery}
@@ -1384,13 +1540,32 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     </Modal>}
     {helpOpen && <Modal title={t.help.title} locale={locale} onClose={() => setHelpOpen(false)}>
       <div className="help-grid">{t.help.items.map(item => <section key={item.index}><span>{item.index}</span><h3>{item.title}</h3><p>{item.body}</p></section>)}</div>
-      <div className="keyboard-guide"><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div>
+      <div className="keyboard-guide"><span><kbd>⌘K</kbd> {t.help.keyboard.command}</span><span><kbd>/</kbd> {t.help.keyboard.search}</span><span><kbd>Esc</kbd> {t.help.keyboard.escape}</span><span><kbd>Tab</kbd> {t.help.keyboard.tab}</span><span><kbd>k</kbd> / <kbd>j</kbd> {t.help.keyboard.dispatch}</span><span><kbd>s</kbd> {t.help.keyboard.star}</span></div>
       <div className="help-actions">
         <button type="button" className="subtle-button" onClick={() => { setHelpOpen(false); setOnboardingOpen(true); }}>{t.onboarding.reopenAction}</button>
         {waitlistTarget && /^https?:$/.test(window.location.protocol) && <a className="subtle-button" href={`./about/?lang=${locale}`} target="_blank" rel="noopener">{t.onboarding.aboutAction} ↗</a>}
       </div>
       <p className="modal-legal">{t.help.legal}</p>
     </Modal>}
+    {commandOpen && <CommandPalette
+      locale={locale}
+      contentLang={contentLang}
+      events={activeSnapshot.events}
+      layout={layout}
+      autoRotate={autoRotate}
+      onClose={() => setCommandOpen(false)}
+      onSelectEvent={selectEvent}
+      onSelectRegion={id => changeAnchor(ANCHOR_REGIONS.find(item => item.id === id) ?? null)}
+      onChangeBoard={next => changeScope(next)}
+      onChangeLayout={setLayout}
+      onToggleSpin={() => setAutoRotate(value => {
+        const next = !value;
+        if (next) setReducedMotion(false);
+        return next;
+      })}
+      onOpenSources={() => setSourcesOpen(true)}
+      onResetView={reset}
+    />}
     {onboardingOpen && <Modal title={t.onboarding.title} locale={locale} className="modal--onboarding" onClose={closeOnboarding}><OnboardingGuide locale={locale} onDone={closeOnboarding} /></Modal>}
     {qualityNotice !== 'hidden' && (
       <div

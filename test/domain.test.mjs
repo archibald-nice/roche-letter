@@ -46,12 +46,42 @@ test('rejects inconsistent source counts and invalid attempt timestamps', () => 
   assert.throws(() => validateSnapshot(badAttempt), /尝试时间无效/);
 });
 
-test('matches security board only for explicitly tagged events', async () => {
+test('matches security board for security theme or explicitly tagged events', async () => {
   const { matchesBoard } = await import('../src/domain.ts');
+  assert.equal(matchesBoard({ theme: 'security', tags: undefined }, 'security'), true);
   assert.equal(matchesBoard({ theme: 'ai', tags: ['security'] }, 'security'), true);
   assert.equal(matchesBoard({ theme: 'ai', tags: ['Security'] }, 'security'), true);
   assert.equal(matchesBoard({ theme: 'ai', tags: ['cybersecurity'] }, 'security'), false);
   assert.equal(matchesBoard({ theme: 'ai', tags: undefined }, 'security'), false);
+});
+
+test('validates optional SecurityMetadata and rejects malformed fields or unknown keys', () => {
+  const valid = snapshot();
+  valid.events[0].theme = 'security';
+  valid.events[0].security = {
+    type: 'vulnerability',
+    identifiers: ['CVE-2026-12345'],
+    severity: 'critical',
+    affectedProducts: ['ExampleOS'],
+    exploitedInWild: true,
+    evidenceLevel: 'official',
+  };
+  assert.doesNotThrow(() => validateSnapshot(valid));
+
+  for (const bad of [
+    null,
+    [],
+    { type: 'invalid', evidenceLevel: 'official' },
+    { type: 'advisory', evidenceLevel: 'rumor' },
+    { type: 'advisory', evidenceLevel: 'official', severity: 'extreme' },
+    { type: 'advisory', evidenceLevel: 'official', exploitedInWild: 'yes' },
+    { type: 'advisory', evidenceLevel: 'official', identifiers: Array(13).fill('CVE-2026-0001') },
+    { type: 'advisory', evidenceLevel: 'official', unknownField: true },
+  ]) {
+    const next = snapshot();
+    next.events[0].security = bad;
+    assert.throws(() => validateSnapshot(next), /安全元数据/);
+  }
 });
 
 test('accepts the expanded feed catalog and still rejects oversized snapshots', () => {

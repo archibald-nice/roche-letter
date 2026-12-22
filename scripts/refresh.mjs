@@ -110,7 +110,7 @@ function normalizeOverrides(raw) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const usage = '用法：npm run refresh [-- --source <信源 ID> --catalog <文件>]；查看信源：npm run sources:list';
+  const usage = '用法：npm run refresh [-- --source <信源 ID> --catalog <文件> --report <文件>]；查看信源：npm run sources:list';
   const options = new Map();
   if (args.length === 1 && args[0] === '--list') {
     console.log(SOURCE_DEFINITIONS.map(source => `${source.id}\t${source.name}\t${source.format}\t最多 ${source.maxEvents} 条`).join('\n'));
@@ -118,7 +118,7 @@ async function main() {
   }
   for (let i = 0; i < args.length; i += 2) {
     const [key, value] = [args[i], args[i + 1]];
-    if (!['--source', '--input', '--output', '--catalog'].includes(key) || !value || value.startsWith('-') || options.has(key)) throw new Error(usage);
+    if (!['--source', '--input', '--output', '--catalog', '--report'].includes(key) || !value || value.startsWith('-') || options.has(key)) throw new Error(usage);
     options.set(key, value);
   }
   if (options.has('--input') !== options.has('--output')) throw new Error('--input 和 --output 必须同时使用。');
@@ -166,7 +166,41 @@ async function main() {
     console.warn(`[refresh] ${definition.id}: 失败 ${result.status.error}${retained}`);
   }
 
+  const reportPath = options.has('--report') ? path.resolve(options.get('--report')) : null;
   if (succeeded === 0) {
+    if (reportPath) {
+      const reportSources = results.map(result => {
+        const prev = previousSource(usableOld, definitions.find(def => def.id === result.status.id));
+        const prevCount = prev?.events?.length ?? 0;
+        return {
+          id: result.status.id,
+          name: result.status.name,
+          status: result.status.status,
+          retained: prevCount > 0 && result.status.count > 0,
+          newlyFailed: prev?.status?.status !== 'error',
+          previousCount: prevCount,
+          count: result.status.count,
+          fetchedAt: result.status.fetchedAt,
+          attemptedAt: result.status.attemptedAt ?? attemptAt,
+          error: result.status.error,
+        };
+      });
+      await writeAtomic(reportPath, `${JSON.stringify({
+        schemaVersion: 1,
+        attemptedAt: attemptAt,
+        generatedAt: usableOld?.generatedAt ?? null,
+        allFailed: true,
+        summary: {
+          total: reportSources.length,
+          ok: 0,
+          failed: reportSources.length,
+          retained: reportSources.filter(item => item.retained).length,
+          newlyFailed: reportSources.filter(item => item.newlyFailed).length,
+          totalEvents: usableOld?.events?.length ?? 0,
+        },
+        sources: reportSources,
+      }, null, 2)}\n`);
+    }
     const failure = selected ? `所选信源 ${selected.id} 采集失败` : '全部信源采集失败';
     console.error(`[refresh] ${failure}；不覆盖现有快照，退出码 1。`);
     process.exitCode = 1;
@@ -216,6 +250,43 @@ async function main() {
 
   const editorialCount = events.filter(event => event.summaryMode === 'editorial').length;
   await writeAtomic(outputPath, serialized);
+  if (reportPath) {
+    const reportSources = results.map(result => {
+      const def = definitions.find(item => item.id === result.status.id);
+      const prev = previousSource(usableOld, def);
+      const prevCount = prev?.events?.length ?? 0;
+      const failed = result.status.status === 'error';
+      const count = events.filter(event => event.sourceId === result.status.id).length;
+      return {
+        id: result.status.id,
+        name: result.status.name,
+        status: result.status.status,
+        retained: failed && count > 0,
+        newlyFailed: failed && prev?.status?.status !== 'error',
+        previousCount: prevCount,
+        count,
+        fetchedAt: result.status.fetchedAt,
+        attemptedAt: result.status.attemptedAt ?? attemptAt,
+        error: result.status.error,
+      };
+    });
+    const failedCount = reportSources.filter(item => item.status === 'error').length;
+    await writeAtomic(reportPath, `${JSON.stringify({
+      schemaVersion: 1,
+      attemptedAt: attemptAt,
+      generatedAt: snapshot.generatedAt,
+      allFailed: false,
+      summary: {
+        total: reportSources.length,
+        ok: reportSources.length - failedCount,
+        failed: failedCount,
+        retained: reportSources.filter(item => item.retained).length,
+        newlyFailed: reportSources.filter(item => item.newlyFailed).length,
+        totalEvents: events.length,
+      },
+      sources: reportSources,
+    }, null, 2)}\n`);
+  }
   console.log(`[refresh] 写入 ${path.relative(root, outputPath)}：${events.length} 条事件，${editorialCount} 条编辑摘要；本次 ${succeeded}/${definitions.length} 个信源成功。`);
 }
 

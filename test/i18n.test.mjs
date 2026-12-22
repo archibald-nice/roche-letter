@@ -170,3 +170,37 @@ test('content language storage is safe in Node and defaults to Original', () => 
   assert.doesNotThrow(() => storeContentLang('en'));
   assert.equal(getStoredContentLang(), 'original');
 });
+
+test('all 5 locales share identical message schema, arity, and security theme/kind labels', () => {
+  function compareShape(base, candidate, path, locale) {
+    assert.equal(typeof candidate, typeof base, `Type mismatch at ${locale}.${path}`);
+    if (typeof base === 'string') {
+      assert.ok(candidate.length > 0, `Empty string at ${locale}.${path}`);
+      return;
+    }
+    if (typeof base === 'function') {
+      assert.equal(candidate.length, base.length, `Arity mismatch at ${locale}.${path}`);
+      return;
+    }
+    if (Array.isArray(base)) {
+      assert.ok(Array.isArray(candidate), `Expected array at ${locale}.${path}`);
+      assert.equal(candidate.length, base.length, `Array length mismatch at ${locale}.${path}`);
+      base.forEach((item, index) => compareShape(item, candidate[index], `${path}[${index}]`, locale));
+      return;
+    }
+    if (base && typeof base === 'object') {
+      const baseKeys = Object.keys(base).sort();
+      const candKeys = Object.keys(candidate).sort();
+      assert.deepEqual(candKeys, baseKeys, `Key mismatch at ${locale}.${path}`);
+      for (const key of baseKeys) {
+        compareShape(base[key], candidate[key], path ? `${path}.${key}` : key, locale);
+      }
+    }
+  }
+
+  for (const locale of SUPPORTED_LOCALES) {
+    assert.ok(themeLabel('security', locale).length > 0);
+    assert.ok(kindLabel('安全公告', locale).length > 0);
+    if (locale !== 'zh-CN') compareShape(messages['zh-CN'], messages[locale], '', locale);
+  }
+});

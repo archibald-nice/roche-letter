@@ -165,7 +165,7 @@ npm test
 1. 在 GitHub 点击 **Use this template**（或 Fork 本仓库）。
 2. 自定义 [`scripts/sources.json`](scripts/sources.json)，或以 [`presets/public-demo.sources.json`](presets/public-demo.sources.json)（可公开再分发的默认目录）为起点；[`presets/personal-global.sources.json`](presets/personal-global.sources.json) 仅用于个人本地阅读，请勿公开部署。
 3. 在仓库开启 **Settings → Pages → Build and deployment → GitHub Actions**。
-4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、**每日两次**（`13:23` 与 `22:23 UTC`）刷新快照（上游失败时自动保留上一份有效快照），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。
+4. [`update-pages.yml`](.github/workflows/update-pages.yml) 会自动执行类型检查与测试、后台定时刷新快照（实际新鲜度以页面显示的最近成功采集时间为准；上游失败时自动保留上一份有效快照并在 CI 中发出 warning），并将 `dist/index.html` 与 [`llms.txt`](llms.txt) 发布到你的 GitHub Pages 地址。
 
 只有洛希来信官方 Pages 演示版显示云端候补入口。下载的离线版、默认 `npm run build` 产物以及使用默认 Pages 工作流的 Fork 均不显示。官方工作流使用 `--official-demo`，从 GitHub Actions 配置读取 Web3Forms 公开表单标识。分发离线版请使用默认构建，不要使用演示站的 HTML。参见 [Web3Forms 隐私政策](https://web3forms.com/privacy)。
 

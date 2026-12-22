@@ -6,25 +6,16 @@ import { parseBcbCopom, parseJapanStatBulletin, parseStatcanDaily } from './glob
 import { parseCityStatistics } from './city-statistics.mjs';
 import { deepinReleaseRecords, parseEngineeringChangelog } from './regional-tech.mjs';
 import { resolveEntityLocations } from '../src/entityResolver.ts';
+import { cleanText, clipText } from '../src/feed-core/text.ts';
+import { parseDateValue } from '../src/feed-core/dates.ts';
+import { canonicalizeUrl } from '../src/feed-core/url.ts';
 import { createUsgsI18n } from './usgs-i18n.mjs';
+
+export { cleanText, clipText, canonicalizeUrl, parseDateValue };
 
 const USER_AGENT = 'GlobalNewsMap/0.1 (personal offline reader)';
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 30_000;
-
-const TRACKING_PARAMS = new Set([
-  'fbclid',
-  'gclid',
-  'dclid',
-  'mc_cid',
-  'mc_eid',
-  '_hsenc',
-  '_hsmi',
-  'igshid',
-  'ref_src',
-  'ref_url',
-  'cmpid',
-]);
 
 const XML = new XMLParser({
   ignoreAttributes: false,
@@ -62,100 +53,6 @@ const ESA_FACILITIES = [
   { pattern: /\besrin\b|frascati/i, label: '欧洲空间地球观测中心（弗拉斯卡蒂）', lat: 41.827, lon: 12.673 },
   { pattern: /\besac\b|villafranca/i, label: '欧洲空间天文学中心（马德里）', lat: 40.444, lon: -3.953 },
 ];
-
-export function cleanText(value) {
-  if (value === null || value === undefined) return '';
-  let text;
-  if (typeof value === 'string') text = value;
-  else if (typeof value === 'number') text = String(value);
-  else if (typeof value === 'object' && '#text' in value) text = String(value['#text'] ?? '');
-  else return '';
-  text = decodeEntities(text)
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<\/?[a-z][a-z0-9:-]*(?:\s[^<>]*)?\/?>/gi, ' ')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return text;
-}
-
-function decodeEntities(text) {
-  const named = {
-    amp: '&',
-    lt: '<',
-    gt: '>',
-    quot: '"',
-    apos: "'",
-    nbsp: ' ',
-    ndash: '–',
-    mdash: '—',
-    lsquo: '‘',
-    rsquo: '’',
-    ldquo: '“',
-    rdquo: '”',
-    hellip: '…',
-    middot: '·',
-    bull: '•',
-    euro: '€',
-    pound: '£',
-    copy: '©',
-    reg: '®',
-    trade: '™',
-  };
-  return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => safeCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => safeCodePoint(Number.parseInt(dec, 10)))
-    .replace(/&([a-z][a-z0-9]+);/gi, (match, name) => named[name.toLowerCase()] ?? match);
-}
-
-function safeCodePoint(code) {
-  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return '';
-  try {
-    return String.fromCodePoint(code);
-  } catch {
-    return '';
-  }
-}
-
-export function clipText(value, limit) {
-  const text = cleanText(value);
-  if (text.length <= limit) return text;
-  const cut = text.slice(0, limit);
-  const space = cut.lastIndexOf(' ');
-  return `${(space > limit * 0.7 ? cut.slice(0, space) : cut).trimEnd()}…`;
-}
-
-export function canonicalizeUrl(raw, baseUrl) {
-  if (typeof raw !== 'string' || !raw.trim()) return null;
-  let parsed;
-  try {
-    parsed = new URL(raw.trim(), baseUrl);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol === 'http:') parsed.protocol = 'https:';
-  if (parsed.protocol !== 'https:') return null;
-  if (parsed.username || parsed.password) return null;
-  if (parsed.href.length > 2048) return null;
-  parsed.hash = '';
-  for (const key of [...parsed.searchParams.keys()]) {
-    const lower = key.toLowerCase();
-    if (TRACKING_PARAMS.has(lower) || lower.startsWith('utm_')) parsed.searchParams.delete(key);
-  }
-  parsed.searchParams.sort();
-  return parsed.href;
-}
-
-export function parseDateValue(value) {
-  const text = cleanText(value);
-  if (!text) return null;
-  const timestamp = Date.parse(text);
-  if (!Number.isFinite(timestamp)) return null;
-  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : new Date(timestamp).toISOString();
-}
 
 export function stableEventId(sourceId, guid, url) {
   const basis = guid
@@ -477,8 +374,42 @@ function arxivFacts(item) {
   return facts.slice(0, 3);
 }
 
+const SECURITY_ID_PATTERN = /\b(?:CVE-\d{4}-\d{4,7}|DSA-\d{3,6}-\d+|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})\b/gi;
+
+export function extractSecurityMetadata(item, definition) {
+  const text = `${item.title ?? ''} ${item.summary ?? ''}`;
+  const seen = new Set();
+  const identifiers = [];
+  for (const match of text.matchAll(SECURITY_ID_PATTERN)) {
+    const id = match[0].toUpperCase();
+    if (!seen.has(id)) {
+      seen.add(id);
+      identifiers.push(id);
+      if (identifiers.length >= 8) break;
+    }
+  }
+  const isResearch = definition.kind === '研究预印本';
+  const titleText = String(item.title ?? '');
+  const type = isResearch
+    ? 'research'
+    : (identifiers.length > 0 || /\b(?:vulnerabilit(?:y|ies)|cve-|kev|exploit(?:ed|ation)?|zero-day)\b/i.test(titleText) ? 'vulnerability' : 'advisory');
+  const metadata = {
+    type,
+    evidenceLevel: isResearch ? 'research' : 'official',
+  };
+  if (identifiers.length > 0) metadata.identifiers = identifiers;
+  if (/\b(?:known exploited vulnerabilit(?:y|ies)|active exploitation|actively exploited)\b/i.test(titleText)) {
+    metadata.exploitedInWild = true;
+  }
+  if (/\bcritical vulnerabilit(?:y|ies)\b/i.test(titleText)) {
+    metadata.severity = 'critical';
+  }
+  return metadata;
+}
+
 export function feedItemsToEvents(items, definition) {
   const tags = normalizeDefinitionTags(definition.tags);
+  const isSecurity = definition.theme === 'security' || tags.some(tag => tag.toLowerCase() === 'security');
   return items.slice(0, definition.maxEvents ?? 20).map(item => {
     const summary = normalizeFeedSummary(item, definition);
     const geoLocations = item.geo
@@ -518,11 +449,12 @@ export function feedItemsToEvents(items, definition) {
           publishedAt: item.publishedAt,
         },
       ],
-      facts: definition.id === 'arxiv' ? arxivFacts(item) : feedFacts({ ...item, summary }, definition),
+      facts: (definition.id === 'arxiv' || definition.id === 'arxiv-security') ? arxivFacts(item) : feedFacts({ ...item, summary }, definition),
       sourceId: definition.id,
       summaryMode: summary ? 'source' : 'metadata',
     };
     if (tags.length) event.tags = tags;
+    if (isSecurity) event.security = extractSecurityMetadata(item, definition);
     return event;
   });
 }

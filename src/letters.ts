@@ -34,7 +34,7 @@ const MAX_WATCHES = 100;
 const MAX_DISCOVERED = 1000;
 const MAX_STORAGE = 2_000_000;
 const DISCOVERY_INTERVAL = 24 * 60 * 60 * 1000;
-const themes: Record<string, true> = { ai: true, space: true, earth: true, economy: true };
+const themes: Record<string, true> = { ai: true, space: true, earth: true, economy: true, security: true };
 const normalized = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
 export function emptyLetters(): LetterState {

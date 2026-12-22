@@ -1,6 +1,18 @@
 export type Board = 'all' | 'finance' | 'tech' | 'security';
 export type Layout = 'globe' | 'themes';
-export type ThemeId = 'earth' | 'economy' | 'ai' | 'space';
+export type ThemeId = 'earth' | 'economy' | 'ai' | 'space' | 'security';
+export type SecurityEventType = 'vulnerability' | 'incident' | 'supply-chain' | 'cloud-iam' | 'advisory' | 'research';
+export type SecuritySeverity = 'critical' | 'high' | 'medium' | 'low' | 'unknown';
+export type SecurityEvidenceLevel = 'official' | 'research' | 'reported';
+
+export interface SecurityMetadata {
+  type: SecurityEventType;
+  identifiers?: string[];
+  severity?: SecuritySeverity;
+  affectedProducts?: string[];
+  exploitedInWild?: boolean | null;
+  evidenceLevel: SecurityEvidenceLevel;
+}
 export type SupportedLocale = 'zh-CN' | 'en' | 'ja' | 'es' | 'de';
 export type ContentLanguageMode = 'original' | 'native' | 'en';
 
@@ -44,6 +56,7 @@ export interface NewsEvent {
   summaryMode: 'editorial' | 'source' | 'metadata' | 'ai';
   i18n?: Partial<Record<SupportedLocale, LocalizedEventContent>>;
   tags?: string[];
+  security?: SecurityMetadata;
 }
 
 export interface SourceStatus {
@@ -79,6 +92,14 @@ export interface SceneState {
   paused?: boolean;
 }
 
+export interface HoveredMarkerPayload {
+  key: string;
+  eventIds: string[];
+  x: number;
+  y: number;
+  isUnlocated?: boolean;
+}
+
 export interface SceneOptions {
   canvas: HTMLCanvasElement;
   overlay: HTMLDivElement;
@@ -88,6 +109,8 @@ export interface SceneOptions {
   onZoomChange?: (zoomTarget: number) => void;
   onViewReset?: () => void;
   onSlowInteraction?: () => void;
+  onMarkerHover?: (payload: HoveredMarkerPayload | null) => void;
+  onMarkerHoverPosition?: (x: number, y: number) => void;
 }
 
 export const themes: Record<ThemeId, { color: string }> = {
@@ -95,13 +118,25 @@ export const themes: Record<ThemeId, { color: string }> = {
   economy: { color: '#a4cabb' },
   ai: { color: '#b5b2ec' },
   space: { color: '#8cb8db' },
+  security: { color: '#e28b79' },
 };
 
 export function matchesBoard(event: Pick<NewsEvent, 'theme' | 'tags'>, board: Board): boolean {
   if (board === 'all') return true;
   if (board === 'finance') return event.theme === 'economy';
   if (board === 'tech') return event.theme === 'ai' || event.theme === 'space';
-  return event.tags?.some(tag => tag.toLowerCase() === 'security') ?? false;
+  return event.theme === 'security' || (event.tags?.some(tag => tag.toLowerCase() === 'security') ?? false);
+}
+
+const EMBODIED_TAG_SET = new Set(['embodied', 'robotics', 'humanoid', 'vla']);
+const EMBODIED_TEXT_RE = /\b(?:embodied ai|humanoid robot(?:s|ics)?|robotics?|vision-language-action|vla model|locomotion|manipulation policy|dexterous hand)\b|具身智能|人形机器人|机器人(?:操作|控制|基础模型)/i;
+
+export function isEmbodiedEvent(
+  event: Pick<NewsEvent, 'title' | 'titleOriginal' | 'summary' | 'tags' | 'kind'>,
+): boolean {
+  if (event.tags?.some(tag => EMBODIED_TAG_SET.has(tag.toLowerCase()))) return true;
+  const hay = `${event.title} ${event.titleOriginal} ${event.summary} ${event.kind}`;
+  return EMBODIED_TEXT_RE.test(hay);
 }
 
 export function normalizeTag(value: string): string {
@@ -140,6 +175,36 @@ function validateLocalizedContent(value: unknown): void {
   }
 }
 
+const securityEventTypes = new Set<string>(['vulnerability', 'incident', 'supply-chain', 'cloud-iam', 'advisory', 'research']);
+const securitySeverities = new Set<string>(['critical', 'high', 'medium', 'low', 'unknown']);
+const securityEvidenceLevels = new Set<string>(['official', 'research', 'reported']);
+const securityMetaKeys = new Set<string>(['type', 'identifiers', 'severity', 'affectedProducts', 'exploitedInWild', 'evidenceLevel']);
+
+function validateSecurityMetadata(value: unknown): void {
+  if (!isPlainObject(value)) throw new Error('事件安全元数据必须为对象。');
+  for (const key of Object.keys(value)) {
+    if (!securityMetaKeys.has(key)) throw new Error('事件安全元数据包含不支持的字段。');
+  }
+  if (typeof value.type !== 'string' || !securityEventTypes.has(value.type)) {
+    throw new Error('事件安全元数据 type 无效。');
+  }
+  if (typeof value.evidenceLevel !== 'string' || !securityEvidenceLevels.has(value.evidenceLevel)) {
+    throw new Error('事件安全元数据 evidenceLevel 无效。');
+  }
+  if (value.identifiers !== undefined && (!Array.isArray(value.identifiers) || value.identifiers.length > 12 || !value.identifiers.every(id => typeof id === 'string' && id.trim().length > 0 && id.length <= 64))) {
+    throw new Error('事件安全元数据 identifiers 格式无效。');
+  }
+  if (value.severity !== undefined && (typeof value.severity !== 'string' || !securitySeverities.has(value.severity))) {
+    throw new Error('事件安全元数据 severity 无效。');
+  }
+  if (value.affectedProducts !== undefined && (!Array.isArray(value.affectedProducts) || value.affectedProducts.length > 12 || !value.affectedProducts.every(item => typeof item === 'string' && item.trim().length > 0 && item.length <= 80))) {
+    throw new Error('事件安全元数据 affectedProducts 格式无效。');
+  }
+  if (value.exploitedInWild !== undefined && value.exploitedInWild !== null && typeof value.exploitedInWild !== 'boolean') {
+    throw new Error('事件安全元数据 exploitedInWild 无效。');
+  }
+}
+
 export function validateSnapshot(input: unknown): Snapshot {
   if (!input || typeof input !== 'object') throw new Error('不是有效的数据快照。');
   const s = input as Partial<Snapshot>;
@@ -151,6 +216,7 @@ export function validateSnapshot(input: unknown): Snapshot {
   for (const e of s.events) {
     if (!e || typeof e.id !== 'string' || !e.id || ids.has(e.id) || typeof e.title !== 'string' || typeof e.titleOriginal !== 'string' || typeof e.summary !== 'string' || typeof e.theme !== 'string' || !Object.hasOwn(themes, e.theme) || typeof e.kind !== 'string' || typeof e.sourceId !== 'string' || typeof e.publishedAt !== 'string' || !Number.isFinite(Date.parse(e.publishedAt)) || !(e.occurredAt === null || (typeof e.occurredAt === 'string' && Number.isFinite(Date.parse(e.occurredAt)))) || !['editorial','source','metadata','ai'].includes(e.summaryMode) || !Array.isArray(e.locations) || !Array.isArray(e.sources) || e.sources.length === 0 || !Array.isArray(e.facts) || !e.facts.every((f: unknown) => typeof f === 'string')) throw new Error('事件字段不完整、时间无效或 ID 重复。');
     if (e.tags !== undefined && (!Array.isArray(e.tags) || e.tags.length > 12 || !e.tags.every((tag: unknown) => typeof tag === 'string' && tag.trim().length > 0 && tag.length <= 40))) throw new Error('事件标签格式无效。');
+    if (e.security !== undefined) validateSecurityMetadata(e.security);
     if (e.i18n !== undefined) validateLocalizedContent(e.i18n);
     ids.add(e.id);
     for (const g of e.locations) {

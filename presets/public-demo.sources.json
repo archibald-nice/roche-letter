@@ -716,5 +716,97 @@
       "lon": 120.16142,
       "evidence": "蚂蚁集团开源办公室列出 Ant Design 为其项目（https://opensource.antgroup.com/），官方办公地点页列杭州总部（https://www.antgroup.com/about/our-offices）。此点不代表贡献者或发布活动所在地。"
     }
+  },
+  {
+    "id": "cisa-advisories",
+    "name": "CISA · 网络安全公告",
+    "shortName": "CISA",
+    "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+    "policyUrl": "https://www.cisa.gov/terms-use",
+    "rights": "U.S. federal government work published by CISA (public domain unless otherwise noted). Only advisory titles, publication dates, and official links are indexed with attribution to CISA; excludes third-party content and agency logos.",
+    "theme": "security",
+    "kind": "安全公告",
+    "tags": ["security"],
+    "maxEvents": 8,
+    "format": "feed",
+    "metadataOnly": true,
+    "accept": "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Arlington, VA (CISA)",
+      "lat": 38.8799,
+      "lon": -77.1068,
+      "evidence": "CISA headquarters is located in Arlington, Virginia. This coordinate identifies the publishing agency only, not where affected systems or incidents occur."
+    }
+  },
+  {
+    "id": "uk-ncsc",
+    "name": "英国 NCSC · 安全通告",
+    "shortName": "UK NCSC",
+    "url": "https://www.ncsc.gov.uk/api/1/services/v1/news-rss-feed.xml",
+    "policyUrl": "https://www.ncsc.gov.uk/section/about-this-website/terms-and-conditions",
+    "rights": "Contains public sector information licensed under the UK Open Government Licence v3.0 (Crown copyright, National Cyber Security Centre). Only headlines, publication dates, and official links are indexed; excludes third-party material.",
+    "theme": "security",
+    "kind": "安全公告",
+    "tags": ["security"],
+    "maxEvents": 6,
+    "format": "feed",
+    "metadataOnly": true,
+    "accept": "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
+    "publisherLocation": {
+      "label": "London (UK NCSC)",
+      "lat": 51.4975,
+      "lon": -0.1438,
+      "evidence": "The UK National Cyber Security Centre is headquartered in London. This coordinate identifies the publishing agency only, not incident locations."
+    }
+  },
+  {
+    "id": "cert-eu",
+    "name": "欧盟 CERT-EU · 安全公告",
+    "shortName": "CERT-EU",
+    "url": "https://cert.europa.eu/publications/security-advisories-rss",
+    "policyUrl": "https://cert.europa.eu/legal-notice",
+    "rights": "CERT-EU publications owned by the EU are licensed under CC BY 4.0. Only advisory titles, publication dates, and official links are indexed with attribution to CERT-EU; excludes third-party content and trademarks.",
+    "theme": "security",
+    "kind": "安全公告",
+    "tags": ["security"],
+    "maxEvents": 6,
+    "format": "feed",
+    "metadataOnly": true,
+    "accept": "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8",
+    "publisherLocation": {
+      "label": "Brussels (CERT-EU)",
+      "lat": 50.8437,
+      "lon": 4.3824,
+      "evidence": "CERT-EU is based in Brussels, Belgium. This coordinate identifies the publishing agency only, not where vulnerabilities or incidents occur."
+    }
+  },
+  {
+    "id": "debian-security",
+    "name": "Debian · 安全公告 (DSA)",
+    "shortName": "Debian Security",
+    "url": "https://www.debian.org/security/dsa-long",
+    "policyUrl": "https://www.debian.org/license",
+    "rights": "Debian web pages are available under the MIT (Expat) License. Only advisory identifiers, titles, publication dates, and official links are indexed with attribution to the Debian Project.",
+    "theme": "security",
+    "kind": "安全公告",
+    "tags": ["security"],
+    "maxEvents": 6,
+    "format": "feed",
+    "metadataOnly": true,
+    "accept": "application/rdf+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5"
+  },
+  {
+    "id": "arxiv-security",
+    "name": "arXiv · 密码学与安全研究",
+    "shortName": "arXiv cs.CR",
+    "url": "https://export.arxiv.org/api/query?search_query=cat%3Acs.CR&sortBy=submittedDate&sortOrder=descending&max_results=8",
+    "policyUrl": "https://info.arxiv.org/help/api/tou.html",
+    "rights": "arXiv permits retrieval, storage, and sharing of descriptive metadata (CC0). Only titles, metadata abstracts, authors, and official links are shown; paper copyright remains with authors and preprints are not peer-reviewed.",
+    "theme": "security",
+    "kind": "研究预印本",
+    "tags": ["security"],
+    "maxEvents": 6,
+    "format": "feed",
+    "accept": "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8"
   }
 ]

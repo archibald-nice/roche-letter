@@ -29,13 +29,14 @@ import {
 
 export const TAU = Math.PI * 2;
 
-export const THEME_ORDER: readonly ThemeId[] = ['earth', 'economy', 'ai', 'space'];
+export const THEME_ORDER: readonly ThemeId[] = ['earth', 'economy', 'ai', 'space', 'security'];
 
 export const THEME_CLUSTERS: Record<ThemeId, readonly [number, number, number]> = {
-  earth: [-0.48, 0.38, 0.10],
-  economy: [0.48, 0.38, -0.08],
-  ai: [-0.48, -0.38, -0.06],
-  space: [0.48, -0.38, 0.12],
+  earth: [-0.56, 0.36, 0.10],
+  economy: [0.0, 0.44, -0.06],
+  ai: [0.56, 0.36, 0.08],
+  space: [-0.36, -0.36, 0.12],
+  security: [0.36, -0.36, -0.08],
 };
 
 export const THEME_LABEL_Y = 0.46;
@@ -178,7 +179,7 @@ function buildLandBuffers(points: readonly number[]): LandBuffers {
     const lat = points[i * 2];
     const lon = points[i * 2 + 1];
     const base = latLonToVector(lat, lon);
-    const themeIndex = Math.min(3, Math.floor(pseudoRandom(i * 3 + 1) * 4));
+    const themeIndex = Math.min(THEME_ORDER.length - 1, Math.floor(pseudoRandom(i * 3 + 1) * THEME_ORDER.length));
     const themeId = THEME_ORDER[themeIndex];
     const center = THEME_CLUSTERS[themeId];
     const angle = pseudoRandom(i * 7 + 2) * TAU + pseudoRandom(i * 7 + 3) * 2.2;

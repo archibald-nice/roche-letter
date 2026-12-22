@@ -104,9 +104,9 @@ const INERTIA_DECAY = 2.8;
 const VELOCITY_STOP_EPSILON = 0.002;
 const AMBIENT_FRAME_MS = 1000 / 30;
 const AMBIENT_FRAME_TOLERANCE_MS = 4;
-const AUTO_ROTATE_DELAY_MS = 1200;
-const AUTO_ROTATE_RAMP_MS = 1200;
-const AUTO_ROTATE_RAD_PER_SEC = 0.015;
+const AUTO_ROTATE_DELAY_MS = 500;
+const AUTO_ROTATE_RAMP_MS = 600;
+const AUTO_ROTATE_RAD_PER_SEC = 0.036;
 const MORPH_RATE = 2.25;
 const MAX_ORBIT_NODES = 14;
 const AXIAL_TILT_Z = -0.32;
@@ -223,6 +223,8 @@ export class AtlasScene {
   private readonly onZoomChange?: SceneOptions['onZoomChange'];
   private readonly onViewReset?: SceneOptions['onViewReset'];
   private readonly onSlowInteraction?: SceneOptions['onSlowInteraction'];
+  private readonly onMarkerHover?: SceneOptions['onMarkerHover'];
+  private readonly onMarkerHoverPosition?: SceneOptions['onMarkerHoverPosition'];
 
   private readonly renderer!: WebGLRenderer;
   private readonly scene = new Scene();
@@ -302,6 +304,10 @@ export class AtlasScene {
   private quality: SceneState['quality'] = 'full';
   private railOpen = true;
   private paused = false;
+  private hoverPaused = false;
+  private hoveredMarkerKey: string | null = null;
+  private lastHoverX = Number.NaN;
+  private lastHoverY = Number.NaN;
   private selectedId: string | null = null;
   private layoutTarget: Layout = 'globe';
   private lastEventsRef: readonly NewsEvent[] | null = null;
@@ -539,6 +545,12 @@ export class AtlasScene {
   private readonly onPointerDown = (event: PointerEvent): void => {
     if (this.disposed || this.failed || this.contextLost) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (this.hoveredMarkerKey !== null) {
+      this.hoveredMarkerKey = null;
+      this.lastHoverX = Number.NaN;
+      this.lastHoverY = Number.NaN;
+      this.onMarkerHover?.(null);
+    }
     if (this.markerPress && event.pointerId !== this.markerPress.id) {
       this.suppressClickUntil = performance.now() + 260;
       this.promoteMarkerPress();
@@ -637,7 +649,7 @@ export class AtlasScene {
       this.pointerLastTime = event.timeStamp;
       return;
     }
-    const carry = released && !this.reducedMotion && this.dragDistance > 6 && this.selectedId === null
+    const carry = released && !this.reducedMotion && this.dragDistance > 6 && this.focusRecord === null
       && this.layoutTarget === 'globe' && this.progress < 0.05
       ? 1 - smoothstep(FLING_FRESH_MS, FLING_STALE_MS, event.timeStamp - this.pointerLastTime)
       : 0;
@@ -692,6 +704,8 @@ export class AtlasScene {
     this.onZoomChange = options.onZoomChange;
     this.onViewReset = options.onViewReset;
     this.onSlowInteraction = options.onSlowInteraction;
+    this.onMarkerHover = options.onMarkerHover;
+    this.onMarkerHoverPosition = options.onMarkerHoverPosition;
     this.canvas.dataset.ready = 'false';
     this.canvas.dataset.layout = 'globe';
     this.canvas.dataset.quality = 'full';
@@ -1011,7 +1025,7 @@ export class AtlasScene {
 
   /**
    * Draws the selected country's boundary on the globe. `reveal` turns the
-   * globe toward the region only while the globe is active and no reader is open.
+   * globe toward the region while the globe is active without dismissing any open reader.
    */
   setAnchorRegion(region: AnchorRegion | null, reveal: boolean): void {
     if (this.disposed || this.failed) return;
@@ -1097,12 +1111,15 @@ export class AtlasScene {
   }
 
   private revealAnchor(region: AnchorRegion): void {
-    if (this.layoutTarget !== 'globe' || this.selectedId !== null) return;
+    if (this.layoutTarget !== 'globe') return;
     const focus = region.focus;
     if (!focus || focus.length < 2) return;
     const lon = focus[0];
     const lat = focus[1];
     if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
+    this.focusRecord = null;
+    this.pendingFocusId = null;
+    this.detachedDistanceScale = null;
     const vector = latLonToVector(clamp(lat, -90, 90), lon);
     const target = orientationForUnitVector(vector[0], vector[1], vector[2]);
     if (!this.axisLocked) this.globePitch = target.pitch;
@@ -1154,7 +1171,19 @@ export class AtlasScene {
     return true;
   }
 
+  setHoverPause(paused: boolean): void {
+    if (this.hoverPaused === paused) return;
+    this.hoverPaused = paused;
+    if (!paused) this.wake(true);
+  }
+
   private rebuildMarkers(events: readonly NewsEvent[]): void {
+    if (this.hoveredMarkerKey !== null) {
+      this.hoveredMarkerKey = null;
+      this.lastHoverX = Number.NaN;
+      this.lastHoverY = Number.NaN;
+      this.onMarkerHover?.(null);
+    }
     if (this.eventPoints) {
       this.globeGroup.remove(this.eventPoints);
       this.eventPoints.geometry.dispose();
@@ -1450,6 +1479,7 @@ export class AtlasScene {
 
     this.updateMarkerText(record);
     button.setAttribute('aria-pressed', 'false');
+    button.dataset.hoverPreview = 'true';
 
     button.addEventListener('pointerdown', this.onMarkerPointerDown);
     button.addEventListener('click', event => {
@@ -1460,13 +1490,31 @@ export class AtlasScene {
       if (!first) return;
       this.onPick(first, record.eventIds.slice());
     });
-    button.addEventListener('pointerenter', () => {
+    button.addEventListener('pointerenter', event => {
       record.hover = true;
       this.setLabelDisplay(record, true);
+      if (event.pointerType === 'touch' || this.mobile) return;
+      this.hoveredMarkerKey = record.key;
+      this.lastHoverX = record.screenX;
+      this.lastHoverY = record.screenY;
+      this.onMarkerHover?.({
+        key: record.key,
+        eventIds: record.eventIds.slice(),
+        x: record.screenX,
+        y: record.screenY,
+        isUnlocated: record.isGlobal,
+      });
     });
-    button.addEventListener('pointerleave', () => {
+    button.addEventListener('pointerleave', event => {
       record.hover = false;
       this.setLabelDisplay(record, record.labelDefault || record.focused);
+      if (event.pointerType === 'touch') return;
+      if (this.hoveredMarkerKey === record.key) {
+        this.hoveredMarkerKey = null;
+        this.lastHoverX = Number.NaN;
+        this.lastHoverY = Number.NaN;
+        this.onMarkerHover?.(null);
+      }
     });
     button.addEventListener('focus', () => {
       record.focused = true;
@@ -1818,7 +1866,7 @@ export class AtlasScene {
 
   private updateGroup(dt: number, now: number): void {
     if (this.layoutTarget === 'globe' && this.progress < 0.05) {
-      const canMove = !this.focusRecord && !this.selectedId && this.pointers.length === 0 && !this.reducedMotion;
+      const canMove = !this.focusRecord && this.pointers.length === 0 && !this.reducedMotion;
       const speed = Math.hypot(this.velocityX, this.velocityY);
       if (canMove && speed >= VELOCITY_STOP_EPSILON) {
         // The first frame only integrates time after the release, not time spent dragging.
@@ -1923,6 +1971,11 @@ export class AtlasScene {
             record.button.style.setProperty('--orbit-aim', aimStr);
           }
         }
+        if (this.hoveredMarkerKey === record.key && (Math.abs(x - this.lastHoverX) > 0.25 || Math.abs(y - this.lastHoverY) > 0.25)) {
+          this.lastHoverX = x;
+          this.lastHoverY = y;
+          this.onMarkerHoverPosition?.(x, y);
+        }
       }
     }
     if (now - this.lastDeclutter > 190) {
@@ -1943,19 +1996,19 @@ export class AtlasScene {
     button.innerHTML = `<span class="polar-axis-tip" aria-hidden="true"></span><span class="polar-axis-arrow" aria-hidden="true"><svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M7 11V3M4 6l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
     button.addEventListener('pointerenter', () => {
       this.axisHovered = pole;
-      this.wake();
+      this.wake(true);
     });
     button.addEventListener('pointerleave', () => {
       if (this.axisHovered === pole) this.axisHovered = null;
-      this.wake();
+      this.wake(true);
     });
     button.addEventListener('focus', () => {
       this.axisHovered = pole;
-      this.wake();
+      this.wake(true);
     });
     button.addEventListener('blur', () => {
       if (this.axisHovered === pole) this.axisHovered = null;
-      this.wake();
+      this.wake(true);
     });
     button.addEventListener('pointerdown', event => {
       if (this.disposed || this.failed || this.contextLost) return;
@@ -2283,7 +2336,7 @@ export class AtlasScene {
       && Math.abs(Number(this.axisLocked) - this.axisLockProgress) < 0.004
       && this.globeGroup.quaternion.angleTo(this.globeTargetQuat) < 0.002) {
       if (this.autoRotate && this.layoutTarget === 'globe' && !this.focusRecord && !this.selectedId
-        && !this.anchorOutline && !this.paused && !this.reducedMotion && this.pointers.length === 0) {
+        && !this.anchorOutline && !this.paused && !this.hoverPaused && !this.reducedMotion && this.pointers.length === 0) {
         if (!this.ambientReady) {
           if (this.ambientDelayTimer === 0) {
             this.ambientDelayTimer = window.setTimeout(() => {
@@ -2354,11 +2407,13 @@ export class AtlasScene {
     }
   }
 
-  private wake(): void {
-    this.clearAmbientDelay();
-    this.ambientSince = null;
-    this.ambientReady = false;
-    this.sceneFrameBudget.resetAmbient();
+  private wake(preserveAmbient = false): void {
+    if (!preserveAmbient) {
+      this.clearAmbientDelay();
+      this.ambientSince = null;
+      this.ambientReady = false;
+      this.sceneFrameBudget.resetAmbient();
+    }
     if (this.disposed || this.failed || this.contextLost || document.hidden || this.rafHandle !== 0) return;
     if (!this.lastFrame) this.canvas.dataset.rendering = 'true';
     this.rafHandle = requestAnimationFrame(this.tick);
