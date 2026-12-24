@@ -13,13 +13,20 @@ export interface CommandPaletteProps {
   events: readonly NewsEvent[];
   layout: Layout;
   autoRotate: boolean;
+  quality: 'full' | 'light';
+  failedSourceCount: number;
   onClose: () => void;
   onSelectEvent: (id: string) => void;
   onSelectRegion: (regionId: string) => void;
   onChangeBoard: (board: Board) => void;
+  onSelectEmbodied: () => void;
   onChangeLayout: (layout: Layout) => void;
   onToggleSpin: () => void;
-  onOpenSources: () => void;
+  onToggleQuality: () => void;
+  onOpenObservatory: () => void;
+  onFilterUnread: () => void;
+  onFilterStarred: () => void;
+  onOpenSources: (initial?: 'all' | 'failed') => void;
   onResetView: () => void;
 }
 
@@ -37,16 +44,24 @@ export function CommandPalette({
   events,
   layout,
   autoRotate,
+  quality,
+  failedSourceCount,
   onClose,
   onSelectEvent,
   onSelectRegion,
   onChangeBoard,
+  onSelectEmbodied,
   onChangeLayout,
   onToggleSpin,
+  onToggleQuality,
+  onOpenObservatory,
+  onFilterUnread,
+  onFilterStarred,
   onOpenSources,
   onResetView,
 }: CommandPaletteProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const unmountingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -54,48 +69,80 @@ export function CommandPalette({
   const t = messages[locale];
 
   useEffect(() => {
+    unmountingRef.current = false;
     const node = dialogRef.current;
     node?.showModal();
     inputRef.current?.focus({ preventScroll: true });
     return () => {
+      unmountingRef.current = true;
       if (node?.open) node.close();
     };
   }, []);
 
   const items = useMemo<PaletteItem[]>(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    const match = (...parts: Array<string | undefined>) => (
-      !needle || parts.some(part => part && part.toLocaleLowerCase().includes(needle))
-    );
+    const tokens = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const match = (...parts: Array<string | undefined>) => {
+      if (!tokens.length) return true;
+      const joined = parts.filter(Boolean).join(' ').toLocaleLowerCase();
+      return tokens.every(token => joined.includes(token));
+    };
 
     const actions: PaletteItem[] = ([
       {
         key: 'act-board-all',
         group: 'actions' as const,
         label: `${t.command.actions.board}: ${t.chrome.boards.all}`,
-        meta: 'board',
+        meta: 'board all',
         run: () => onChangeBoard('all'),
       },
       {
         key: 'act-board-finance',
         group: 'actions' as const,
         label: `${t.command.actions.board}: ${t.chrome.boards.finance}`,
-        meta: 'board',
+        meta: 'board finance',
         run: () => onChangeBoard('finance'),
       },
       {
         key: 'act-board-tech',
         group: 'actions' as const,
         label: `${t.command.actions.board}: ${t.chrome.boards.tech}`,
-        meta: 'board',
+        meta: 'board tech',
         run: () => onChangeBoard('tech'),
+      },
+      {
+        key: 'act-board-embodied',
+        group: 'actions' as const,
+        label: t.command.actions.embodied,
+        meta: 'tech embodied robotics vla',
+        run: () => onSelectEmbodied(),
       },
       {
         key: 'act-board-security',
         group: 'actions' as const,
         label: `${t.command.actions.board}: ${t.chrome.boards.security}`,
-        meta: 'board',
+        meta: 'board security cve',
         run: () => onChangeBoard('security'),
+      },
+      {
+        key: 'act-observatory',
+        group: 'actions' as const,
+        label: t.command.actions.observatory,
+        meta: 'feeds watch letters',
+        run: () => onOpenObservatory(),
+      },
+      {
+        key: 'act-unread',
+        group: 'actions' as const,
+        label: t.command.actions.unreadOnly,
+        meta: 'reading unread',
+        run: () => onFilterUnread(),
+      },
+      {
+        key: 'act-starred',
+        group: 'actions' as const,
+        label: t.command.actions.starredOnly,
+        meta: 'reading starred',
+        run: () => onFilterStarred(),
       },
       {
         key: 'act-layout',
@@ -108,15 +155,29 @@ export function CommandPalette({
         key: 'act-spin',
         group: 'actions' as const,
         label: `${t.command.actions.toggleSpin} (${autoRotate ? 'ON' : 'OFF'})`,
-        meta: 'spin',
+        meta: 'spin rotate',
         run: () => onToggleSpin(),
       },
+      {
+        key: 'act-quality',
+        group: 'actions' as const,
+        label: `${t.command.actions.toggleQuality} (${quality === 'full' ? 'FULL' : 'LIGHT'})`,
+        meta: 'quality perf',
+        run: () => onToggleQuality(),
+      },
+      ...(failedSourceCount > 0 ? [{
+        key: 'act-failed-sources',
+        group: 'actions' as const,
+        label: `${t.command.actions.failedSources} (${failedSourceCount})`,
+        meta: 'sources error failed',
+        run: () => onOpenSources('failed'),
+      }] : []),
       {
         key: 'act-sources',
         group: 'actions' as const,
         label: t.command.actions.openSources,
         meta: 'sources',
-        run: () => onOpenSources(),
+        run: () => onOpenSources('all'),
       },
       {
         key: 'act-reset',
@@ -167,10 +228,17 @@ export function CommandPalette({
     events,
     layout,
     autoRotate,
+    quality,
+    failedSourceCount,
     t,
     onChangeBoard,
+    onSelectEmbodied,
     onChangeLayout,
     onToggleSpin,
+    onToggleQuality,
+    onOpenObservatory,
+    onFilterUnread,
+    onFilterStarred,
     onOpenSources,
     onResetView,
     onSelectRegion,
@@ -214,14 +282,21 @@ export function CommandPalette({
   return (
     <dialog
       ref={dialogRef}
+      {...({ closedby: 'any' } as Record<string, string>)}
       className="modal modal--command"
       aria-label={t.command.title}
       onCancel={event => {
         event.preventDefault();
         onClose();
       }}
+      onClose={() => { if (!unmountingRef.current) onClose(); }}
       onClick={event => {
-        if (event.target === dialogRef.current) onClose();
+        const node = dialogRef.current;
+        if (!node || event.target !== node) return;
+        const rect = node.getBoundingClientRect();
+        const inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height
+          && rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
+        if (!inside) onClose();
       }}
     >
       <div className="command-head">

@@ -32,7 +32,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import type { ContentLanguageMode, GeoReference, Layout, NewsEvent, SceneOptions, SceneState, ThemeId } from '../domain';
+import type { ContentLanguageMode, Layout, NewsEvent, SceneOptions, SceneState, ThemeId } from '../domain';
 import { themes } from '../domain';
 import { eventTitle, messages, placeLabel, providerLabel, themeLabel } from '../i18n';
 import type { Locale } from '../i18n';
@@ -86,6 +86,8 @@ import { buildRegionOutline, disposeRegionOutline } from './regionOutline';
 import type { RegionOutline } from './regionOutline';
 import type { AnchorRegion } from '../regions';
 import { effectivePixelRatio, InteractionFrameBudget, SceneFrameBudget } from './renderBudget';
+import { aggregateMarkers, clamp, estimateLabelWidth } from './markerLayout';
+import type { MarkerAccumulator, MarkerRelation } from './markerLayout';
 import landPointData from '../../assets/land-points.json';
 
 const LAND_POINTS = decodeLandPoints(landPointData);
@@ -115,23 +117,6 @@ const MOBILE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.44, focusX: 0.5, 
 const LANDSCAPE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.49, focusX: 0.46, focusY: 0.49 };
 const NARROW_COMPOSITION: CameraComposition = { cx: 0.605, cy: 0.5, focusX: 0.59, focusY: 0.47 };
 const DESKTOP_COMPOSITION: CameraComposition = { cx: 0.575, cy: 0.5, focusX: 0.555, focusY: 0.47 };
-
-type MarkerRelation = GeoReference['relation'] | 'global';
-
-interface MarkerAccumulator {
-  key: string;
-  label: string;
-  relation: MarkerRelation;
-  precision: GeoReference['precision'] | 'global';
-  theme: ThemeId;
-  eventIds: string[];
-  latestTime: number;
-  latestEvent: NewsEvent;
-  lat: number;
-  lon: number;
-  global: boolean;
-  globalSourceId?: string;
-}
 
 interface MarkerRecord {
   key: string;
@@ -173,6 +158,9 @@ interface ThemeLabelRecord {
   x: number;
   y: number;
   visible: boolean;
+  lastDisplay: string;
+  lastOpacity: string;
+  lastTransform: string;
 }
 
 interface PointerRecord {
@@ -197,21 +185,9 @@ const tmpMatrix = new Matrix4();
 const UP_AXIS = new Vector3(0, 1, 0);
 const X_AXIS = new Vector3(1, 0, 0);
 
-function clamp(value: number, min: number, max: number): number {
-  return value < min ? min : value > max ? max : value;
-}
-
 function smoothstep(min: number, max: number, value: number): number {
   const t = clamp((value - min) / (max - min), 0, 1);
   return t * t * (3 - 2 * t);
-}
-
-function estimateLabelWidth(text: string): number {
-  let units = 0;
-  for (let i = 0; i < text.length; i++) {
-    units += text.charCodeAt(i) > 255 ? 11.5 : 6.2;
-  }
-  return Math.min(150, Math.ceil(units));
 }
 
 export class AtlasScene {
@@ -238,6 +214,10 @@ export class AtlasScene {
   private readonly axisRoot = document.createElement('div');
   private readonly northPoleBtn = document.createElement('button');
   private readonly southPoleBtn = document.createElement('button');
+  private readonly axisCache = [
+    { display: 'none', tilt: '', transform: '' },
+    { display: 'none', tilt: '', transform: '' },
+  ];
 
   private readonly land!: LandBuild;
   private readonly dust!: DustBuild;
@@ -1201,93 +1181,9 @@ export class AtlasScene {
     this.labelForced.length = 0;
     this.lastDeclutter = -Infinity;
 
-    const accumulators = new Map<string, MarkerAccumulator>();
-    const globalAccumulators = new Map<string, MarkerAccumulator>();
-    const publishedTimes = new Map<string, number>();
-
-    for (const event of events) {
-      const published = Date.parse(event.publishedAt);
-      const publishedTime = Number.isFinite(published) ? published : 0;
-      publishedTimes.set(event.id, Math.max(publishedTime, publishedTimes.get(event.id) ?? 0));
-      let eventHasLocation = false;
-      for (const location of event.locations) {
-        if (!Number.isFinite(location.lat) || !Number.isFinite(location.lon)) continue;
-        const lat = clamp(location.lat, -90, 90);
-        const lon = ((location.lon + 540) % 360) - 180;
-        eventHasLocation = true;
-        const key = `${location.relation}:${lat.toFixed(2)}:${lon.toFixed(2)}`;
-        let group = accumulators.get(key);
-        if (!group) {
-          group = {
-            key,
-            label: location.label,
-            relation: location.relation,
-            precision: location.precision,
-            theme: event.theme,
-            eventIds: [],
-            latestTime: publishedTime,
-            latestEvent: event,
-            lat,
-            lon,
-            global: false,
-          };
-          accumulators.set(key, group);
-        }
-        if (!group.eventIds.includes(event.id)) group.eventIds.push(event.id);
-        if (publishedTime >= group.latestTime) {
-          group.latestTime = publishedTime;
-          group.latestEvent = event;
-          group.theme = event.theme;
-        }
-      }
-      if (!eventHasLocation) {
-        const key = `global:${event.sourceId}:${event.theme}`;
-        let group = globalAccumulators.get(key);
-        if (!group) {
-          group = {
-            key,
-            label: '',
-            relation: 'global',
-            precision: 'global',
-            theme: event.theme,
-            eventIds: [],
-            latestTime: publishedTime,
-            latestEvent: event,
-            lat: 0,
-            lon: 0,
-            global: true,
-            globalSourceId: event.sourceId,
-          };
-          globalAccumulators.set(key, group);
-        }
-        group.eventIds.push(event.id);
-        if (publishedTime > group.latestTime || (publishedTime === group.latestTime && event.id < group.latestEvent.id)) {
-          group.latestTime = publishedTime;
-          group.latestEvent = event;
-        }
-      }
-    }
-
-    const byKey = (a: MarkerAccumulator, b: MarkerAccumulator) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
-    const byRecency = (a: MarkerAccumulator, b: MarkerAccumulator) => b.latestTime - a.latestTime || byKey(a, b);
-    const globalGroups = [...globalAccumulators.values()];
-    if (globalGroups.length > MAX_ORBIT_NODES) {
-      globalGroups.sort((a, b) => b.eventIds.length - a.eventIds.length || byRecency(a, b));
-      const overflow = globalGroups.splice(MAX_ORBIT_NODES - 1).sort(byRecency);
-      const latest = overflow[0];
-      const themeKey = `global:overflow:${latest.theme}`;
-      const singleTheme = overflow.every(group => group.theme === latest.theme);
-      globalGroups.push({
-        ...latest,
-        key: singleTheme && !globalGroups.some(group => group.key === themeKey) ? themeKey : 'global:overflow',
-        globalSourceId: undefined,
-        eventIds: overflow.flatMap(group => group.eventIds),
-      });
-    }
-
+    const { groups, globalGroups } = aggregateMarkers(events, MAX_ORBIT_NODES);
     const globalCount = globalGroups.length;
     const orbitAngles = distributeOrbitAngles(globalGroups.map(group => group.key), 0.22);
-    const groups = [...accumulators.values(), ...globalGroups].sort(byKey);
 
     const positions = new Float32Array(groups.length * 3);
     const themePositions = new Float32Array(groups.length * 3);
@@ -1298,7 +1194,6 @@ export class AtlasScene {
 
     for (let index = 0; index < groups.length; index++) {
       const group = groups[index];
-      group.eventIds.sort((a, b) => (publishedTimes.get(b) ?? 0) - (publishedTimes.get(a) ?? 0));
       const globalAngle = orbitAngles.get(group.key);
       const base = globalAngle !== undefined
         ? globalOrbitPoint(globalAngle).map(value => value * this.orbitScale)
@@ -1572,7 +1467,16 @@ export class AtlasScene {
       element.style.display = 'none';
       element.style.pointerEvents = 'none';
       this.labelRoot.appendChild(element);
-      this.themeLabels.push({ theme, element, x: 0, y: 0, visible: false });
+      this.themeLabels.push({
+        theme,
+        element,
+        x: 0,
+        y: 0,
+        visible: false,
+        lastDisplay: 'none',
+        lastOpacity: '',
+        lastTransform: '',
+      });
     }
   }
 
@@ -2087,9 +1991,14 @@ export class AtlasScene {
       [this.northPoleBtn, axisLen],
       [this.southPoleBtn, -axisLen],
     ];
-    for (const [btn, localY] of entries) {
+    for (let idx = 0; idx < entries.length; idx++) {
+      const [btn, localY] = entries[idx];
+      const cache = this.axisCache[idx];
       if (!show) {
-        btn.style.display = 'none';
+        if (cache.display !== 'none') {
+          btn.style.display = 'none';
+          cache.display = 'none';
+        }
         continue;
       }
       tmpVector.set(0, localY, 0).applyQuaternion(this.globeGroup.quaternion).applyQuaternion(this.axialTiltQuat);
@@ -2100,12 +2009,25 @@ export class AtlasScene {
         && y > (this.shortLandscape ? 64 : this.mobile ? 104 : 84)
         && y < this.height - (this.shortLandscape ? 56 : this.mobile ? 92 : 84);
       if (!visible) {
-        btn.style.display = 'none';
+        if (cache.display !== 'none') {
+          btn.style.display = 'none';
+          cache.display = 'none';
+        }
         continue;
       }
-      btn.style.display = '';
-      btn.style.setProperty('--axis-tilt', tiltDeg);
-      btn.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      if (cache.display !== '') {
+        btn.style.display = '';
+        cache.display = '';
+      }
+      if (cache.tilt !== tiltDeg) {
+        btn.style.setProperty('--axis-tilt', tiltDeg);
+        cache.tilt = tiltDeg;
+      }
+      const nextTransform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      if (cache.transform !== nextTransform) {
+        btn.style.transform = nextTransform;
+        cache.transform = nextTransform;
+      }
     }
   }
 
@@ -2159,10 +2081,14 @@ export class AtlasScene {
 
   private updateThemeLabels(): void {
     const opacity = smoothstep(0.42, 0.92, this.progress);
+    const opacityStr = opacity.toFixed(3);
     for (const label of this.themeLabels) {
       if (opacity < 0.01) {
         label.visible = false;
-        label.element.style.display = 'none';
+        if (label.lastDisplay !== 'none') {
+          label.element.style.display = 'none';
+          label.lastDisplay = 'none';
+        }
         continue;
       }
       const center = THEME_CLUSTERS[label.theme];
@@ -2179,9 +2105,19 @@ export class AtlasScene {
       label.x = x;
       label.y = y;
       label.visible = true;
-      label.element.style.display = '';
-      label.element.style.opacity = String(opacity);
-      label.element.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      if (label.lastDisplay !== '') {
+        label.element.style.display = '';
+        label.lastDisplay = '';
+      }
+      if (label.lastOpacity !== opacityStr) {
+        label.element.style.opacity = opacityStr;
+        label.lastOpacity = opacityStr;
+      }
+      const nextTransform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      if (label.lastTransform !== nextTransform) {
+        label.element.style.transform = nextTransform;
+        label.lastTransform = nextTransform;
+      }
     }
   }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { AtlasScene } from './scene/AtlasScene';
 import { isEmbodiedEvent, matchesBoard, themes, validateSnapshot } from './domain';
@@ -8,7 +8,7 @@ import { Reader } from './Reader';
 import { OrbitalPreview } from './OrbitalPreview';
 import { CommandPalette } from './CommandPalette';
 import { deriveInteractionLayers } from './interactionLayers';
-import { clearCustomSource, loadCustomState, saveCustomState, tryFetchCustomFeed, updateCustomSourceMetadata } from './customFeeds';
+import { canonicalizeFeedUrl, clearCustomSource, loadCustomState, normalizeTags, saveCustomState, tryFetchCustomFeed, updateCustomSourceMetadata } from './customFeeds';
 import type { CustomFeedState, CustomSourceConfig } from './customFeeds';
 import { SourcesModal } from './SourcesModal';
 import type { RetryFeedback } from './SourcesModal';
@@ -16,9 +16,10 @@ import { downloadTextFile, SourceStudio } from './SourceStudio';
 import { Observatory } from './Observatory';
 import { catalogResult } from './catalog';
 import { observatoryCopy } from './observatoryCopy';
-import { loadLetters, saveLetters } from './letters';
+import { loadLetters, saveLetters, followEvent } from './letters';
 import { useLetterDelivery } from './useLetterDelivery';
 import type { Letter } from './letters';
+import { createPersonalBackup, parsePersonalBackup } from './storage/storage';
 import { useFeedRefresh } from './useFeedRefresh';
 import { LanguageHub } from './LanguageHub';
 import { OnboardingGuide } from './OnboardingGuide';
@@ -100,13 +101,33 @@ function AtlasMark() {
 
 function Modal({ title, locale, className, onClose, children }: { title: string; locale: Locale; className?: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const unmounting = useRef(false);
   const t = messages[locale];
   useEffect(() => {
+    unmounting.current = false;
     const node = dialog.current;
     node?.showModal();
-    return () => { if (node?.open) node.close(); };
+    return () => {
+      unmounting.current = true;
+      if (node?.open) node.close();
+    };
   }, []);
-  return <dialog ref={dialog} className={`modal${className ? ` ${className}` : ''}`} aria-label={title} onCancel={e => { e.preventDefault(); onClose(); }} onClick={e => { if (e.target === dialog.current) onClose(); }}>
+  return <dialog
+    ref={dialog}
+    {...({ closedby: 'any' } as Record<string, string>)}
+    className={`modal${className ? ` ${className}` : ''}`}
+    aria-label={title}
+    onCancel={e => { e.preventDefault(); onClose(); }}
+    onClose={() => { if (!unmounting.current) onClose(); }}
+    onClick={e => {
+      const node = dialog.current;
+      if (!node || e.target !== node) return;
+      const rect = node.getBoundingClientRect();
+      const inside = rect.top <= e.clientY && e.clientY <= rect.top + rect.height
+        && rect.left <= e.clientX && e.clientX <= rect.left + rect.width;
+      if (!inside) onClose();
+    }}
+  >
     <div className="modal-inner"><header className="modal-heading"><div><span className="eyebrow">{t.modal.eyebrow}</span><h2>{title}</h2></div><button type="button" className="icon-button" aria-label={t.modal.close} data-tooltip={t.modal.close} onClick={onClose}><AnimatedIcon name="close" /></button></header>{children}</div>
   </dialog>;
 }
@@ -402,7 +423,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [mail, setMail] = useState(loadLetters);
   const [modelAvailable, setModelAvailable] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
-  const [observing, setObserving] = useState<'find' | 'manage' | Letter | null>(null);
+  const [observing, setObserving] = useState<'find' | 'manage' | 'follow' | Letter | null>(null);
+  const [backupFeedback, setBackupFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [observationEvent, setObservationEvent] = useState<NewsEvent | null>(null);
   const { unread, unreadCount, unreadKind } = useMemo(() => {
     const unread = new Map<string, Letter>();
@@ -466,6 +488,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const overlay = useRef<HTMLDivElement>(null);
   const scene = useRef<AtlasScene | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const backupInput = useRef<HTMLInputElement>(null);
   const searchToggle = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const rangeSelect = useRef<HTMLButtonElement>(null);
@@ -541,6 +564,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const sessionRefreshedIds = useMemo(() => new Set(sessionOverrides.keys()), [sessionOverrides]);
   const openSourcesModal = useCallback((initial: 'all' | 'failed' = 'all') => {
     setSourcesFilter(initial);
+    setBackupFeedback(null);
     setSourcesOpen(true);
   }, []);
   const tags = useMemo(() => [...new Set(activeSnapshot.events.flatMap(event => event.tags ?? []))], [activeSnapshot]);
@@ -572,14 +596,13 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     }
     return latest;
   }, [editionEnd, customState.events]);
-  const matchingEvents = useMemo(() => {
-    const text = query.trim().toLocaleLowerCase();
+  const deferredQuery = useDeferredValue(query);
+  const searchIndex = useMemo(() => {
     const target = resolveTargetContentLocale(locale, contentLang);
-    return scopeEvents.filter(event => {
-      if (areaPlaces && !areaPlaces.has(event.id)) return false;
-      if (tagFilter && !(event.tags ?? []).includes(tagFilter)) return false;
+    const map = new Map<string, string>();
+    for (const event of scopeEvents) {
       const localized = target ? event.i18n?.[target] : undefined;
-      return Date.parse(event.publishedAt) <= (feedEnds.get(event.sourceId) ?? editionEnd) + 300_000 && (!text || [
+      map.set(event.id, [
         event.title,
         event.titleOriginal,
         event.summary,
@@ -589,6 +612,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         ...(localized?.facts ?? []),
         event.kind,
         ...(event.tags ?? []),
+        ...(event.security?.identifiers ?? []),
         kindLabel(event.kind, 'zh-CN'),
         kindLabel(event.kind, 'en'),
         themeLabel(event.theme, 'zh-CN'),
@@ -597,9 +621,21 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
         ...event.sources.map(s => s.name),
         ...event.sources.map(s => providerLabel(s.name, 'zh-CN')),
         ...event.sources.map(s => providerLabel(s.name, 'en')),
-      ].join(' ').toLocaleLowerCase().includes(text));
+      ].join(' ').toLocaleLowerCase());
+    }
+    return map;
+  }, [scopeEvents, locale, contentLang]);
+  const matchingEvents = useMemo(() => {
+    const tokens = deferredQuery.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    return scopeEvents.filter(event => {
+      if (areaPlaces && !areaPlaces.has(event.id)) return false;
+      if (tagFilter && !(event.tags ?? []).includes(tagFilter)) return false;
+      if (Date.parse(event.publishedAt) > (feedEnds.get(event.sourceId) ?? editionEnd) + 300_000) return false;
+      if (!tokens.length) return true;
+      const haystack = searchIndex.get(event.id) ?? '';
+      return tokens.every(token => haystack.includes(token));
     });
-  }, [scopeEvents, areaPlaces, editionEnd, feedEnds, query, tagFilter, locale, contentLang]);
+  }, [scopeEvents, areaPlaces, editionEnd, feedEnds, deferredQuery, tagFilter, searchIndex]);
   const candidates = useMemo(() => {
     const duration = (activePeriod === 'day' ? 1 : 7) * 86_400_000;
     return matchingEvents.filter(event => activePeriod === 'all' || Date.parse(event.publishedAt) >= (feedEnds.get(event.sourceId) ?? editionEnd) - duration)
@@ -1224,6 +1260,130 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   };
   const openWaitlist = waitlistTarget && !sceneError ? () => { setObserving(null); setWaitlistOpen(true); } : undefined;
   const mailLabel = unreadKind === 'update' ? t.tagFilter.update : unreadKind ? t.tagFilter.mail : observatoryCopy[locale].inbox;
+  const selectedIndex = useMemo(
+    () => (selectedId ? railEvents.findIndex(item => item.id === selectedId) : -1),
+    [railEvents, selectedId],
+  );
+  const activeFilterCount = (query.trim() ? 1 : 0)
+    + (tagFilter ? 1 : 0)
+    + (themeFilter ? 1 : 0)
+    + (sourceFilter.size > 0 ? 1 : 0)
+    + (readingFilter !== 'all' ? 1 : 0)
+    + (areaScope ? 1 : 0);
+  const clearAllFilters = useCallback(() => {
+    setQuery('');
+    setTagFilter(null);
+    setThemeFilter(null);
+    setSourceFilter(new Set<string>());
+    setReadingFilter('all');
+    setAreaScope(null);
+    setEventGroup(null);
+  }, []);
+  const suggestWatchQuery = useCallback((event: NewsEvent) => {
+    const firstId = event.security?.identifiers?.[0];
+    if (firstId) return firstId;
+    const raw = (event.titleOriginal || event.title).trim();
+    const compact = raw.split(/\s+/).slice(0, 6).join(' ');
+    return compact.slice(0, 64) || raw.slice(0, 64);
+  }, []);
+  const selectedWatch = useMemo(() => {
+    if (!selectedEvent) return undefined;
+    const headline = (selectedEvent.titleOriginal || selectedEvent.title).toLocaleLowerCase();
+    return mail.watches.find(w => w.sourceId === selectedEvent.sourceId
+      && (w.baseline?.id === selectedEvent.id || headline.includes(w.query.toLocaleLowerCase())));
+  }, [mail.watches, selectedEvent]);
+  const followSelectedEvent = useCallback(() => {
+    if (!selectedEvent) return;
+    if (selectedWatch) {
+      setObserving('follow');
+      return;
+    }
+    const q = suggestWatchQuery(selectedEvent);
+    if (!q) return;
+    setMail(state => followEvent(state, selectedEvent.sourceId, q, selectedEvent));
+  }, [selectedEvent, selectedWatch, suggestWatchQuery]);
+
+  const exportPersonalBackup = useCallback(() => {
+    const payload = createPersonalBackup({
+      reading: readingState,
+      customConfigs: customState.configs,
+      letters: mail,
+    });
+    const day = new Date().toISOString().slice(0, 10);
+    downloadTextFile(`roche-letter-backup-${day}.json`, `${JSON.stringify(payload, null, 2)}\n`, 'application/json;charset=utf-8');
+  }, [readingState, customState.configs, mail]);
+
+  const importPersonalBackup = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = parsePersonalBackup(await file.text());
+      updateReading(current => ({
+        readIds: [...new Set([...parsed.reading.readIds, ...current.readIds])].slice(0, 2000),
+        starredIds: [...new Set([...parsed.reading.starredIds, ...current.starredIds])].slice(0, 1000),
+      }));
+      const validFormats = new Set(['auto', 'feed', 'json-feed', 'geojson', 'eonet']);
+      const validConfigs: CustomSourceConfig[] = [];
+      for (const rawCfg of parsed.custom.configs) {
+        if (!rawCfg || typeof rawCfg !== 'object' || Array.isArray(rawCfg)) continue;
+        const c = rawCfg as Partial<CustomSourceConfig>;
+        const safeUrl = typeof c.url === 'string' ? canonicalizeFeedUrl(c.url) : null;
+        if (!safeUrl || typeof c.id !== 'string' || !c.id.trim() || c.id.length > 128) continue;
+        const safeTheme: ThemeId = typeof c.theme === 'string' && Object.hasOwn(themes, c.theme) ? c.theme as ThemeId : 'earth';
+        const safeFormat = typeof c.format === 'string' && validFormats.has(c.format) ? c.format : 'auto';
+        const safeTags = Array.isArray(c.tags)
+          ? normalizeTags(c.tags.filter((x): x is string => typeof x === 'string').join(','))
+          : typeof c.tag === 'string' ? normalizeTags(c.tag) : [];
+        validConfigs.push({
+          id: c.id.trim(),
+          name: typeof c.name === 'string' && c.name.trim() ? c.name.trim().slice(0, 120) : new URL(safeUrl).hostname,
+          url: safeUrl,
+          format: safeFormat,
+          theme: safeTheme,
+          tag: safeTags[0] ?? '',
+          ...(safeTags.length ? { tags: safeTags } : {}),
+          ...(typeof c.refreshMinutes === 'number' && Number.isFinite(c.refreshMinutes) ? { refreshMinutes: Math.max(0, Math.min(1440, Math.round(c.refreshMinutes))) } : {}),
+          ...(c.watchOnly === true ? { watchOnly: true } : {}),
+          maxEvents: Math.max(1, Math.min(40, Math.round(Number(c.maxEvents) || 15))),
+        });
+      }
+      if (validConfigs.length > 0) {
+        setCustomState(current => {
+          const existingIds = new Set(current.configs.map(c => c.id));
+          const merged = [...current.configs, ...validConfigs.filter(c => !existingIds.has(c.id))].slice(0, 50);
+          const next = { ...current, configs: merged };
+          saveCustomState(next);
+          return next;
+        });
+      }
+      setMail(current => {
+        const existingWatchIds = new Set(current.watches.map(w => w.id));
+        const restoredWatches = parsed.letters.watches
+          .filter((w): w is { id: string; sourceId: string; query: string } =>
+            Boolean(w && typeof w === 'object' && !Array.isArray(w)
+              && typeof (w as { id?: unknown }).id === 'string' && (w as { id: string }).id.length > 0 && (w as { id: string }).id.length <= 4096
+              && typeof (w as { sourceId?: unknown }).sourceId === 'string' && (w as { sourceId: string }).sourceId.length > 0 && (w as { sourceId: string }).sourceId.length <= 256
+              && typeof (w as { query?: unknown }).query === 'string' && (w as { query: string }).query.trim().length > 0 && (w as { query: string }).query.length <= 256))
+          .map(w => ({ id: w.id, sourceId: w.sourceId, query: w.query.trim() }));
+        return {
+          ...current,
+          enabled: current.enabled || parsed.letters.enabled,
+          interests: [...new Set([...current.interests, ...parsed.letters.interests])].slice(0, 100),
+          muted: [...new Set([...current.muted, ...parsed.letters.muted])].slice(0, 1000),
+          discovered: [...new Set([...current.discovered, ...parsed.letters.discovered])].slice(0, 1000),
+          watches: [...current.watches, ...restoredWatches.filter(w => !existingWatchIds.has(w.id))].slice(0, 100),
+        };
+      });
+      setBackupFeedback({
+        kind: 'ok',
+        text: t.sources.backupRestored(validConfigs.length, parsed.reading.starredIds.length, parsed.letters.watches.length),
+      });
+    } catch {
+      setBackupFeedback({ kind: 'err', text: t.sources.backupFailed });
+    }
+  }, [t.sources, updateReading]);
+
   const exportBrief = () => {
     const generatedAt = activeSnapshot.generatedAt;
     const contents = formatMarkdownBrief(railEvents, { title: t.brief.title, generatedAt, locale, contentLang, scopeNote: railTitle });
@@ -1372,6 +1532,12 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
             </div>
             <button type="button" className="reading-export" disabled={railEvents.length === 0} onClick={exportBrief}>{t.reading.export}</button>
           </div>
+          {activeFilterCount > 0 && (
+            <button type="button" className="clear-filters-chip" onClick={clearAllFilters}>
+              <span>{t.rail.clearAllFilters} ({activeFilterCount})</span>
+              <AnimatedIcon name="close" size={12} />
+            </button>
+          )}
           {themeFilter && <button type="button" className="theme-filter-chip" aria-label={t.themeFilter.clear(themeLabel(themeFilter, locale))} onClick={() => toggleThemeFilter(themeFilter)}>
             {themeLabel(themeFilter, locale)}<AnimatedIcon name="close" size={13} />
           </button>}
@@ -1400,9 +1566,13 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
 
     {selectedEvent && <Reader key={selectedEvent.id} event={selectedEvent} locked={pinnedEvent?.id === selectedEvent.id}
       filteredOut={!filtered.some(event => event.id === selectedEvent.id)} retainedAt={selectedSource?.status === 'error' ? selectedSource.fetchedAt : undefined}
-      isRead={readIds.has(selectedEvent.id)} isStarred={starredIds.has(selectedEvent.id)} locale={locale} contentLang={contentLang}
+      isRead={readIds.has(selectedEvent.id)} isStarred={starredIds.has(selectedEvent.id)} isFollowed={Boolean(selectedWatch)} locale={locale} contentLang={contentLang}
       shareUrl={buildShareUrl(window.location.href, viewState)}
       relatedEvents={selectedRelatedEvents}
+      position={selectedIndex >= 0 ? { index: selectedIndex, total: railEvents.length } : null}
+      onPrev={selectedIndex > 0 ? () => selectEvent(railEvents[selectedIndex - 1].id) : undefined}
+      onNext={selectedIndex >= 0 && selectedIndex < railEvents.length - 1 ? () => selectEvent(railEvents[selectedIndex + 1].id) : undefined}
+      onFollow={waitlistTarget ? undefined : followSelectedEvent}
       onSelectEvent={selectEvent}
       onClose={() => { setSelectedId(null); setPinnedEvent(null); }}
       onStar={() => starEvent(selectedEvent.id)}
@@ -1412,6 +1582,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       <OrbitalPreview
         payload={hoveredMarker}
         eventsById={eventMap}
+        readIds={readIds}
+        starredIds={starredIds}
         locale={locale}
         contentLang={contentLang}
         reducedMotion={reducedMotion}
@@ -1439,6 +1611,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
             if (!pointerInPreviewRef.current) setHoveredMarker(null);
           }, 260);
         }}
+        onDismiss={clearHoverPreview}
         registerPositionUpdater={registerHoverPositionUpdater}
       />
     )}
@@ -1519,6 +1692,10 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       sessionRefreshedIds={sessionRefreshedIds}
       retryFeedback={retryFeedback}
       fileInput={fileInput}
+      backupInput={waitlistTarget ? undefined : backupInput}
+      backupFeedback={backupFeedback}
+      onExportBackup={waitlistTarget ? undefined : exportPersonalBackup}
+      onImportBackup={waitlistTarget ? undefined : importPersonalBackup}
       onRetrySource={source => { void retrySource(source); }}
       onAddSource={() => { setSourcesOpen(false); setObserving('manage'); }}
       onImportSnapshot={process.env.NODE_ENV === 'development' ? importSnapshot : undefined}
@@ -1553,17 +1730,24 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       events={activeSnapshot.events}
       layout={layout}
       autoRotate={autoRotate}
+      quality={quality}
+      failedSourceCount={failedSourceCount}
       onClose={() => setCommandOpen(false)}
       onSelectEvent={selectEvent}
       onSelectRegion={id => changeAnchor(ANCHOR_REGIONS.find(item => item.id === id) ?? null)}
       onChangeBoard={next => changeScope(next)}
+      onSelectEmbodied={() => changeScope('tech', 'embodied')}
       onChangeLayout={setLayout}
       onToggleSpin={() => setAutoRotate(value => {
         const next = !value;
         if (next) setReducedMotion(false);
         return next;
       })}
-      onOpenSources={() => setSourcesOpen(true)}
+      onToggleQuality={() => setQualityMode(quality === 'full' ? 'light' : 'full')}
+      onOpenObservatory={() => setObserving('find')}
+      onFilterUnread={() => { changeReadingFilter('unread'); openRail(); }}
+      onFilterStarred={() => { changeReadingFilter('starred'); openRail(); }}
+      onOpenSources={initial => openSourcesModal(initial ?? 'all')}
       onResetView={reset}
     />}
     {onboardingOpen && <Modal title={t.onboarding.title} locale={locale} className="modal--onboarding" onClose={closeOnboarding}><OnboardingGuide locale={locale} onDone={closeOnboarding} /></Modal>}

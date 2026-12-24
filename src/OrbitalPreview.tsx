@@ -8,6 +8,8 @@ import type { Locale } from './i18n';
 interface OrbitalPreviewProps {
   payload: HoveredMarkerPayload | null;
   eventsById: ReadonlyMap<string, NewsEvent>;
+  readIds?: ReadonlySet<string>;
+  starredIds?: ReadonlySet<string>;
   locale: Locale;
   contentLang: ContentLanguageMode;
   reducedMotion: boolean;
@@ -17,6 +19,7 @@ interface OrbitalPreviewProps {
   onOpenGroup: (id: string, groupIds: string[]) => void;
   onEnterPreview: () => void;
   onLeavePreview: () => void;
+  onDismiss?: () => void;
   registerPositionUpdater?: (fn: ((x: number, y: number) => void) | null) => void;
 }
 
@@ -31,6 +34,8 @@ const SINGLE_SLOT = { offsetX: 28, offsetY: -28, scale: 1.0, opacity: 1.0, width
 export function OrbitalPreview({
   payload,
   eventsById,
+  readIds,
+  starredIds,
   locale,
   contentLang,
   reducedMotion,
@@ -40,9 +45,19 @@ export function OrbitalPreview({
   onOpenGroup,
   onEnterPreview,
   onLeavePreview,
+  onDismiss,
   registerPositionUpdater,
 }: OrbitalPreviewProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!payload || !onDismiss) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onDismiss();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [payload, onDismiss]);
 
   useEffect(() => {
     if (!registerPositionUpdater) return;
@@ -76,17 +91,26 @@ export function OrbitalPreview({
   const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
   const rightExclude = readerOpen ? 468 : railOpen ? 372 : 24;
   const flipX = payload.x + 310 > vw - rightExclude && payload.x - 280 > 24;
-  const flipYTop = payload.y < 140;
-  const flipYBottom = payload.y > vh - 160;
-  const verticalShift = flipYTop ? 68 : flipYBottom ? -68 : 0;
   const overflowCount = Math.max(0, payload.eventIds.length - items.length);
   const isSingle = items.length === 1 && overflowCount === 0;
+  const fanTop = isSingle ? -32 : -66;
+  const fanBottom = isSingle ? 52 : (overflowCount > 0 ? 148 : items.length === 3 ? 124 : 74);
+  const minY = 98;
+  const maxY = vh - 76;
+  const verticalShift = payload.y + fanTop < minY
+    ? minY - (payload.y + fanTop)
+    : payload.y + fanBottom > maxY
+      ? maxY - (payload.y + fanBottom)
+      : 0;
+  const bridgeTop = (isSingle ? -40 : -74) + verticalShift;
+  const bridgeHeight = isSingle ? 88 : (overflowCount > 0 ? 228 : items.length === 3 ? 204 : 152);
 
   return (
     <div
       ref={rootRef}
       className="orbital-preview"
       data-flip-x={flipX ? 'true' : 'false'}
+      data-single={isSingle ? 'true' : 'false'}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
       style={{
         '--preview-x': `${payload.x.toFixed(1)}px`,
@@ -95,11 +119,17 @@ export function OrbitalPreview({
       onPointerEnter={onEnterPreview}
       onPointerLeave={onLeavePreview}
     >
-      <div className="orbital-bridge" aria-hidden="true" />
+      <div
+        className="orbital-bridge"
+        aria-hidden="true"
+        style={{ top: `${bridgeTop.toFixed(0)}px`, height: `${bridgeHeight}px` }}
+      />
       {items.map((event, index) => {
         const slot = isSingle ? SINGLE_SLOT : ARC_SLOTS[index];
         const x = flipX ? -(slot.offsetX + slot.width * slot.scale) : slot.offsetX;
         const y = slot.offsetY + verticalShift;
+        const isRead = readIds?.has(event.id) ?? false;
+        const isStarred = starredIds?.has(event.id) ?? false;
         const dateLabel = /^\d{4}-\d{2}-\d{2}$/.test(event.publishedAt)
           ? event.publishedAt
           : formatLocaleDate(event.publishedAt, locale, false);
@@ -107,7 +137,7 @@ export function OrbitalPreview({
           <button
             key={event.id}
             type="button"
-            className="orbital-card"
+            className={`orbital-card${isRead ? ' is-read' : ''}`}
             style={{
               '--card-color': themes[event.theme].color,
               '--card-x': `${x.toFixed(1)}px`,
@@ -125,6 +155,7 @@ export function OrbitalPreview({
             <span className="orbital-card-meta">
               <i />
               <span>{themeLabel(event.theme, locale)}</span>
+              {isStarred && <span className="orbital-card-star" aria-hidden="true">★</span>}
               <time>{dateLabel}</time>
             </span>
             <strong className="orbital-card-title">{eventTitle(event, locale, contentLang)}</strong>

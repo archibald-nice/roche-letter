@@ -27,10 +27,15 @@ export interface ReaderProps {
   retainedAt?: string;
   isRead: boolean;
   isStarred: boolean;
+  isFollowed?: boolean;
   locale: Locale;
   contentLang: ContentLanguageMode;
   shareUrl: string;
   relatedEvents?: readonly NewsEvent[];
+  position?: { index: number; total: number } | null;
+  onPrev?: () => void;
+  onNext?: () => void;
+  onFollow?: () => void;
   onSelectEvent?: (id: string) => void;
   onClose: () => void;
   onStar: () => void;
@@ -44,10 +49,15 @@ export function Reader({
   retainedAt,
   isRead,
   isStarred,
+  isFollowed = false,
   locale,
   contentLang,
   shareUrl,
   relatedEvents = [],
+  position = null,
+  onPrev,
+  onNext,
+  onFollow,
   onSelectEvent,
   onClose,
   onStar,
@@ -110,8 +120,37 @@ export function Reader({
       style={{ '--event-color': themes[event.theme].color } as CSSProperties}
     >
       <header className="reader-toolbar">
-        <span className="eyebrow"><span className="reader-lock">◇</span> {t.reader.locked}</span>
+        <span className="eyebrow">
+          <span className="reader-lock">◇</span> {t.reader.locked}
+          {position && position.total > 1 && (
+            <span className="reader-position" aria-hidden="true">{position.index + 1} / {position.total}</span>
+          )}
+        </span>
         <div className="reader-actions">
+          {position && position.total > 1 && (
+            <div className="reader-stepper" role="group" aria-label={t.help.keyboard.dispatch}>
+              <button
+                type="button"
+                className="icon-button reader-step-prev"
+                aria-label={t.reader.prevDispatch}
+                data-tooltip={t.reader.prevDispatch}
+                disabled={!onPrev}
+                onClick={onPrev}
+              >
+                <AnimatedIcon name="chevron" size={15} />
+              </button>
+              <button
+                type="button"
+                className="icon-button reader-step-next"
+                aria-label={t.reader.nextDispatch}
+                data-tooltip={t.reader.nextDispatch}
+                disabled={!onNext}
+                onClick={onNext}
+              >
+                <AnimatedIcon name="chevron" size={15} />
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className="icon-button reader-star"
@@ -191,6 +230,15 @@ export function Reader({
           </div>
         )}
 
+        {event.embodied && (
+          <div className="security-meta-bar embodied-meta-bar" aria-label={t.reader.embodied.heading}>
+            <span className="security-pill is-embodied">{t.reader.embodied.tracks[event.embodied.track]}</span>
+            <span className="security-pill is-evidence">{t.reader.embodied.evidenceLevels[event.embodied.evidenceLevel]}</span>
+            {event.embodied.platform && <span className="security-pill">{event.embodied.platform}</span>}
+            {event.embodied.organizations?.map(org => <code className="security-id" key={org}>{org}</code>)}
+          </div>
+        )}
+
         {(locked || filteredOut) && (
           <p className="context-notice">{locked ? t.reader.lockedNotice : t.reader.filteredNotice}</p>
         )}
@@ -202,18 +250,31 @@ export function Reader({
         <EventSummary event={event} locale={locale} contentLang={contentLang} hideSummaryLabel />
 
         {primarySource && (
-          <a
-            className="source-link source-link--primary"
-            href={primarySource.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <span>
-              <strong>{t.reader.primarySourceCta} · {providerLabel(primarySource.name, locale)}</strong>
-              <small>{new URL(primarySource.url).hostname}</small>
-            </span>
-            <AnimatedIcon name="arrow" />
-          </a>
+          <div className="reader-cta-row">
+            <a
+              className="source-link source-link--primary"
+              href={primarySource.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>
+                <strong>{t.reader.primarySourceCta} · {providerLabel(primarySource.name, locale)}</strong>
+                <small>{new URL(primarySource.url).hostname}</small>
+              </span>
+              <AnimatedIcon name="arrow" />
+            </a>
+            {onFollow && (
+              <button
+                type="button"
+                className={`reader-follow-btn${isFollowed ? ' is-following' : ''}`}
+                aria-pressed={isFollowed}
+                onClick={onFollow}
+              >
+                <span aria-hidden="true">{isFollowed ? '✓' : '+'}</span>
+                <span>{isFollowed ? t.reader.followingEvent : t.reader.followEvent}</span>
+              </button>
+            )}
+          </div>
         )}
 
         {/* Tier 2: Cross-source related dispatches */}

@@ -13,6 +13,25 @@ export interface SecurityMetadata {
   exploitedInWild?: boolean | null;
   evidenceLevel: SecurityEvidenceLevel;
 }
+
+export type EmbodiedTrack =
+  | 'robot-model'
+  | 'manipulation'
+  | 'locomotion'
+  | 'sim2real'
+  | 'hardware'
+  | 'dataset'
+  | 'deployment'
+  | 'safety';
+export type EmbodiedEvidenceLevel = 'official' | 'paper' | 'demo' | 'reported';
+
+export interface EmbodiedMetadata {
+  track: EmbodiedTrack;
+  organizations?: string[];
+  platform?: string;
+  modality?: string[];
+  evidenceLevel: EmbodiedEvidenceLevel;
+}
 export type SupportedLocale = 'zh-CN' | 'en' | 'ja' | 'es' | 'de';
 export type ContentLanguageMode = 'original' | 'native' | 'en';
 
@@ -57,6 +76,7 @@ export interface NewsEvent {
   i18n?: Partial<Record<SupportedLocale, LocalizedEventContent>>;
   tags?: string[];
   security?: SecurityMetadata;
+  embodied?: EmbodiedMetadata;
 }
 
 export interface SourceStatus {
@@ -132,8 +152,9 @@ const EMBODIED_TAG_SET = new Set(['embodied', 'robotics', 'humanoid', 'vla']);
 const EMBODIED_TEXT_RE = /\b(?:embodied ai|humanoid robot(?:s|ics)?|robotics?|vision-language-action|vla model|locomotion|manipulation policy|dexterous hand)\b|具身智能|人形机器人|机器人(?:操作|控制|基础模型)/i;
 
 export function isEmbodiedEvent(
-  event: Pick<NewsEvent, 'title' | 'titleOriginal' | 'summary' | 'tags' | 'kind'>,
+  event: Pick<NewsEvent, 'title' | 'titleOriginal' | 'summary' | 'tags' | 'kind' | 'embodied'>,
 ): boolean {
+  if (event.embodied) return true;
   if (event.tags?.some(tag => EMBODIED_TAG_SET.has(tag.toLowerCase()))) return true;
   const hay = `${event.title} ${event.titleOriginal} ${event.summary} ${event.kind}`;
   return EMBODIED_TEXT_RE.test(hay);
@@ -150,7 +171,7 @@ export function safeExternalUrl(value: string): boolean {
   } catch { return false; }
 }
 
-const MAX_SNAPSHOT_SOURCES = 48;
+const MAX_SNAPSHOT_SOURCES = 52;
 const MAX_SNAPSHOT_EVENTS = 1500;
 const supportedLocales = new Set<string>(SUPPORTED_LOCALES);
 
@@ -205,6 +226,34 @@ function validateSecurityMetadata(value: unknown): void {
   }
 }
 
+const embodiedTracks = new Set<string>([
+  'robot-model', 'manipulation', 'locomotion', 'sim2real', 'hardware', 'dataset', 'deployment', 'safety',
+]);
+const embodiedEvidenceLevels = new Set<string>(['official', 'paper', 'demo', 'reported']);
+const embodiedMetaKeys = new Set<string>(['track', 'organizations', 'platform', 'modality', 'evidenceLevel']);
+
+function validateEmbodiedMetadata(value: unknown): void {
+  if (!isPlainObject(value)) throw new Error('事件具身智能元数据必须为对象。');
+  for (const key of Object.keys(value)) {
+    if (!embodiedMetaKeys.has(key)) throw new Error('事件具身智能元数据包含不支持的字段。');
+  }
+  if (typeof value.track !== 'string' || !embodiedTracks.has(value.track)) {
+    throw new Error('事件具身智能元数据 track 无效。');
+  }
+  if (typeof value.evidenceLevel !== 'string' || !embodiedEvidenceLevels.has(value.evidenceLevel)) {
+    throw new Error('事件具身智能元数据 evidenceLevel 无效。');
+  }
+  if (value.organizations !== undefined && (!Array.isArray(value.organizations) || value.organizations.length > 8 || !value.organizations.every(item => typeof item === 'string' && item.trim().length > 0 && item.length <= 80))) {
+    throw new Error('事件具身智能元数据 organizations 格式无效。');
+  }
+  if (value.platform !== undefined && (typeof value.platform !== 'string' || !value.platform.trim() || value.platform.length > 80)) {
+    throw new Error('事件具身智能元数据 platform 格式无效。');
+  }
+  if (value.modality !== undefined && (!Array.isArray(value.modality) || value.modality.length > 8 || !value.modality.every(item => typeof item === 'string' && item.trim().length > 0 && item.length <= 40))) {
+    throw new Error('事件具身智能元数据 modality 格式无效。');
+  }
+}
+
 export function validateSnapshot(input: unknown): Snapshot {
   if (!input || typeof input !== 'object') throw new Error('不是有效的数据快照。');
   const s = input as Partial<Snapshot>;
@@ -217,6 +266,7 @@ export function validateSnapshot(input: unknown): Snapshot {
     if (!e || typeof e.id !== 'string' || !e.id || ids.has(e.id) || typeof e.title !== 'string' || typeof e.titleOriginal !== 'string' || typeof e.summary !== 'string' || typeof e.theme !== 'string' || !Object.hasOwn(themes, e.theme) || typeof e.kind !== 'string' || typeof e.sourceId !== 'string' || typeof e.publishedAt !== 'string' || !Number.isFinite(Date.parse(e.publishedAt)) || !(e.occurredAt === null || (typeof e.occurredAt === 'string' && Number.isFinite(Date.parse(e.occurredAt)))) || !['editorial','source','metadata','ai'].includes(e.summaryMode) || !Array.isArray(e.locations) || !Array.isArray(e.sources) || e.sources.length === 0 || !Array.isArray(e.facts) || !e.facts.every((f: unknown) => typeof f === 'string')) throw new Error('事件字段不完整、时间无效或 ID 重复。');
     if (e.tags !== undefined && (!Array.isArray(e.tags) || e.tags.length > 12 || !e.tags.every((tag: unknown) => typeof tag === 'string' && tag.trim().length > 0 && tag.length <= 40))) throw new Error('事件标签格式无效。');
     if (e.security !== undefined) validateSecurityMetadata(e.security);
+    if (e.embodied !== undefined) validateEmbodiedMetadata(e.embodied);
     if (e.i18n !== undefined) validateLocalizedContent(e.i18n);
     ids.add(e.id);
     for (const g of e.locations) {

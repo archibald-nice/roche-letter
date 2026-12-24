@@ -808,5 +808,19 @@
     "maxEvents": 6,
     "format": "feed",
     "accept": "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8"
+  },
+  {
+    "id": "arxiv-robotics",
+    "name": "arXiv · 具身智能与机器人研究",
+    "shortName": "arXiv cs.RO",
+    "url": "https://export.arxiv.org/api/query?search_query=cat%3Acs.RO&sortBy=submittedDate&sortOrder=descending&max_results=8",
+    "policyUrl": "https://info.arxiv.org/help/api/tou.html",
+    "rights": "arXiv permits retrieval, storage, and sharing of descriptive metadata (CC0). Only titles, metadata abstracts, authors, and official links are shown; paper copyright remains with authors and preprints are not peer-reviewed.",
+    "theme": "ai",
+    "kind": "研究预印本",
+    "tags": ["embodied"],
+    "maxEvents": 6,
+    "format": "feed",
+    "accept": "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8"
   }
 ]

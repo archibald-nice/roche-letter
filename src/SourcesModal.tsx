@@ -23,7 +23,7 @@ export function classifySourceError(error: string | null): SourceErrorCategory {
 const BROWSER_RETRYABLE_BUILTIN_IDS = new Set([
   'usgs', 'eonet', 'gdacs',
   'fed', 'ecb', 'rba',
-  'arxiv', 'arxiv-security', 'nasa', 'nist',
+  'arxiv', 'arxiv-security', 'arxiv-robotics', 'nasa', 'nist',
   'bls-employment', 'bls-cpi', 'bea',
   'eurostat', 'cordis-newsroom', 'statice-iceland', 'cb-iceland',
   'agents-radar', 'pulsar-ai',
@@ -54,6 +54,10 @@ export interface SourcesModalProps {
   sessionRefreshedIds: ReadonlySet<string>;
   retryFeedback: ReadonlyMap<string, RetryFeedback>;
   fileInput: RefObject<HTMLInputElement | null>;
+  backupInput?: RefObject<HTMLInputElement | null>;
+  backupFeedback?: { kind: 'ok' | 'err'; text: string } | null;
+  onExportBackup?: () => void;
+  onImportBackup?: (event: ChangeEvent<HTMLInputElement>) => void;
   onRetrySource: (source: SourceStatus) => void;
   onAddSource: () => void;
   onImportSnapshot?: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -72,6 +76,10 @@ export function SourcesModal({
   sessionRefreshedIds,
   retryFeedback,
   fileInput,
+  backupInput,
+  backupFeedback,
+  onExportBackup,
+  onImportBackup,
   onRetrySource,
   onAddSource,
   onImportSnapshot,
@@ -201,6 +209,24 @@ export function SourcesModal({
           <a href={gemmaLicense.sourceUrl} target="_blank" rel="noopener noreferrer">{t.sources.gemmaSource}</a>
           <pre lang="en">{gemmaLicense.text}</pre>
         </details>
+        {onExportBackup && onImportBackup && backupInput && (
+          <details className="snapshot-debug local-backup">
+            <summary>{t.sources.backupTitle}</summary>
+            <p>{t.sources.backupDesc}</p>
+            <div className="backup-actions">
+              <button type="button" className="subtle-button" onClick={onExportBackup}>
+                {t.sources.backupExport}
+              </button>
+              <button type="button" className="subtle-button" onClick={() => backupInput.current?.click()}>
+                <AnimatedIcon name="import" size={15} />{t.sources.backupRestore}
+              </button>
+              <input ref={backupInput} type="file" accept="application/json,.json" hidden onChange={onImportBackup} aria-label={t.sources.backupRestore} />
+            </div>
+            {backupFeedback && (
+              <p className={`source-retry-hint${backupFeedback.kind === 'ok' ? ' is-ok' : ''}`} role="status">{backupFeedback.text}</p>
+            )}
+          </details>
+        )}
         {onImportSnapshot && (
           <details className="snapshot-debug">
             <summary>{t.snapshotDebug.title}</summary>

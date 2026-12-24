@@ -1077,12 +1077,22 @@ async function run() {
     await verifyGlobeDrag(page);
     await verifyDesktopSourceFilter(page);
 
-    // Wave 2: Command palette (Ctrl+K / Cmd+K)
+    // Wave 2 & v0.3.3: Command palette (Ctrl+K / Cmd+K) -> jump to Embodied track & back
     await page.keyboard.press('Control+k');
     await page.waitForSelector('.modal--command');
     assert.ok(await page.locator('.modal--command .command-item').count() > 0, 'Command palette should list items');
-    await page.keyboard.press('Escape');
+    await page.locator('.modal--command input').fill('embodied');
+    await page.locator('.modal--command .command-item').first().click();
     await page.waitForFunction(() => !document.querySelector('.modal--command'));
+    assert.equal(await page.locator('.app').getAttribute('data-board'), 'tech', 'Command palette embodied action should switch to Tech board');
+    assert.ok(await page.locator('.event-row').count() > 0, 'Embodied track should display curated robotics dispatches');
+    await page.locator('.event-row').first().click();
+    await page.waitForSelector('.reader');
+    assert.equal(await page.locator('.reader .embodied-meta-bar').count(), 1, 'Embodied dispatch should display embodied metadata badges');
+    await page.keyboard.press('Escape');
+    await page.locator('.reader').waitFor({ state: 'detached' });
+    await page.locator('.board-nav button').first().click();
+    await page.waitForFunction(() => document.querySelector('.app')?.getAttribute('data-board') === 'all');
 
     // Wave 2: Orbital hover preview on a visible desktop marker
     const previewMarker = await page.evaluate(() => {
@@ -1106,12 +1116,17 @@ async function run() {
       await page.waitForFunction(() => !document.querySelector('.orbital-preview'), { timeout: 2500 });
     }
 
-    // Interactive bottom theme legend
+    // Interactive bottom theme legend + clear-all-filters chip
     const themeBtns = page.locator('.theme-legend button');
     assert.equal(await themeBtns.count(), 5, 'Expected 5 theme legend buttons');
     await themeBtns.first().click();
     assert.equal(await themeBtns.first().getAttribute('aria-pressed'), 'true');
     assert.match(await page.evaluate(() => location.hash), /theme=/);
+    await page.locator('.clear-filters-chip').waitFor();
+    await page.locator('.clear-filters-chip').click();
+    assert.equal(await themeBtns.first().getAttribute('aria-pressed'), 'false', 'Clear-all-filters chip should reset active theme filter');
+    await themeBtns.first().click();
+    assert.equal(await themeBtns.first().getAttribute('aria-pressed'), 'true');
     await themeBtns.first().click();
     assert.equal(await themeBtns.first().getAttribute('aria-pressed'), 'false');
 
@@ -1125,6 +1140,24 @@ async function run() {
     assert.equal(await page.locator('.reader .reader-drawer').count(), 2, 'Reader should render 2 collapsed details drawers');
     assert.equal(await page.locator('.reader .reader-drawer[open]').count(), 0, 'Reader drawers should start collapsed');
     assert.ok(await page.locator('.reader .geo-card').count() >= 1, 'Reader geo-card should remain attached inside drawer');
+    if (await page.locator('.reader .reader-step-next').isEnabled()) {
+      await page.locator('.reader .reader-step-next').click();
+      await page.waitForFunction(prev => document.querySelector('#reader-title')?.textContent?.trim() !== prev, firstTitle);
+      await page.locator('.reader .reader-step-prev').click();
+      await page.waitForFunction(expected => document.querySelector('#reader-title')?.textContent?.trim() === expected, firstTitle);
+    }
+    if (!officialDemo) {
+      const followBtn = page.locator('.reader .reader-follow-btn');
+      await followBtn.waitFor();
+      await followBtn.click();
+      assert.equal(await followBtn.getAttribute('aria-pressed'), 'true', 'Clicking Follow updates in Reader should immediately track the event');
+      // Second click opens Observatory -> Follow tab with built-in source metadata
+      await followBtn.click();
+      await page.waitForSelector('.modal--observe .observe-watch');
+      await page.locator('.modal--observe .observe-stop').first().click();
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('.modal--observe'));
+    }
 
     // Cross-state reversibility: Reader open on the right must not lock out globe marker hover previews.
     await page.waitForSelector('canvas[data-rendering]', { state: 'detached' });

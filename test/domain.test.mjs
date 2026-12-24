@@ -84,15 +84,41 @@ test('validates optional SecurityMetadata and rejects malformed fields or unknow
   }
 });
 
+test('validates optional EmbodiedMetadata and rejects malformed fields or unknown keys', () => {
+  const valid = snapshot();
+  valid.events[0].theme = 'ai';
+  valid.events[0].embodied = {
+    track: 'robot-model',
+    organizations: ['MIT', 'Stanford'],
+    platform: 'Humanoid',
+    modality: ['vision', 'action'],
+    evidenceLevel: 'paper',
+  };
+  assert.doesNotThrow(() => validateSnapshot(valid));
+
+  for (const bad of [
+    null,
+    [],
+    { track: 'invalid', evidenceLevel: 'paper' },
+    { track: 'manipulation', evidenceLevel: 'rumor' },
+    { track: 'hardware', evidenceLevel: 'official', organizations: Array(9).fill('Lab') },
+    { track: 'hardware', evidenceLevel: 'official', unknownField: true },
+  ]) {
+    const next = snapshot();
+    next.events[0].embodied = bad;
+    assert.throws(() => validateSnapshot(next), /具身智能元数据/);
+  }
+});
+
 test('accepts the expanded feed catalog and still rejects oversized snapshots', () => {
   const next = snapshot();
   const [sample] = next.sources;
-  next.sources.push(...Array.from({ length: 47 }, (_, i) => ({
+  next.sources.push(...Array.from({ length: 51 }, (_, i) => ({
     ...sample, id: `source-${i}`, count: 0,
   })));
-  assert.equal(validateSnapshot(next).sources.length, 48);
+  assert.equal(validateSnapshot(next).sources.length, 52);
   next.sources.push({ ...sample, id: 'overflow', count: 0 });
-  assert.throws(() => validateSnapshot(next), /最多支持 48 个信源/);
+  assert.throws(() => validateSnapshot(next), /最多支持 52 个信源/);
 });
 
 test('schema v1 accepts optional and partial translations for all five locales', () => {

@@ -27,7 +27,7 @@ function extractIdentifiers(event: NewsEvent): Set<string> {
   return ids;
 }
 
-function titleTokens(event: NewsEvent): Set<string> {
+export function titleTokens(event: Pick<NewsEvent, 'title' | 'titleOriginal'>): Set<string> {
   const source = (event.titleOriginal || event.title || '').toLowerCase();
   const tokens = source
     .replace(/[^a-z0-9\u4e00-\u9fff]+/g, ' ')
@@ -36,7 +36,7 @@ function titleTokens(event: NewsEvent): Set<string> {
   return new Set(tokens);
 }
 
-function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
+export function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
   if (a.size < 3 || b.size < 3) return 0;
   let intersection = 0;
   const [smaller, larger] = a.size <= b.size ? [a, b] : [b, a];
@@ -45,6 +45,20 @@ function jaccardSimilarity(a: Set<string>, b: Set<string>): number {
   }
   const union = a.size + b.size - intersection;
   return union === 0 ? 0 : intersection / union;
+}
+
+/**
+ * Returns true when two distinct articles share highly overlapping headline tokens
+ * (typical of syndicated reposts or minor prefix/suffix edits without real updates).
+ */
+export function isLikelyRepostHeadline(
+  a: Pick<NewsEvent, 'title' | 'titleOriginal'>,
+  b: Pick<NewsEvent, 'title' | 'titleOriginal'>,
+  threshold = JACCARD_THRESHOLD,
+): boolean {
+  const ta = titleTokens(a);
+  const tb = titleTokens(b);
+  return jaccardSimilarity(ta, tb) >= threshold;
 }
 
 function shareIdentifier(a: Set<string>, b: Set<string>): boolean {

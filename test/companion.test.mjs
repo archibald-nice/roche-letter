@@ -122,3 +122,24 @@ test('fetchSafePublicText blocks 302 redirects to private/metadata IPs, excess r
   });
   assert.match(ok, /<rss/);
 });
+
+test('validateCompanionPayload enforces endpoint schemas, security theme, and typed error codes', async () => {
+  const { validateCompanionPayload, CompanionError, resolveAndParseFeed } = await import('../scripts/companion.mjs');
+  assert.throws(() => validateCompanionPayload('fetch', null), err => err instanceof CompanionError && err.code === 'invalid-request');
+  assert.throws(() => validateCompanionPayload('fetch', { url: '' }), err => err instanceof CompanionError && err.code === 'invalid-url');
+  assert.throws(() => validateCompanionPayload('fetch', { url: 'https://example.org/rss', format: 'yaml' }), err => err instanceof CompanionError && err.code === 'unsupported-format');
+  assert.throws(() => validateCompanionPayload('fetch', { url: 'https://example.org/rss', maxEvents: 99 }), err => err instanceof CompanionError && err.code === 'invalid-request');
+  assert.throws(() => validateCompanionPayload('interests', { samples: [] }), err => err instanceof CompanionError && err.code === 'invalid-request');
+  assert.throws(() => validateCompanionPayload('schedule', { sources: [{ id: '' }] }), err => err instanceof CompanionError && err.code === 'invalid-request');
+  assert.doesNotThrow(() => validateCompanionPayload('fetch', { url: 'https://example.org/rss', theme: 'security', maxEvents: 10 }));
+
+  const parsed = await resolveAndParseFeed({
+    url: 'https://example.org/sec.xml',
+    theme: 'security',
+    name: 'Sec Feed',
+  }, {
+    lookup: async () => [{ address: '93.184.216.34', family: 4 }],
+    fetchText: async () => `<rss version="2.0"><channel><title>Sec</title><item><title>CVE-2026-9999 Advisory</title><link>https://example.org/adv-1</link><pubDate>Fri, 18 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>`,
+  });
+  assert.equal(parsed.events[0].theme, 'security');
+});

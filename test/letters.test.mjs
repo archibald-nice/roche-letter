@@ -159,3 +159,43 @@ test('storage handles malformed content, unavailable storage and round trips', t
   assert.deepEqual(loadLetters(), emptyLetters());
   assert.doesNotThrow(() => saveLetters(initial));
 });
+
+test('suppresses syndicated repost headlines without real updates and builds structured diffs', async () => {
+  const { summarizeLetterDiff } = await import('../src/letters.ts');
+  const baseline = event('orig', 'feed', {
+    title: 'Global Robotics Conference in Tokyo Opens Friday Morning',
+    titleOriginal: 'Global Robotics Conference in Tokyo Opens Friday Morning',
+    summary: 'Organizers announce conference schedule.',
+    publishedAt: '2026-12-10',
+    occurredAt: '2026-12-18',
+    facts: ['Location: Tokyo'],
+  });
+  const state = followEvent(emptyLetters(), 'feed', 'Robotics Conference', baseline);
+  // Syndicated repost with minor prefix/suffix variation should be suppressed
+  const repost = event('repost', 'feed', {
+    title: 'Global Robotics Conference in Tokyo Opens Friday Morning (Wire)',
+    titleOriginal: 'Global Robotics Conference in Tokyo Opens Friday Morning (Wire)',
+    summary: 'Organizers announce conference schedule.',
+    publishedAt: '2026-12-11',
+    occurredAt: '2026-12-18',
+    facts: ['Location: Tokyo'],
+  });
+  assert.equal(reconcile(state, [repost]), state);
+
+  // Genuine schedule shift or explicit revision triggers an update with structured diff
+  const revised = event('revised', 'feed', {
+    title: 'Global Robotics Conference in Tokyo Postponed to Monday',
+    titleOriginal: 'Global Robotics Conference in Tokyo Postponed to Monday',
+    summary: 'Organizers revised and postponed the conference schedule.',
+    publishedAt: '2026-12-12',
+    occurredAt: '2026-12-21',
+    facts: ['Location: Tokyo', 'New date: Monday'],
+  });
+  const next = reconcile(state, [revised]);
+  assert.equal(next.letters.length, 1);
+  const diff = summarizeLetterDiff(baseline, revised);
+  assert.deepEqual(diff.occurredChanged, { before: '2026-12-18', after: '2026-12-21' });
+  assert.deepEqual(diff.publishedChanged, { before: '2026-12-10', after: '2026-12-12' });
+  assert.ok(diff.titleChanged);
+  assert.deepEqual(diff.addedFacts, ['New date: Monday']);
+});

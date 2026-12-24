@@ -1,6 +1,8 @@
 import type { ContentLanguageMode, NewsEvent } from './domain.ts';
 import { eventSummary, eventTitle, kindLabel, messages, placeEvidence, placeLabel, providerLabel, themeLabel } from './i18n.ts';
 import type { Locale } from './i18n.ts';
+import { loadVersioned, saveVersioned } from './storage/storage.ts';
+import type { StorageLike, StorageSchema } from './storage/storage.ts';
 
 export type ReadingFilter = 'all' | 'unread' | 'read' | 'starred';
 
@@ -34,22 +36,32 @@ function loadIds(value: unknown, limit: number): string[] {
   return Array.isArray(value) && value.every(id => typeof id === 'string') ? recent(value, limit) : [];
 }
 
-export function loadReadingState(): ReadingState {
-  try {
-    const raw = typeof window === 'undefined' ? null : window.localStorage.getItem(READING_STORAGE_KEY);
-    const stored = raw ? JSON.parse(raw) : null;
-    return { readIds: loadIds(stored?.readIds, readLimit), starredIds: loadIds(stored?.starredIds, starLimit) };
-  } catch {
-    return { readIds: [], starredIds: [] };
-  }
+function validateReadingState(value: unknown): ReadingState {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { readIds: [], starredIds: [] };
+  const stored = value as Partial<ReadingState>;
+  return { readIds: loadIds(stored.readIds, readLimit), starredIds: loadIds(stored.starredIds, starLimit) };
 }
 
-export function saveReadingState(state: ReadingState): void {
-  try {
-    if (typeof window !== 'undefined') window.localStorage.setItem(READING_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Reading controls remain available when storage is restricted.
-  }
+const readingStorageSchema: StorageSchema<ReadingState> = {
+  key: READING_STORAGE_KEY,
+  version: 1,
+  maxBytes: 512 * 1024,
+  fallback: () => ({ readIds: [], starredIds: [] }),
+  validate: validateReadingState,
+  trimForQuota: state => {
+    if (state.readIds.length > 0) {
+      return { ...state, readIds: state.readIds.slice(0, Math.floor(state.readIds.length / 2)) };
+    }
+    return null;
+  },
+};
+
+export function loadReadingState(storage?: StorageLike | null): ReadingState {
+  return loadVersioned(readingStorageSchema, storage);
+}
+
+export function saveReadingState(state: ReadingState, storage?: StorageLike | null): void {
+  saveVersioned(readingStorageSchema, state, storage);
 }
 
 function markdownText(value: string): string {

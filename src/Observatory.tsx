@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { AtlasSelect } from './AtlasSelect';
 import { catalog, catalogResult, fetchCatalogFeed } from './catalog';
-import { EventDates, EventSummary } from './EventEvidence';
+import { EventDates, EventSummary, localizeIsoDates } from './EventEvidence';
 import type { FeedRefresh } from './useFeedRefresh';
 import type { LetterDelivery } from './useLetterDelivery';
 import { canonicalizeFeedUrl, customSourceId, MAX_CUSTOM_SOURCES, normalizeTags, REFRESH_MINUTES, tryFetchCustomFeed } from './customFeeds';
@@ -11,9 +11,9 @@ import { discoverSources, localCandidates } from './discovery';
 import type { Candidate } from './discovery';
 import { safeExternalUrl, themes } from './domain';
 import type { ContentLanguageMode, NewsEvent, Snapshot, SourceStatus, ThemeId } from './domain';
-import { eventTitle, formatUtcStamp, kindLabel, messages, providerLabel, themeLabel } from './i18n';
+import { eventTitle, formatLocaleDate, formatUtcStamp, kindLabel, messages, providerLabel, themeLabel } from './i18n';
 import type { Locale } from './i18n';
-import { followEvent, stopFollowing } from './letters';
+import { followEvent, stopFollowing, summarizeLetterDiff } from './letters';
 import type { Letter, LetterState } from './letters';
 import { observatoryCopy } from './observatoryCopy';
 import { refreshLabel, refreshMessages } from './refreshMessages';
@@ -30,7 +30,7 @@ interface Props {
   modelFailed: boolean;
   mail: LetterState;
   setMail: Dispatch<SetStateAction<LetterState>>;
-  initial: 'find' | 'manage' | Letter;
+  initial: 'find' | 'manage' | 'follow' | Letter;
   stars: ReadonlySet<string>;
   onStar: (id: string) => void;
   onSave: (config: CustomSourceConfig, source: SourceStatus, events: NewsEvent[]) => void;
@@ -263,6 +263,57 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
     {tab === 'inbox' && (letter ? <article className="open-letter">
       <button className="observe-ghost" disabled={busy} onClick={() => switchTab('inbox')}>← {c.back}</button>
       <small>{letter.kind === 'update' ? c.watch : c.why} · {topics.includes(letter.reason as ThemeId) ? themeLabel(letter.reason as ThemeId, locale) : letter.reason}</small>
+      {letter.previous && (() => {
+        const diff = summarizeLetterDiff(letter.previous, letter.event);
+        const hasDiff = Boolean(diff.occurredChanged || diff.publishedChanged || diff.titleChanged || diff.addedFacts.length);
+        const formatDiffStamp = (value: string) => (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : `${formatLocaleDate(value, locale, true)} UTC`);
+        return hasDiff ? (
+          <section className="letter-diff" aria-label={c.diffHeading}>
+            <h4>{c.diffHeading}</h4>
+            <dl>
+              {diff.occurredChanged && (
+                <div>
+                  <dt>{c.diffOccurred}</dt>
+                  <dd>
+                    {diff.occurredChanged.before && <s>{formatDiffStamp(diff.occurredChanged.before)}</s>}
+                    {diff.occurredChanged.before && <span aria-hidden="true"> → </span>}
+                    <mark>{diff.occurredChanged.after ? formatDiffStamp(diff.occurredChanged.after) : '—'}</mark>
+                  </dd>
+                </div>
+              )}
+              {diff.publishedChanged && (
+                <div>
+                  <dt>{c.diffPublished}</dt>
+                  <dd>
+                    <s>{formatDiffStamp(diff.publishedChanged.before)}</s>
+                    <span aria-hidden="true"> → </span>
+                    <mark>{formatDiffStamp(diff.publishedChanged.after)}</mark>
+                  </dd>
+                </div>
+              )}
+              {diff.titleChanged && (
+                <div>
+                  <dt>{c.diffTitle}</dt>
+                  <dd>
+                    <s className="letter-diff-old">{diff.titleChanged.before}</s>
+                    <strong className="letter-diff-new">{diff.titleChanged.after}</strong>
+                  </dd>
+                </div>
+              )}
+              {diff.addedFacts.length > 0 && (
+                <div>
+                  <dt>{c.diffNewFacts}</dt>
+                  <dd>
+                    <ul>
+                      {diff.addedFacts.slice(0, 3).map((fact, idx) => <li key={idx}>{localizeIsoDates(fact, locale)}</li>)}
+                    </ul>
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </section>
+        ) : null;
+      })()}
       {letter.previous && <><h4>{c.before}</h4>{evidence(letter.previous)}<h4>{c.after}</h4></>}
       {evidence(letter.event)}
       <div className="letter-actions"><button className="observe-secondary" onClick={() => onStar(letter.event.id)}>{stars.has(letter.event.id) ? t.reading.unstar : t.reading.star}</button>
@@ -300,14 +351,19 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
       </> : <>
         {mail.watches.map(item => {
           const cfg = custom.configs.find(config => config.id === item.sourceId);
+          const builtinSource = !cfg ? snapshot.sources.find(source => source.id === item.sourceId) : undefined;
           const checking = refresh.refreshing.has(item.sourceId);
           const update = mail.letters.find(letter => !letter.read && letter.watchId === item.id);
           return <section className="observe-watch" key={item.id}>
             <strong>{item.query}</strong>
-            {cfg && <>
+            {cfg ? <>
               <p>{cfg.name || cfg.url} · {refreshLabel(cfg.refreshMinutes ?? 0, locale)}</p>
               <small>{r.last} · {cfg.lastAttemptedAt ? formatUtcStamp(cfg.lastAttemptedAt, locale) : r.never}</small>
               <p role="status" className="watch-status">{checking ? r.checking : cfg.lastError ? r.failed + ' · ' + cfg.lastError : !item.baseline ? c.waiting : cfg.lastAttemptedAt && !update ? r.unchanged : null}</p>
+            </> : builtinSource && <>
+              <p>{providerLabel(builtinSource.name, locale)}</p>
+              <small>{c.snapshotSourceNote} · {formatUtcStamp(builtinSource.fetchedAt, locale)}</small>
+              <p role="status" className="watch-status">{!item.baseline ? c.waiting : !update ? r.unchanged : null}</p>
             </>}
             <div className="observe-actions">
               {cfg && <button className="observe-refresh" onClick={() => checking ? refresh.cancel(cfg.id) : void refresh.refresh(cfg.id)}>{checking ? r.cancel : r.check}</button>}

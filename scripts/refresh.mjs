@@ -8,6 +8,7 @@ import {
   canonicalizeUrl,
 } from './adapters.mjs';
 import SOURCE_DEFINITIONS from './sources.json' with { type: 'json' };
+import { computeSnapshotQuality } from './data-quality.mjs';
 import { validateSnapshot } from '../src/domain.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -284,6 +285,7 @@ async function main() {
         newlyFailed: reportSources.filter(item => item.newlyFailed).length,
         totalEvents: events.length,
       },
+      quality: computeSnapshotQuality(snapshot),
       sources: reportSources,
     }, null, 2)}\n`);
   }

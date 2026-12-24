@@ -4,6 +4,8 @@ import { resolveEntityLocations } from './entityResolver.ts';
 import { cleanText as stripTags, clipText as clip, decodeEntities as decodeXmlEntities } from './feed-core/text.ts';
 import { parseDateValue as validDateIso } from './feed-core/dates.ts';
 import { canonicalizeFeedUrl, isPrivateOrLanHost } from './feed-core/url.ts';
+import { loadVersioned, saveVersioned } from './storage/storage.ts';
+import type { StorageLike, StorageSchema } from './storage/storage.ts';
 
 export { canonicalizeFeedUrl, isPrivateOrLanHost };
 
@@ -573,9 +575,18 @@ async function fetchCustomFeed(
         body: JSON.stringify(normalized),
         signal: requestSignal(25_000),
       });
-      const data = await res.json() as { ok?: boolean; error?: string; source?: SourceStatus; events?: NewsEvent[]; discoveredUrl?: string };
+      const data = await res.json() as { ok?: boolean; code?: string; error?: string; source?: SourceStatus; events?: NewsEvent[]; discoveredUrl?: string };
       if (!res.ok || !data.ok || !data.source || !Array.isArray(data.events)) {
-        return { ok: false, corsBlocked: false, errorCode: 'companion', message: data.error || `Companion HTTP ${res.status}` };
+        const mappedCode: FetchCustomErrorCode = data.code === 'invalid-url'
+          ? 'invalid-url'
+          : data.code === 'timeout'
+            ? 'timeout'
+            : data.code === 'http'
+              ? 'http'
+              : data.code === 'invalid-feed' || data.code === 'unsupported-format' || data.code === 'unsafe-xml'
+                ? 'parse'
+                : 'companion';
+        return { ok: false, corsBlocked: false, errorCode: mappedCode, message: data.error || `Companion HTTP ${res.status}` };
       }
       const tags = sourceTags(normalized);
       return {
@@ -624,27 +635,42 @@ async function fetchCustomFeed(
   }
 }
 
-export function loadCustomState(): CustomFeedState {
-  try {
-    if (typeof window === 'undefined') return { configs: [], sources: [], events: [] };
-    const raw = window.localStorage.getItem(CUSTOM_STORAGE_KEY);
-    if (!raw) return { configs: [], sources: [], events: [] };
-    const parsed = JSON.parse(raw) as Partial<CustomFeedState>;
-    if (!Array.isArray(parsed.configs) || !Array.isArray(parsed.sources) || !Array.isArray(parsed.events)) {
-      return { configs: [], sources: [], events: [] };
-    }
-    return { configs: parsed.configs, sources: parsed.sources, events: parsed.events };
-  } catch {
+function validateCustomState(raw: unknown): CustomFeedState {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { configs: [], sources: [], events: [] };
+  const parsed = raw as Partial<CustomFeedState>;
+  if (!Array.isArray(parsed.configs) || !Array.isArray(parsed.sources) || !Array.isArray(parsed.events)) {
     return { configs: [], sources: [], events: [] };
   }
+  const configs = parsed.configs
+    .filter((cfg): cfg is CustomSourceConfig => Boolean(cfg && typeof cfg.id === 'string' && typeof cfg.url === 'string'))
+    .slice(0, MAX_CUSTOM_SOURCES);
+  const configIds = new Set(configs.map(cfg => cfg.id));
+  const sources = parsed.sources.filter(src => Boolean(src && typeof src.id === 'string' && configIds.has(src.id)));
+  const events = parsed.events.filter(evt => Boolean(evt && typeof evt.id === 'string' && configIds.has(evt.sourceId)));
+  return { configs, sources, events };
 }
 
-export function saveCustomState(state: CustomFeedState): void {
-  try {
-    if (typeof window !== 'undefined') window.localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore quota/storage errors in restricted contexts.
-  }
+const customStorageSchema: StorageSchema<CustomFeedState> = {
+  key: CUSTOM_STORAGE_KEY,
+  version: 1,
+  maxBytes: 3_500_000,
+  fallback: () => ({ configs: [], sources: [], events: [] }),
+  validate: validateCustomState,
+  trimForQuota: state => {
+    if (state.events.length > 0) {
+      const keep = Math.floor(state.events.length / 2);
+      return { ...state, events: state.events.slice(0, keep) };
+    }
+    return null;
+  },
+};
+
+export function loadCustomState(storage?: StorageLike | null): CustomFeedState {
+  return loadVersioned(customStorageSchema, storage);
+}
+
+export function saveCustomState(state: CustomFeedState, storage?: StorageLike | null): void {
+  saveVersioned(customStorageSchema, state, storage);
 }
 
 export function clearCustomSource(state: CustomFeedState, id: string): CustomFeedState {

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>Roche Letter · Starter Public Feeds (Redistributable)</title>
+    <docs>https://github.com/archibald-nice/roche-letter/blob/main/docs/PUBLICATION.md</docs>
+  </head>
+  <body>
+    <outline text="Earth &amp; Space" title="Earth &amp; Space">
+      <outline type="rss" text="USGS Earthquakes M4.5+" title="USGS Earthquakes M4.5+" xmlUrl="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson" htmlUrl="https://earthquake.usgs.gov/" />
+      <outline type="rss" text="NASA EONET Natural Events" title="NASA EONET Natural Events" xmlUrl="https://eonet.gsfc.nasa.gov/api/v3/events?status=open&amp;limit=20" htmlUrl="https://eonet.gsfc.nasa.gov/" />
+      <outline type="rss" text="NASA News Releases" title="NASA News Releases" xmlUrl="https://www.nasa.gov/news-release/feed/" htmlUrl="https://www.nasa.gov/" />
+      <outline type="rss" text="GDACS Global Disasters" title="GDACS Global Disasters" xmlUrl="https://www.gdacs.org/xml/rss.xml" htmlUrl="https://www.gdacs.org/" />
+    </outline>
+    <outline text="Economy &amp; Policy" title="Economy &amp; Policy">
+      <outline type="rss" text="Federal Reserve Press Releases" title="Federal Reserve Press Releases" xmlUrl="https://www.federalreserve.gov/feeds/press_all.xml" htmlUrl="https://www.federalreserve.gov/" />
+      <outline type="rss" text="European Central Bank Press" title="European Central Bank Press" xmlUrl="https://www.ecb.europa.eu/rss/press.html" htmlUrl="https://www.ecb.europa.eu/" />
+      <outline type="rss" text="Eurostat News" title="Eurostat News" xmlUrl="https://ec.europa.eu/eurostat/api/dissemination/news/v1/feed?format=atom" htmlUrl="https://ec.europa.eu/eurostat/" />
+    </outline>
+    <outline text="AI &amp; Robotics" title="AI &amp; Robotics">
+      <outline type="rss" text="arXiv cs.AI" title="arXiv cs.AI" xmlUrl="https://export.arxiv.org/api/query?search_query=cat%3Acs.AI&amp;sortBy=submittedDate&amp;sortOrder=descending&amp;max_results=8" htmlUrl="https://arxiv.org/list/cs.AI/recent" />
+      <outline type="rss" text="arXiv cs.RO (Robotics)" title="arXiv cs.RO (Robotics)" xmlUrl="https://export.arxiv.org/api/query?search_query=cat%3Acs.RO&amp;sortBy=submittedDate&amp;sortOrder=descending&amp;max_results=8" htmlUrl="https://arxiv.org/list/cs.RO/recent" />
+      <outline type="rss" text="NIST News" title="NIST News" xmlUrl="https://www.nist.gov/news-events/news/rss.xml" htmlUrl="https://www.nist.gov/" />
+    </outline>
+    <outline text="Security" title="Security">
+      <outline type="rss" text="CISA Cybersecurity Advisories" title="CISA Cybersecurity Advisories" xmlUrl="https://www.cisa.gov/cybersecurity-advisories/all.xml" htmlUrl="https://www.cisa.gov/news-events/cybersecurity-advisories" />
+      <outline type="rss" text="UK NCSC Advisories" title="UK NCSC Advisories" xmlUrl="https://www.ncsc.gov.uk/api/1/services/v1/report-rss-feed.xml" htmlUrl="https://www.ncsc.gov.uk/" />
+      <outline type="rss" text="CERT-EU Security Advisories" title="CERT-EU Security Advisories" xmlUrl="https://cert.europa.eu/publications/security-advisories-rss" htmlUrl="https://cert.europa.eu/" />
+      <outline type="rss" text="Debian Security Advisories" title="Debian Security Advisories" xmlUrl="https://www.debian.org/security/dsa-long" htmlUrl="https://www.debian.org/security/" />
+      <outline type="rss" text="arXiv cs.CR (Cryptography &amp; Security)" title="arXiv cs.CR (Cryptography &amp; Security)" xmlUrl="https://export.arxiv.org/api/query?search_query=cat%3Acs.CR&amp;sortBy=submittedDate&amp;sortOrder=descending&amp;max_results=8" htmlUrl="https://arxiv.org/list/cs.CR/recent" />
+    </outline>
+  </body>
+</opml>

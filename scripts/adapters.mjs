@@ -407,9 +407,60 @@ export function extractSecurityMetadata(item, definition) {
   return metadata;
 }
 
+const EMBODIED_ORG_PATTERNS = [
+  ['NVIDIA', /\bnvidia\b/i],
+  ['Google DeepMind', /\b(?:google\s+deepmind|deepmind)\b/i],
+  ['Toyota Research Institute', /\btoyota\s+research\s+institute\b/i],
+  ['Boston Dynamics', /\bboston\s+dynamics\b/i],
+  ['Unitree', /\bunitree\b/i],
+  ['Figure AI', /\bfigure\s+ai\b/i],
+  ['Physical Intelligence', /\bphysical\s+intelligence\b/i],
+  ['MIT', /\bmit\b/],
+  ['Stanford', /\bstanford\b/i],
+  ['CMU', /\b(?:carnegie\s+mellon|cmu)\b/i],
+  ['UC Berkeley', /\b(?:uc\s+berkeley|berkeley)\b/i],
+  ['ETH Zurich', /\beth\s+z[uü]rich\b/i],
+];
+
+const EMBODIED_TRACK_RULES = [
+  ['safety', /\b(?:safety|safe\s+control|collision\s+avoidance|barrier\s+function|alignment)\b/i],
+  ['dataset', /\b(?:dataset|benchmark|evaluation\s+suite|leaderboard|teleoperation\s+data)\b/i],
+  ['sim2real', /\b(?:sim2real|sim-to-real|simulation|world\s+model|isaac\s+sim|mujoco|reinforcement\s+learning)\b/i],
+  ['hardware', /\b(?:actuator|tactile\s+sensor|exoskeleton|soft\s+robot|tendon|pcb|gripper\s+design|hardware)\b/i],
+  ['manipulation', /\b(?:manipulation|grasp(?:ing)?|dexterous\s+hand|bimanual|pick-and-place|visuomotor)\b/i],
+  ['locomotion', /\b(?:locomotion|humanoid\s+walk|biped(?:al)?|quadruped|legged\s+robot|navigation|slam)\b/i],
+  ['deployment', /\b(?:warehouse|surgical\s+robot|factory|industrial\s+deployment|household\s+robot)\b/i],
+  ['robot-model', /\b(?:vla|vision-language-action|foundation\s+model|embodied\s+(?:ai|agent|policy)|generalist\s+robot)\b/i],
+];
+
+export function extractEmbodiedMetadata(item, definition) {
+  const text = `${item.title ?? ''} ${item.summary ?? ''}`;
+  let track = 'robot-model';
+  for (const [candidate, pattern] of EMBODIED_TRACK_RULES) {
+    if (pattern.test(text)) {
+      track = candidate;
+      break;
+    }
+  }
+  const organizations = [];
+  for (const [org, pattern] of EMBODIED_ORG_PATTERNS) {
+    if (pattern.test(text)) {
+      organizations.push(org);
+      if (organizations.length >= 4) break;
+    }
+  }
+  const metadata = {
+    track,
+    evidenceLevel: definition.kind === '研究预印本' ? 'paper' : 'official',
+  };
+  if (organizations.length > 0) metadata.organizations = organizations;
+  return metadata;
+}
+
 export function feedItemsToEvents(items, definition) {
   const tags = normalizeDefinitionTags(definition.tags);
   const isSecurity = definition.theme === 'security' || tags.some(tag => tag.toLowerCase() === 'security');
+  const isEmbodiedSource = tags.some(tag => ['embodied', 'robotics', 'humanoid', 'vla'].includes(tag.toLowerCase()));
   return items.slice(0, definition.maxEvents ?? 20).map(item => {
     const summary = normalizeFeedSummary(item, definition);
     const geoLocations = item.geo
@@ -449,12 +500,13 @@ export function feedItemsToEvents(items, definition) {
           publishedAt: item.publishedAt,
         },
       ],
-      facts: (definition.id === 'arxiv' || definition.id === 'arxiv-security') ? arxivFacts(item) : feedFacts({ ...item, summary }, definition),
+      facts: definition.id.startsWith('arxiv') ? arxivFacts(item) : feedFacts({ ...item, summary }, definition),
       sourceId: definition.id,
       summaryMode: summary ? 'source' : 'metadata',
     };
     if (tags.length) event.tags = tags;
     if (isSecurity) event.security = extractSecurityMetadata(item, definition);
+    if (isEmbodiedSource) event.embodied = extractEmbodiedMetadata(item, definition);
     return event;
   });
 }

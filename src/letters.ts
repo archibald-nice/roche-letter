@@ -2,6 +2,9 @@ import { canonicalizeFeedUrl, customSourceId, safeCustomEventUrl } from './custo
 import type { CustomSourceConfig } from './customFeeds.ts';
 import { isCatalogFeed } from './discovery.ts';
 import type { NewsEvent, Snapshot } from './domain.ts';
+import { isLikelyRepostHeadline } from './eventDedup.ts';
+import { loadVersioned, saveVersioned } from './storage/storage.ts';
+import type { StorageLike, StorageSchema } from './storage/storage.ts';
 
 export interface Letter {
   id: string;
@@ -99,22 +102,30 @@ function sanitize(value: unknown): LetterState {
   };
 }
 
-export function loadLetters(): LetterState {
-  try {
-    const raw = typeof window === 'undefined' ? null : window.localStorage.getItem(STORAGE_KEY);
-    return raw && raw.length <= MAX_STORAGE ? sanitize(JSON.parse(raw)) : emptyLetters();
-  } catch { return emptyLetters(); }
+const letterStorageSchema: StorageSchema<LetterState> = {
+  key: STORAGE_KEY,
+  version: 1,
+  maxBytes: MAX_STORAGE,
+  fallback: emptyLetters,
+  validate: sanitize,
+  trimForQuota: state => {
+    if (state.letters.length > 0) {
+      const keep = Math.max(0, state.letters.length - Math.max(1, Math.ceil(state.letters.length * 0.25)));
+      return { ...state, letters: state.letters.slice(0, keep) };
+    }
+    if (state.watches.length > 0) {
+      return { ...state, watches: state.watches.slice(0, state.watches.length - 1) };
+    }
+    return null;
+  },
+};
+
+export function loadLetters(storage?: StorageLike | null): LetterState {
+  return loadVersioned(letterStorageSchema, storage);
 }
 
-export function saveLetters(state: LetterState): void {
-  try {
-    if (typeof window === 'undefined') return;
-    const safe = sanitize(state);
-    let raw = JSON.stringify(safe);
-    while (raw.length > MAX_STORAGE && safe.letters.length) { safe.letters.pop(); raw = JSON.stringify(safe); }
-    while (raw.length > MAX_STORAGE && safe.watches.length) { safe.watches.pop(); raw = JSON.stringify(safe); }
-    if (raw.length <= MAX_STORAGE) window.localStorage.setItem(STORAGE_KEY, raw);
-  } catch { /* Storage may be unavailable or full. */ }
+export function saveLetters(state: LetterState, storage?: StorageLike | null): void {
+  saveVersioned(letterStorageSchema, state, storage);
 }
 
 export function followEvent(state: LetterState, sourceId: string, query: string, baseline?: NewsEvent): LetterState {
@@ -156,6 +167,32 @@ function sameArticle(a: NewsEvent, b: NewsEvent): boolean {
   return b.sources.some(s => { const url = canonicalizeFeedUrl(s.url); return !!url && urls.has(url); });
 }
 
+export interface LetterDiff {
+  publishedChanged: { before: string; after: string } | null;
+  occurredChanged: { before: string | null; after: string | null } | null;
+  titleChanged: { before: string; after: string } | null;
+  addedFacts: string[];
+}
+
+export function summarizeLetterDiff(previous: NewsEvent, next: NewsEvent): LetterDiff {
+  const beforeTitle = (previous.titleOriginal || previous.title).trim();
+  const afterTitle = (next.titleOriginal || next.title).trim();
+  const prevFacts = new Set(previous.facts.map(f => normalized(f)));
+  const addedFacts = next.facts.filter(f => f.trim() && !prevFacts.has(normalized(f)));
+  return {
+    publishedChanged: previous.publishedAt !== next.publishedAt
+      ? { before: previous.publishedAt, after: next.publishedAt }
+      : null,
+    occurredChanged: previous.occurredAt !== next.occurredAt && Boolean(previous.occurredAt || next.occurredAt)
+      ? { before: previous.occurredAt, after: next.occurredAt }
+      : null,
+    titleChanged: normalized(beforeTitle) !== normalized(afterTitle)
+      ? { before: beforeTitle, after: afterTitle }
+      : null,
+    addedFacts,
+  };
+}
+
 const revisionWords = /\b(?:correct(?:ion|ed|s|ing)?|retract(?:ion|ed|s|ing)?|revis(?:e|ed|es|ion|ing)|postpon(?:e|ed|es|ement|ing)|delay(?:ed|s|ing)?|reschedul(?:e|ed|es|ing)|cancel(?:led|ed|s|lation|ing)?)\b|修正|订正|訂正|纠正|糾正|更正|撤回|延期|推迟|推遲|延后|延後|取消|取り消|取(?:り)?消し|遅延|中止|corregid|correcci[oó]n|rectific|retract|aplaz|retras|cancelaci[oó]n|cancelad|korrig|korrektur|zurückgezog|widerruf|verschieb|verzöger|abgesagt/iu;
 function meaningful(previous: NewsEvent, next: NewsEvent, query: string): boolean {
   if (sameArticle(previous, next)) {
@@ -166,6 +203,12 @@ function meaningful(previous: NewsEvent, next: NewsEvent, query: string): boolea
   const prevTime = Date.parse(previous.publishedAt), nextTime = Date.parse(next.publishedAt);
   if (!(nextTime > prevTime) || !containsTerm(eventText(next), query)) return false;
   if (normalized(previous.titleOriginal || previous.title) === normalized(next.titleOriginal || next.title)) return false;
+  // Suppress syndicated reposts with nearly identical headlines unless a date shift or explicit revision appeared.
+  if (isLikelyRepostHeadline(previous, next)) {
+    const dateShifted = previous.occurredAt !== next.occurredAt && Boolean(next.occurredAt);
+    const hasRevision = revisionWords.test(normalized(eventText(next))) && !revisionWords.test(normalized(eventText(previous)));
+    if (!dateShifted && !hasRevision) return false;
+  }
   return true;
 }
 

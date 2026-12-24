@@ -16,6 +16,73 @@ const MAX_FEED_BYTES = 4 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
 const COMPANION_TIMEOUT_MS = 15_000;
 const BLOCKED_CONTENT_TYPE = /^(?:image|audio|video)\/|application\/(?:octet-stream|zip|x-msdownload|pdf|x-executable)/i;
+const VALID_COMPANION_FORMATS = new Set(['auto', 'feed', 'json-feed', 'geojson', 'eonet', 'gdacs']);
+const VALID_COMPANION_THEMES = new Set(['earth', 'economy', 'ai', 'space', 'security']);
+
+export class CompanionError extends Error {
+  constructor(code, message, status = 400) {
+    super(message);
+    this.name = 'CompanionError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export function validateCompanionPayload(endpoint, body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new CompanionError('invalid-request', '请求体必须是 JSON 对象。', 400);
+  }
+  if (endpoint === 'discover') {
+    if (typeof body.url !== 'string' || !body.url.trim() || body.url.length > 2048) {
+      throw new CompanionError('invalid-url', 'url 必须是非空字符串且不超过 2048 字符。', 400);
+    }
+    return body;
+  }
+  if (endpoint === 'interests') {
+    if (!Array.isArray(body.samples) || body.samples.length === 0 || body.samples.length > 24
+      || !body.samples.every(item => typeof item === 'string' && item.trim().length > 0 && item.length <= 240)) {
+      throw new CompanionError('invalid-request', 'samples 必须是 1–24 条非空短文本数组。', 400);
+    }
+    return body;
+  }
+  if (endpoint === 'schedule') {
+    const list = body.sources;
+    if (list !== undefined && (!Array.isArray(list) || list.length > 50)) {
+      throw new CompanionError('invalid-request', 'sources 必须是最多 50 项的数组。', 400);
+    }
+    if (Array.isArray(list)) {
+      for (const item of list) {
+        if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id.trim() || item.id.length > 128
+          || typeof item.url !== 'string' || !item.url.trim() || item.url.length > 2048) {
+          throw new CompanionError('invalid-request', 'schedule 中的每个信源必须包含有效的 id 和 url。', 400);
+        }
+      }
+    }
+    return body;
+  }
+  if (endpoint === 'fetch') {
+    if (typeof body.url !== 'string' || !body.url.trim() || body.url.length > 2048) {
+      throw new CompanionError('invalid-url', 'url 必须是非空字符串且不超过 2048 字符。', 400);
+    }
+    if (body.name !== undefined && (typeof body.name !== 'string' || body.name.length > 120)) {
+      throw new CompanionError('invalid-request', 'name 长度不能超过 120 字符。', 400);
+    }
+    if (body.format !== undefined && (typeof body.format !== 'string' || !VALID_COMPANION_FORMATS.has(body.format))) {
+      throw new CompanionError('unsupported-format', `不支持的订阅格式：${String(body.format)}`, 400);
+    }
+    if (body.theme !== undefined && (typeof body.theme !== 'string' || !VALID_COMPANION_THEMES.has(body.theme))) {
+      throw new CompanionError('invalid-request', `不支持的主题分类：${String(body.theme)}`, 400);
+    }
+    if (body.maxEvents !== undefined && (!Number.isFinite(Number(body.maxEvents)) || Number(body.maxEvents) < 1 || Number(body.maxEvents) > 40)) {
+      throw new CompanionError('invalid-request', 'maxEvents 必须在 1–40 之间。', 400);
+    }
+    if (body.tags !== undefined && (!Array.isArray(body.tags) || body.tags.length > 12 || !body.tags.every(t => typeof t === 'string' && t.length <= 32))) {
+      throw new CompanionError('invalid-request', 'tags 最多 12 项且每项不超过 32 字符。', 400);
+    }
+    return body;
+  }
+  throw new CompanionError('invalid-request', '未知接口。', 404);
+}
 
 /**
  * Returns true if an IPv4 or IPv6 address belongs to loopback, private, link-local, or reserved ranges.
@@ -53,17 +120,17 @@ export function isBlockedIp(rawIp) {
  */
 export async function assertSafePublicUrl(rawUrl, lookupFn = dns.lookup) {
   const canonical = canonicalizeUrl(rawUrl);
-  if (!canonical) throw new Error('仅支持有效的 HTTPS 地址。');
+  if (!canonical) throw new CompanionError('invalid-url', '仅支持有效的 HTTPS 地址。');
   const url = new URL(canonical);
-  if (url.port && url.port !== '443') throw new Error('仅允许标准 HTTPS (443) 端口。');
+  if (url.port && url.port !== '443') throw new CompanionError('invalid-url', '仅允许标准 HTTPS (443) 端口。');
   if (net.isIP(url.hostname)) {
-    if (isBlockedIp(url.hostname)) throw new Error('禁止访问本地或内网 IP 地址。');
+    if (isBlockedIp(url.hostname)) throw new CompanionError('private-host', '禁止访问本地或内网 IP 地址。');
     return url.href;
   }
   const records = await lookupFn(url.hostname, { all: true });
   const list = Array.isArray(records) ? records : [records];
   if (!list.length || list.some(r => isBlockedIp(r?.address))) {
-    throw new Error('目标域名解析到非公网 IP，已拦截。');
+    throw new CompanionError('private-host', '目标域名解析到非公网 IP，已拦截。');
   }
   return url.href;
 }
@@ -93,8 +160,8 @@ export async function fetchSafePublicText(rawUrl, options = {}) {
     });
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers?.get?.('location');
-      if (!location) throw new Error(`HTTP ${response.status} 重定向缺少目标地址。`);
-      if (hop >= (options.maxRedirects ?? MAX_REDIRECTS)) throw new Error('重定向次数过多，已拦截。');
+      if (!location) throw new CompanionError('redirect-blocked', `HTTP ${response.status} 重定向缺少目标地址。`);
+      if (hop >= (options.maxRedirects ?? MAX_REDIRECTS)) throw new CompanionError('redirect-blocked', '重定向次数过多，已拦截。');
       const nextUrl = new URL(location, currentUrl).href;
       if (options.validateUrl) options.validateUrl(nextUrl);
       currentUrl = await assertSafePublicUrl(nextUrl, lookupFn);
@@ -104,17 +171,17 @@ export async function fetchSafePublicText(rawUrl, options = {}) {
   }
 
   if (!response?.ok) {
-    throw new Error(`HTTP ${response?.status ?? 502} ${response?.statusText ?? ''}`.trim());
+    throw new CompanionError('http', `HTTP ${response?.status ?? 502} ${response?.statusText ?? ''}`.trim());
   }
   const contentType = response.headers?.get?.('content-type') || '';
   if (BLOCKED_CONTENT_TYPE.test(contentType)) {
-    throw new Error(`不允许的内容类型：${contentType}`);
+    throw new CompanionError('unsupported-format', `不允许的内容类型：${contentType}`);
   }
 
   let text = '';
   if (!response.body) {
     text = typeof response.text === 'function' ? await response.text() : '';
-    if (text.length > maxBytes) throw new Error('信源响应超过 4 MiB 上限。');
+    if (text.length > maxBytes) throw new CompanionError('too-large', '信源响应超过 4 MiB 上限。');
   } else {
     const reader = response.body.getReader();
     const chunks = [];
@@ -126,7 +193,7 @@ export async function fetchSafePublicText(rawUrl, options = {}) {
         total += value.byteLength;
         if (total > maxBytes) {
           await reader.cancel('Response exceeded size limit').catch(() => {});
-          throw new Error('信源响应超过 4 MiB 上限。');
+          throw new CompanionError('too-large', '信源响应超过 4 MiB 上限。');
         }
         chunks.push(value);
       }
@@ -137,7 +204,7 @@ export async function fetchSafePublicText(rawUrl, options = {}) {
   }
 
   if (/<!ENTITY\b/i.test(text) || /<!DOCTYPE\s+(?!html\b)/i.test(text)) {
-    throw new Error('检测到不安全的 XML 实体声明（DOCTYPE/ENTITY），已拒绝解析。');
+    throw new CompanionError('unsafe-xml', '检测到不安全的 XML 实体声明（DOCTYPE/ENTITY），已拒绝解析。');
   }
   return options.includeFinalUrl ? { text, url: currentUrl } : text;
 }
@@ -182,7 +249,7 @@ export async function resolveAndParseFeed(payload, deps = {}) {
 
   const host = new URL(targetUrl).hostname;
   const name = (typeof payload?.name === 'string' && payload.name.trim()) || host;
-  const theme = ['earth', 'economy', 'ai', 'space'].includes(payload?.theme) ? payload.theme : 'earth';
+  const theme = VALID_COMPANION_THEMES.has(payload?.theme) ? payload.theme : 'earth';
   const tags = [...new Set([payload?.tag, ...(Array.isArray(payload?.tags) ? payload.tags : [])]
     .filter(tag => typeof tag === 'string' && tag.trim()).map(tag => tag.trim().slice(0, 32)))].slice(0, 12);
   const pub = payload?.publisherLocation;
@@ -226,7 +293,7 @@ export async function resolveAndParseFeed(payload, deps = {}) {
       sources: event.sources.map(source => ({ ...source, name })),
     };
   });
-  if (!events.length) throw new Error('未找到可读取的条目。');
+  if (!events.length) throw new CompanionError('invalid-feed', '未找到可读取的条目。');
   const now = new Date().toISOString();
   const source = {
     id: definition.id,
@@ -286,12 +353,14 @@ if (import.meta.main) {
           chunks.push(chunk);
         }
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        if (url.pathname.endsWith('/schedule')) return sendJson(res, 200, { ok: true, changes: pool.sync(body) });
-        if (url.pathname.endsWith('/interests')) {
+        const endpoint = url.pathname.split('/').pop();
+        validateCompanionPayload(endpoint, body);
+        if (endpoint === 'schedule') return sendJson(res, 200, { ok: true, changes: pool.sync(body) });
+        if (endpoint === 'interests') {
           const topics = await inferInterests(body.samples, process.env.ROCHE_INTEREST_MODEL);
           return sendJson(res, 200, { ok: true, topics });
         }
-        if (url.pathname.endsWith('/discover')) {
+        if (endpoint === 'discover') {
           const result = await discoverPublicText(body.url, { includeFinalUrl: true });
           res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-atlas-final-url': result.url });
           return res.end(result.text);
@@ -304,9 +373,17 @@ if (import.meta.main) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
         return res.end(html);
       }
-      sendJson(res, 404, { ok: false, error: 'Not found' });
+      sendJson(res, 404, { ok: false, code: 'not-found', error: 'Not found' });
     } catch (error) {
-      sendJson(res, 400, { ok: false, error: error instanceof Error ? error.message : String(error) });
+      const code = error instanceof CompanionError
+        ? error.code
+        : error?.name === 'TimeoutError'
+          ? 'timeout'
+          : error instanceof SyntaxError
+            ? 'invalid-request'
+            : 'companion-error';
+      const status = error instanceof CompanionError ? error.status : 400;
+      sendJson(res, status, { ok: false, code, error: error instanceof Error ? error.message : String(error) });
     }
   });
   server.listen(PORT, HOST, () => {
