@@ -1,7 +1,9 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 export const COOKIE_NAME = 'roche_session';
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const DEFAULT_USERNAME = 'admin';
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const SLIDING_REFRESH_AFTER_MS = 24 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_MAX_ATTEMPTS = 10;
 
@@ -9,9 +11,31 @@ function sha256(value) {
   return createHash('sha256').update(String(value), 'utf8').digest();
 }
 
+export function resolveAuthCredentials({ username = '', password = '' } = {}) {
+  const pwd = typeof password === 'string' ? password : '';
+  if (!pwd) return { enabled: false, username: '', password: '' };
+  const user = typeof username === 'string' && username.trim() ? username.trim() : DEFAULT_USERNAME;
+  return { enabled: true, username: user, password: pwd };
+}
+
 export function verifyPassword(input, expected) {
   if (typeof input !== 'string' || typeof expected !== 'string' || !expected) return false;
   return timingSafeEqual(sha256(input), sha256(expected));
+}
+
+export function verifyCredentials(candidate, expected) {
+  if (!expected?.enabled || !expected.password || !expected.username) return false;
+  const userInput = typeof candidate?.username === 'string' ? candidate.username.trim() : '';
+  const passInput = typeof candidate?.password === 'string' ? candidate.password : '';
+  const userOk = timingSafeEqual(sha256(userInput), sha256(expected.username));
+  const passOk = timingSafeEqual(sha256(passInput), sha256(expected.password));
+  return Boolean(userOk && passOk);
+}
+
+export function deriveSessionSigningKey(dbSecret, credentials) {
+  if (!dbSecret || !credentials?.enabled) return '';
+  const credHash = sha256(`${credentials.username}\0${credentials.password}`);
+  return createHmac('sha256', dbSecret).update(credHash).digest('hex');
 }
 
 function signPayload(payloadB64, secret) {
@@ -25,22 +49,35 @@ export function createSessionToken(secret, now = Date.now()) {
   return `${payloadB64}.${signature}`;
 }
 
-export function verifySessionToken(token, secret, now = Date.now()) {
-  if (typeof token !== 'string' || typeof secret !== 'string' || !secret) return false;
+export function inspectSessionToken(token, secret, now = Date.now()) {
+  if (typeof token !== 'string' || typeof secret !== 'string' || !secret) {
+    return { valid: false, shouldRefresh: false };
+  }
   const parts = token.split('.');
-  if (parts.length !== 2) return false;
+  if (parts.length !== 2) return { valid: false, shouldRefresh: false };
   const [payloadB64, signature] = parts;
-  if (!payloadB64 || !signature) return false;
+  if (!payloadB64 || !signature) return { valid: false, shouldRefresh: false };
   const expected = signPayload(payloadB64, secret);
   const sigBuf = Buffer.from(signature, 'utf8');
   const expBuf = Buffer.from(expected, 'utf8');
-  if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return false;
+  if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) {
+    return { valid: false, shouldRefresh: false };
+  }
   try {
     const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
-    return typeof payload?.exp === 'number' && payload.exp > now;
+    if (typeof payload?.exp !== 'number' || payload.exp <= now) {
+      return { valid: false, shouldRefresh: false };
+    }
+    const iat = typeof payload.iat === 'number' ? payload.iat : 0;
+    const shouldRefresh = iat > 0 && (now - iat) >= SLIDING_REFRESH_AFTER_MS;
+    return { valid: true, shouldRefresh, iat, exp: payload.exp };
   } catch {
-    return false;
+    return { valid: false, shouldRefresh: false };
   }
+}
+
+export function verifySessionToken(token, secret, now = Date.now()) {
+  return inspectSessionToken(token, secret, now).valid;
 }
 
 export function parseCookies(cookieHeader) {

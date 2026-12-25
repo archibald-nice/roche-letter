@@ -51,15 +51,18 @@ test('selfhost HTTP server supports auth, empty DB, CRUD, refresh failure retent
     };
   };
 
+  let nowMs = Date.parse('2026-12-25T10:00:00Z');
   let app = createSelfhostServer({
     host: '127.0.0.1',
     port: 0,
     dbPath,
     distHtmlPath: htmlPath,
+    username: 'archie',
     password: 'secret-passphrase',
     allowedOrigins: 'https://trusted.example',
     enableScheduler: false,
     resolveFeed: mockResolveFeed,
+    clock: () => nowMs,
     logger: { log() {}, warn() {} },
   });
   let info = await app.start();
@@ -92,22 +95,50 @@ test('selfhost HTTP server supports auth, empty DB, CRUD, refresh failure retent
     });
     assert.equal(badOrigin.status, 403);
 
-    // Allowed custom origin succeeds login with wrong password rejected first.
+    // Allowed custom origin rejects wrong username or wrong password.
+    const badUser = await fetch(`${info.url}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://trusted.example' },
+      body: JSON.stringify({ username: 'admin', password: 'secret-passphrase' }),
+    });
+    assert.equal(badUser.status, 401);
+
     const badLogin = await fetch(`${info.url}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: 'https://trusted.example' },
-      body: JSON.stringify({ password: 'wrong' }),
+      body: JSON.stringify({ username: 'archie', password: 'wrong' }),
     });
     assert.equal(badLogin.status, 401);
 
     const loginRes = await fetch(`${info.url}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: 'https://trusted.example' },
-      body: JSON.stringify({ password: 'secret-passphrase' }),
+      body: JSON.stringify({ username: 'archie', password: 'secret-passphrase' }),
     });
     assert.equal(loginRes.status, 200);
     cookie = loginRes.headers.get('set-cookie').split(';')[0];
     assert.match(cookie, /^roche_session=/);
+
+    // Within 24h: valid session does not re-issue cookie.
+    nowMs += 12 * 60 * 60 * 1000;
+    const within24h = await fetch(`${info.url}/api/health`, { headers: { cookie } });
+    assert.equal(within24h.headers.get('set-cookie'), null);
+
+    // After 24h: sliding expiration re-issues a fresh 30-day cookie automatically.
+    nowMs += 13 * 60 * 60 * 1000; // total +25h since login
+    const after24h = await fetch(`${info.url}/api/health`, { headers: { cookie } });
+    const refreshedSetCookie = after24h.headers.get('set-cookie');
+    assert.ok(refreshedSetCookie && refreshedSetCookie.includes('HttpOnly') && refreshedSetCookie.includes('SameSite=Lax'));
+    const refreshedCookie = refreshedSetCookie.split(';')[0];
+    assert.notEqual(refreshedCookie, cookie);
+
+    // At +30.5d from initial login: original cookie expired, refreshed cookie still valid!
+    const savedNow = nowMs;
+    nowMs = Date.parse('2026-12-25T10:00:00Z') + 30.5 * 24 * 60 * 60 * 1000;
+    assert.equal((await fetch(`${info.url}/api/snapshot`, { headers: { cookie } })).status, 401);
+    assert.equal((await fetch(`${info.url}/api/snapshot`, { headers: { cookie: refreshedCookie } })).status, 200);
+    nowMs = savedNow;
+    cookie = refreshedCookie;
 
     // Empty snapshot on first boot.
     const snap0 = await (await fetch(`${info.url}/api/snapshot`, { headers: { cookie } })).json();
@@ -149,16 +180,18 @@ test('selfhost HTTP server supports auth, empty DB, CRUD, refresh failure retent
     })).json();
     assert.equal(putState.version, 1);
 
-    // Restart server on the same SQLite DB; session cookie + data must persist.
+    // Restart server on the same SQLite DB with same credentials; session cookie + data must persist.
     await app.close();
     app = createSelfhostServer({
       host: '127.0.0.1',
       port: 0,
       dbPath,
       distHtmlPath: htmlPath,
+      username: 'archie',
       password: 'secret-passphrase',
       enableScheduler: false,
       resolveFeed: mockResolveFeed,
+      clock: () => nowMs,
       logger: { log() {}, warn() {} },
     });
     info = await app.start();
@@ -169,6 +202,25 @@ test('selfhost HTTP server supports auth, empty DB, CRUD, refresh failure retent
 
     const stateAfter = await (await fetch(`${info.url}/api/state`, { headers: { cookie } })).json();
     assert.deepEqual(stateAfter.state.reading.data.readIds, ['mock-1']);
+
+    // Changing ROCHE_PASSWORD immediately invalidates all prior sessions on restart.
+    await app.close();
+    app = createSelfhostServer({
+      host: '127.0.0.1',
+      port: 0,
+      dbPath,
+      distHtmlPath: htmlPath,
+      username: 'archie',
+      password: 'new-rotated-password',
+      enableScheduler: false,
+      resolveFeed: mockResolveFeed,
+      clock: () => nowMs,
+      logger: { log() {}, warn() {} },
+    });
+    info = await app.start();
+    const healthAfterRotate = await (await fetch(`${info.url}/api/health`, { headers: { cookie } })).json();
+    assert.equal(healthAfterRotate.authenticated, false);
+    assert.equal((await fetch(`${info.url}/api/snapshot`, { headers: { cookie } })).status, 401);
 
     // Logout clears session.
     const logoutRes = await fetch(`${info.url}/api/auth/logout`, { method: 'POST', headers: { cookie } });

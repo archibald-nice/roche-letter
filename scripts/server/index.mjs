@@ -15,13 +15,15 @@ import {
   COOKIE_NAME,
   createLoginRateLimiter,
   createSessionToken,
+  deriveSessionSigningKey,
   getClientIp,
+  inspectSessionToken,
   isAllowedOrigin,
   isSecureRequest,
   parseAllowedOrigins,
   parseCookies,
-  verifyPassword,
-  verifySessionToken,
+  resolveAuthCredentials,
+  verifyCredentials,
 } from './auth.mjs';
 import { openRocheDb } from './db.mjs';
 import { createSelfhostScheduler } from './scheduler.mjs';
@@ -75,7 +77,11 @@ export function createSelfhostServer(options = {}) {
   const dataDir = options.dataDir ?? env.ROCHE_DATA_DIR ?? '/data';
   const dbPath = options.dbPath ?? (dataDir === ':memory:' ? ':memory:' : path.join(dataDir, 'roche.db'));
   const distHtmlPath = options.distHtmlPath ?? path.join(root, 'dist/index.html');
-  const password = options.password !== undefined ? String(options.password || '') : String(env.ROCHE_PASSWORD || '');
+  const clock = options.clock ?? Date.now;
+  const credentials = resolveAuthCredentials({
+    username: options.username !== undefined ? options.username : env.ROCHE_USERNAME,
+    password: options.password !== undefined ? options.password : env.ROCHE_PASSWORD,
+  });
   const allowedOrigins = options.allowedOrigins instanceof Set
     ? options.allowedOrigins
     : parseAllowedOrigins(options.allowedOrigins ?? env.ROCHE_ALLOWED_ORIGINS ?? '');
@@ -83,9 +89,9 @@ export function createSelfhostServer(options = {}) {
   const refreshTickSec = options.refreshTickSec ?? Number(env.ROCHE_REFRESH_TICK_SEC || 30);
 
   const db = openRocheDb(dbPath);
-  const authSecret = password ? db.ensureInternalSecret('_auth_secret') : '';
-  const authRequired = Boolean(password);
-  const rateLimiter = createLoginRateLimiter();
+  const authRequired = credentials.enabled;
+  const signingKey = authRequired ? deriveSessionSigningKey(db.ensureInternalSecret('_auth_secret'), credentials) : '';
+  const rateLimiter = createLoginRateLimiter({ clock });
 
   if (bootstrapCatalog) {
     try {
@@ -120,10 +126,11 @@ export function createSelfhostServer(options = {}) {
     return cachedHtml;
   }
 
-  function isAuthenticated(req) {
-    if (!authRequired) return true;
+  function evaluateSession(req) {
+    if (!authRequired) return { authenticated: true, shouldRefresh: false };
     const cookies = parseCookies(req.headers.cookie);
-    return verifySessionToken(cookies[COOKIE_NAME], authSecret);
+    const result = inspectSessionToken(cookies[COOKIE_NAME], signingKey, clock());
+    return { authenticated: result.valid, shouldRefresh: result.shouldRefresh };
   }
 
   const server = http.createServer(async (req, res) => {
@@ -131,6 +138,11 @@ export function createSelfhostServer(options = {}) {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
       const pathname = url.pathname;
       const method = (req.method || 'GET').toUpperCase();
+      const session = evaluateSession(req);
+      if (session.authenticated && session.shouldRefresh && pathname !== '/api/auth/login' && pathname !== '/api/auth/logout') {
+        const refreshedToken = createSessionToken(signingKey, clock());
+        res.setHeader('set-cookie', buildSessionCookie(refreshedToken, { secure: isSecureRequest(req) }));
+      }
 
       if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
         const html = await loadHtml();
@@ -150,7 +162,7 @@ export function createSelfhostServer(options = {}) {
           version: 3,
           interests: Boolean(env.ROCHE_INTEREST_MODEL),
           authRequired,
-          authenticated: isAuthenticated(req),
+          authenticated: session.authenticated,
           sourceCount: sources.length,
           lastRefreshedAt: latestRun?.finishedAt ?? null,
         });
@@ -173,12 +185,12 @@ export function createSelfhostServer(options = {}) {
           }, { 'retry-after': String(gate.retryAfterSec) });
         }
         const body = await readJsonBody(req, 16 * 1024);
-        if (!verifyPassword(body?.password, password)) {
+        if (!verifyCredentials({ username: body?.username, password: body?.password }, credentials)) {
           rateLimiter.recordFailure(ip);
-          return sendJson(res, 401, { ok: false, code: 'invalid-password', error: '密码不正确。' });
+          return sendJson(res, 401, { ok: false, code: 'invalid-credentials', error: '用户名或密码不正确。' });
         }
         rateLimiter.reset(ip);
-        const token = createSessionToken(authSecret);
+        const token = createSessionToken(signingKey, clock());
         return sendJson(res, 200, { ok: true, authenticated: true }, {
           'set-cookie': buildSessionCookie(token, { secure: isSecureRequest(req) }),
         });
@@ -191,7 +203,7 @@ export function createSelfhostServer(options = {}) {
       }
 
       if (pathname.startsWith('/api/')) {
-        if (!isAuthenticated(req)) {
+        if (!session.authenticated) {
           return sendJson(res, 401, { ok: false, code: 'auth-required', error: '需要登录后访问。' });
         }
 
@@ -323,17 +335,19 @@ export function createSelfhostServer(options = {}) {
     db.close();
   }
 
-  return { server, db, scheduler, start, close, authRequired };
+  return { server, db, scheduler, start, close, authRequired, authUsername: credentials.username };
 }
 
 if (import.meta.main) {
   const host = process.env.HOST ?? '0.0.0.0';
   const port = Number(process.env.PORT || 5174);
+  const username = process.env.ROCHE_USERNAME || '';
   const password = process.env.ROCHE_PASSWORD || '';
   const dataDir = process.env.ROCHE_DATA_DIR || '/data';
-  const app = createSelfhostServer({ host, port, dataDir, password });
+  const app = createSelfhostServer({ host, port, dataDir, username, password });
   const info = await app.start();
-  console.log(`Roche Letter selfhost listening at http://${host}:${info.port}/ (db: ${path.join(dataDir, 'roche.db')}, auth: ${app.authRequired ? 'enabled' : 'disabled'})`);
+  const authSummary = app.authRequired ? `enabled (user: ${app.authUsername})` : 'disabled';
+  console.log(`Roche Letter selfhost listening at http://${host}:${info.port}/ (db: ${path.join(dataDir, 'roche.db')}, auth: ${authSummary})`);
   if (!app.authRequired && !isLoopbackHost(host)) {
     console.warn('[security warning] 服务绑定了非环回地址且未设置 ROCHE_PASSWORD。若暴露在局域网/公网之外，请设置 ROCHE_PASSWORD 保护订阅状态与抓取代理接口。');
   }

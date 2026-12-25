@@ -12,7 +12,9 @@ services:
       HOST: "0.0.0.0"
       PORT: "5174"
       ROCHE_DATA_DIR: "/data"
-      # 可选：设置单人访问密码（内网/Tailscale 自用可留空；暴露公网强烈建议设置）
+      # 可选：设置单人登录账号与密码（内网/Tailscale 自用可留空；暴露公网强烈建议设置）
+      # 设置 ROCHE_PASSWORD 后自动开启登录（ROCHE_USERNAME 未填时默认为 admin），支持 30 天滑动免登录与改密自动失效旧会话
+      # ROCHE_USERNAME: "admin"
       # ROCHE_PASSWORD: "change-me"
       # 可选：经反向代理域名访问时允许的 Origin（逗号分隔）
       # ROCHE_ALLOWED_ORIGINS: "https://roche.example.com"

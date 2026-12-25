@@ -39,12 +39,14 @@
   - 从 `/api/state` 拉取个人状态并与本地状态合并，后续变更防抖写回服务端；
   - 自定义信源的发现、测试、保存与定时抓取统一走服务端。
 
-### 决策 3：可选单人访问保护（环境变量 `ROCHE_PASSWORD` 开关）
+### 决策 3：可选单人访问保护（`ROCHE_USERNAME` + `ROCHE_PASSWORD` + 30 天滑动会话）
 
 - **未设置 `ROCHE_PASSWORD`**：免登录直接进入，适合局域网、家庭 NAS 或 Tailscale 私有网络单人自用。若服务绑定了非环回地址（如 `0.0.0.0`）且未设置密码，启动日志必须输出明确的安全提示。
 - **设置了 `ROCHE_PASSWORD`**：
-  - 界面在收到 `401` 或 `/api/health` 指示 `authRequired: true && authenticated: false` 时，弹出极简密码解锁框；
-  - 密码校验使用恒定时间比对（`crypto.timingSafeEqual`），通过后签发随机高熵会话令牌，写入 `HttpOnly; SameSite=Lax` Cookie（HTTPS / 反代 `X-Forwarded-Proto: https` 下附带 `Secure`）；
+  - 搭配可选 `ROCHE_USERNAME`（未填写时默认 `admin`），界面在未登录时弹出标准用户名+密码登录表单（支持浏览器与密码管理器自动填充），不需要在 Caddy / Nginx 外层叠加 Basic Auth；
+  - 用户名与密码校验均使用恒定时间比对（`crypto.timingSafeEqual`），通过后签发 30 天 `HttpOnly; SameSite=Lax` 会话 Cookie（HTTPS / 反代 `X-Forwarded-Proto: https` 下附带 `Secure`）；
+  - **滑动过期（Sliding Expiration）**：任意有效访问若距上次签发已满 24 小时，服务端自动下发新 Cookie 将有效期重新延长至 30 天（连续 30 天无访问才需重登）；
+  - **改密自动作废旧会话**：会话签名密钥由 SQLite 持久化随机密钥与当前 `username + password` 哈希共同派生——普通容器重启不掉登录，但一旦修改 `ROCHE_PASSWORD` 或 `ROCHE_USERNAME` 并重启，全部旧会话立即失效；
   - 所有写接口、状态接口与外链抓取代理接口（`/api/state`、`/api/sources`、`/api/refresh`、`/api/atlas-companion/*`）均强制鉴权，防止公网暴露后被陌生人篡改订阅或滥用抓取代理。
 - **保留全部既有安全边界**：继续执行 `isBlockedIp`（禁止私网/环回/链路本地 IP）、HTTPS 默认端口校验、重定向次数与响应体积上限、超时中断，以及基于 `ROCHE_ALLOWED_ORIGINS` 的 `Origin` 校验。
 

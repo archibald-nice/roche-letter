@@ -158,7 +158,8 @@ function AuthUnlockModal({
 }) {
   const t = messages[locale].selfhost;
   const dialog = useRef<HTMLDialogElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -166,17 +167,18 @@ function AuthUnlockModal({
   useEffect(() => {
     const node = dialog.current;
     node?.showModal();
-    requestAnimationFrame(() => inputRef.current?.focus());
+    requestAnimationFrame(() => usernameRef.current?.focus());
     return () => { if (node?.open) node.close(); };
   }, []);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!password || submitting) return;
+    const user = username.trim();
+    if (!user || !password || submitting) return;
     setSubmitting(true);
     setError(null);
     try {
-      await loginSelfhost(password);
+      await loginSelfhost(user, password);
       setPassword('');
       onUnlocked();
     } catch (err) {
@@ -184,7 +186,7 @@ function AuthUnlockModal({
       const status = (err as { status?: number })?.status;
       if (code === 'rate-limited' || status === 429) setError(t.rateLimited);
       else setError(t.invalidPassword);
-      inputRef.current?.focus();
+      usernameRef.current?.focus();
     } finally {
       setSubmitting(false);
     }
@@ -199,28 +201,49 @@ function AuthUnlockModal({
       onCancel={e => e.preventDefault()}
     >
       <div className="modal-inner">
-        <header className="modal-heading">
-          <div>
-            <span className="eyebrow">{messages[locale].modal.eyebrow}</span>
-            <h2>{t.authTitle}</h2>
+        <header className="modal-heading auth-heading">
+          <div className="auth-brand">
+            <AtlasMark />
+            <div>
+              <span className="eyebrow">{messages[locale].modal.eyebrow}</span>
+              <h2>{t.authTitle}</h2>
+            </div>
           </div>
         </header>
-        <form className="auth-form" onSubmit={event => { void submit(event); }}>
+        <form className="auth-form" method="post" action="/api/auth/login" onSubmit={event => { void submit(event); }}>
           <p className="auth-subtitle">{t.authSubtitle}</p>
+          <label className="auth-field">
+            <span>{t.usernameLabel}</span>
+            <input
+              ref={usernameRef}
+              name="username"
+              type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder={t.usernamePlaceholder}
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              disabled={submitting}
+              required
+            />
+          </label>
           <label className="auth-field">
             <span>{t.passwordLabel}</span>
             <input
-              ref={inputRef}
+              name="password"
               type="password"
               autoComplete="current-password"
               placeholder={t.passwordPlaceholder}
               value={password}
               onChange={e => setPassword(e.target.value)}
               disabled={submitting}
+              required
             />
           </label>
           {error && <p className="auth-error" role="alert">{error}</p>}
-          <button type="submit" className="primary-button auth-submit" disabled={submitting || !password}>
+          <button type="submit" className="primary-button auth-submit" disabled={submitting || !username.trim() || !password}>
             {submitting ? t.unlocking : t.unlock}
           </button>
         </form>

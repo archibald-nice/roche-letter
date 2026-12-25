@@ -165,10 +165,10 @@ export async function fetchSelfhostHealth(signal?: AbortSignal): Promise<Selfhos
   return requestJson<SelfhostHealth>('/api/health', { signal });
 }
 
-export async function loginSelfhost(password: string): Promise<{ ok: boolean }> {
+export async function loginSelfhost(username: string, password: string): Promise<{ ok: boolean }> {
   return requestJson<{ ok: boolean }>('/api/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ username, password }),
   });
 }
 
