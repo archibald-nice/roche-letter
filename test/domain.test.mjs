@@ -46,13 +46,16 @@ test('rejects inconsistent source counts and invalid attempt timestamps', () => 
   assert.throws(() => validateSnapshot(badAttempt), /尝试时间无效/);
 });
 
-test('matches security board for security theme or explicitly tagged events', async () => {
+test('matches security and earth boards cleanly across themes and tags', async () => {
   const { matchesBoard } = await import('../src/domain.ts');
   assert.equal(matchesBoard({ theme: 'security', tags: undefined }, 'security'), true);
   assert.equal(matchesBoard({ theme: 'ai', tags: ['security'] }, 'security'), true);
   assert.equal(matchesBoard({ theme: 'ai', tags: ['Security'] }, 'security'), true);
   assert.equal(matchesBoard({ theme: 'ai', tags: ['cybersecurity'] }, 'security'), false);
   assert.equal(matchesBoard({ theme: 'ai', tags: undefined }, 'security'), false);
+  assert.equal(matchesBoard({ theme: 'earth', tags: undefined }, 'earth'), true);
+  assert.equal(matchesBoard({ theme: 'economy', tags: undefined }, 'earth'), false);
+  assert.equal(matchesBoard({ theme: 'earth', tags: undefined }, 'all'), true);
 });
 
 test('validates optional SecurityMetadata and rejects malformed fields or unknown keys', () => {

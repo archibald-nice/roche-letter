@@ -13,8 +13,10 @@ export interface CommandPaletteProps {
   events: readonly NewsEvent[];
   layout: Layout;
   autoRotate: boolean;
+  reducedMotion: boolean;
   quality: 'full' | 'light';
   failedSourceCount: number;
+  newCount: number;
   onClose: () => void;
   onSelectEvent: (id: string) => void;
   onSelectRegion: (regionId: string) => void;
@@ -22,8 +24,11 @@ export interface CommandPaletteProps {
   onSelectEmbodied: () => void;
   onChangeLayout: (layout: Layout) => void;
   onToggleSpin: () => void;
+  onToggleMotion: () => void;
   onToggleQuality: () => void;
   onOpenObservatory: () => void;
+  onFilterNew: () => void;
+  onMarkBatchSeen: () => void;
   onFilterUnread: () => void;
   onFilterStarred: () => void;
   onOpenSources: (initial?: 'all' | 'failed') => void;
@@ -44,8 +49,10 @@ export function CommandPalette({
   events,
   layout,
   autoRotate,
+  reducedMotion,
   quality,
   failedSourceCount,
+  newCount,
   onClose,
   onSelectEvent,
   onSelectRegion,
@@ -53,8 +60,11 @@ export function CommandPalette({
   onSelectEmbodied,
   onChangeLayout,
   onToggleSpin,
+  onToggleMotion,
   onToggleQuality,
   onOpenObservatory,
+  onFilterNew,
+  onMarkBatchSeen,
   onFilterUnread,
   onFilterStarred,
   onOpenSources,
@@ -124,12 +134,33 @@ export function CommandPalette({
         run: () => onChangeBoard('security'),
       },
       {
+        key: 'act-board-earth',
+        group: 'actions' as const,
+        label: `${t.command.actions.board}: ${t.chrome.boards.earth}`,
+        meta: 'board earth quake hazard',
+        run: () => onChangeBoard('earth'),
+      },
+      {
         key: 'act-observatory',
         group: 'actions' as const,
         label: t.command.actions.observatory,
-        meta: 'feeds watch letters',
+        meta: 'letters inbox feeds watch',
         run: () => onOpenObservatory(),
       },
+      {
+        key: 'act-new',
+        group: 'actions' as const,
+        label: `${t.command.actions.newOnly} (${newCount})`,
+        meta: 'new arrivals fomo',
+        run: () => onFilterNew(),
+      },
+      ...(newCount > 0 ? [{
+        key: 'act-mark-seen',
+        group: 'actions' as const,
+        label: `${t.command.actions.markBatchSeen} (${newCount})`,
+        meta: 'seen clear triage shift+a',
+        run: () => onMarkBatchSeen(),
+      }] : []),
       {
         key: 'act-unread',
         group: 'actions' as const,
@@ -164,6 +195,13 @@ export function CommandPalette({
         label: `${t.command.actions.toggleQuality} (${quality === 'full' ? 'FULL' : 'LIGHT'})`,
         meta: 'quality perf',
         run: () => onToggleQuality(),
+      },
+      {
+        key: 'act-motion',
+        group: 'actions' as const,
+        label: `${t.scene.motion} (${reducedMotion ? 'OFF' : 'ON'})`,
+        meta: 'motion animation reduced',
+        run: () => onToggleMotion(),
       },
       ...(failedSourceCount > 0 ? [{
         key: 'act-failed-sources',

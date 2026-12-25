@@ -144,20 +144,20 @@ async function findCanvasPoint(page, x, y) {
   return point;
 }
 
-async function verifySceneControlsLayout(page, placement = 'top') {
-  const result = await page.locator('.scene-effects').evaluate(group => {
+async function verifySceneControlsLayout(page) {
+  assert.equal(await page.locator('.scene-controls, .scene-effects, .scene-pulse-ring').count(), 0, 'Legacy upper-right 4-icon HUD must be removed');
+  const result = await page.locator('.bottom-interface .scene-tools').evaluate(group => {
     const frame = group.getBoundingClientRect();
-    const topbar = document.querySelector('.topbar').getBoundingClientRect();
-    const board = document.querySelector('.board-cluster').getBoundingClientRect();
-    const noOverlap = [...document.querySelectorAll('.reader,.dispatch-rail.is-open,.onboarding-pill,.rail-toggle,.waitlist-satellite--floating,.waitlist-satellite--scene')]
+    const layout = document.querySelector('.layout-toggle').getBoundingClientRect();
+    const reset = group.querySelector('.scene-reset').getBoundingClientRect();
+    const spin = group.querySelector('.scene-spin').getBoundingClientRect();
+    const noOverlap = [...document.querySelectorAll('.reader,.dispatch-rail.is-open,.onboarding-pill,.rail-toggle')]
       .filter(el => getComputedStyle(el).visibility !== 'hidden')
       .every(el => {
         const rect = el.getBoundingClientRect();
         return frame.top >= rect.bottom || frame.bottom <= rect.top || frame.left >= rect.right || frame.right <= rect.left;
       });
-    const reset = document.querySelector('.bottom-interface .scene-reset').getBoundingClientRect();
-    const layout = document.querySelector('.layout-toggle').getBoundingClientRect();
-    const buttons = [...group.querySelectorAll('button')].map(button => {
+    const buttons = [...group.querySelectorAll(':scope > button.icon-button')].map(button => {
       const { left, right, width, height } = button.getBoundingClientRect();
       return {
         name: button.getAttribute('aria-label'),
@@ -167,14 +167,13 @@ async function verifySceneControlsLayout(page, placement = 'top') {
     });
     return {
       buttons,
-      upperRight: frame.top >= Math.max(topbar.bottom, board.bottom) && frame.right > innerWidth / 2 && frame.bottom <= innerHeight / 2,
-      lowerRight: frame.left >= layout.right && frame.right <= reset.left && frame.top > innerHeight / 2 && frame.bottom <= innerHeight,
+      lowerRight: frame.left >= layout.right - 0.5 && frame.top > innerHeight / 2 && frame.bottom <= innerHeight,
+      spinLeftOfReset: spin.right <= reset.left + 0.5,
       noOverlap,
-      resetAtBottom: reset.top > innerHeight / 2,
     };
   });
-  assert.ok((placement === 'top' ? result.upperRight : result.lowerRight) && result.noOverlap && result.resetAtBottom, JSON.stringify(result));
-  assert.equal(result.buttons.length, 4);
+  assert.ok(result.lowerRight && result.spinLeftOfReset && result.noOverlap, JSON.stringify(result));
+  assert.equal(result.buttons.length, 2);
   for (const button of result.buttons) assert.ok(button.name && button.fits && button.iconOnly, JSON.stringify(button));
 }
 
@@ -222,50 +221,34 @@ async function verifyRenderBudget(browser, targetUrl, errors, blockedRequests) {
     const canvas = page.locator('canvas[data-ready=true]');
     await canvas.waitFor();
     assert.equal(await canvas.getAttribute('data-quality'), 'full', 'Fresh visits must start in full quality');
-    const pulse = page.getByRole('button', { name: 'Pulse', exact: true });
-    const quality = page.getByRole('button', { name: 'Full quality', exact: true });
-    const motion = page.getByRole('button', { name: 'Scene motion', exact: true });
     const spin = page.getByRole('button', { name: 'Globe spin', exact: true });
-    const pressed = () => Promise.all([pulse, quality, motion, spin].map(button => button.getAttribute('aria-pressed')));
     const waitUntilIdle = () => page.waitForSelector('canvas[data-rendering]', { state: 'detached' });
-    assert.deepEqual(await pressed(), ['true', 'true', 'false', 'false'], 'System reduced motion must not lower image quality or start spin');
+    assert.equal(await spin.getAttribute('aria-pressed'), 'false', 'System reduced motion must keep spin paused at start while preserving full quality');
     assert.equal(await page.locator('.view-caption').count(), 0, 'The fixed view caption must not render');
     const captureIdle = () => page.evaluate(async () => {
       const before = window.__renderQa.draws;
       await new Promise(resolve => setTimeout(resolve, 350));
       return window.__renderQa.draws - before;
     });
-    if (viewport.width === 1440) {
-      await pulse.hover();
-      await page.getByRole('tooltip').waitFor();
-      assert.match(await page.getByRole('tooltip').textContent(), /^Disable Pulse/);
-    }
-    await pulse.click();
-    assert.deepEqual(await pressed(), ['false', 'false', 'false', 'false']);
-    await page.waitForSelector('canvas[data-quality=light]', { state: 'attached' });
     await waitUntilIdle();
-    assert.equal(await captureIdle(), 0, 'Turning Pulse off should stop idle draws');
-    await pulse.click();
-    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'true']);
-    await page.waitForSelector('canvas[data-quality=full]', { state: 'attached' });
+    assert.equal(await captureIdle(), 0, 'Paused spin should submit zero idle WebGL draws');
+
+    await spin.click();
+    assert.equal(await spin.getAttribute('aria-pressed'), 'true');
     const markerTransforms = () => [...document.querySelectorAll('.atlas-marker')].map(marker => marker.style.transform);
     const initial = await page.evaluate(markerTransforms);
     await page.waitForFunction(positions => [...document.querySelectorAll('.atlas-marker')]
       .some((marker, index) => positions[index] && marker.style.transform !== positions[index]), initial);
-    assert.ok(await captureIdle() > 0, 'Ambient spin should redraw the globe');
+    assert.ok(await captureIdle() > 0, 'Ambient spin should redraw the full-quality globe');
+
     await spin.click();
-    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'false']);
-    await motion.click();
-    assert.deepEqual(await pressed(), ['true', 'true', 'false', 'false']);
-    await spin.click();
-    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'true'], 'Explicitly enabling spin must also re-enable motion');
-    await spin.click();
-    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'false']);
+    assert.equal(await spin.getAttribute('aria-pressed'), 'false');
     await waitUntilIdle();
     const idleDraws = await captureIdle();
     assert.equal(idleDraws, 0, `Idle ${viewport.width}px full-quality globe should not submit WebGL draws`);
+
     const before = await page.evaluate(() => window.__renderQa.draws);
-    const point = await findCanvasPoint(page, Math.round(viewport.width * 0.46), Math.round(viewport.height * 0.42));
+    const point = await findCanvasPoint(page, Math.round(viewport.width * 0.36), Math.round(viewport.height * 0.44));
     await page.mouse.move(point.x, point.y);
     await page.mouse.wheel(0, -55);
     await page.waitForFunction(count => window.__renderQa.draws > count, before);
@@ -285,51 +268,40 @@ async function verifyRenderBudget(browser, targetUrl, errors, blockedRequests) {
     const notice = page.locator('.render-quality-notice');
     await notice.waitFor();
     assert.equal(await canvas.getAttribute('data-quality'), 'light');
-    assert.equal(await notice.getByRole('button', { name: 'Restore full quality' }).count(), 0, 'Bubble must not include restore button');
     const closeBtn = notice.locator('.pulse-bubble-close');
     const closeBox = await closeBtn.boundingBox();
     assert.ok(closeBox && closeBox.width >= 36 && closeBox.height >= 36 && closeBox.x >= 0 && closeBox.x + closeBox.width <= viewport.width);
     const bubbleLayout = await page.evaluate(() => {
       const bubble = document.querySelector('.render-quality-notice');
-      const pulseEl = document.querySelector('.scene-pulse');
-      if (!bubble || !pulseEl) return null;
+      if (!bubble) return null;
       const b = bubble.getBoundingClientRect();
-      const p = pulseEl.getBoundingClientRect();
-      const blockers = [...document.querySelectorAll('.topbar,.scene-effects,.waitlist-satellite,.bottom-interface,.rail-dock[data-open=true] .dispatch-rail,.onboarding-pill')]
+      const blockers = [...document.querySelectorAll('.topbar,.bottom-interface,.onboarding-pill')]
         .filter(el => getComputedStyle(el).visibility !== 'hidden')
         .map(el => el.getBoundingClientRect());
       const noOverlap = blockers.every(r => b.right <= r.left + 0.5 || b.left >= r.right - 0.5 || b.bottom <= r.top + 0.5 || b.top >= r.bottom - 0.5);
-      const hasCrtKeyframe = [...document.styleSheets].some(sheet => {
-        try {
-          return [...sheet.cssRules].some(rule => rule.name === 'pulse-bubble-crt-off');
-        } catch {
-          return false;
-        }
-      });
       return {
         inBounds: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight,
-        leftOfPulse: b.right <= p.left && Math.abs((b.top + b.height / 2) - (p.top + p.height / 2)) <= 8,
-        abovePulse: b.bottom <= p.top,
         noOverlap,
-        hasCrtKeyframe,
       };
     });
-    assert.ok(bubbleLayout && bubbleLayout.inBounds && bubbleLayout.noOverlap && bubbleLayout.hasCrtKeyframe, JSON.stringify(bubbleLayout));
-    assert.ok(viewport.width === 1440 ? bubbleLayout.leftOfPulse : bubbleLayout.abovePulse, JSON.stringify(bubbleLayout));
-    await closeBtn.click();
+    assert.ok(bubbleLayout && bubbleLayout.inBounds && bubbleLayout.noOverlap, JSON.stringify(bubbleLayout));
+    await notice.getByRole('button', { name: 'Restore full quality' }).click();
     await notice.waitFor({ state: 'detached' });
-    assert.equal(await canvas.getAttribute('data-quality'), 'light');
-    await quality.click();
     await page.waitForSelector('canvas[data-quality=full]', { state: 'attached' });
     await driveSlowInteraction();
     assert.equal(await canvas.getAttribute('data-quality'), 'full', 'Restoring full quality must prevent repeated automatic downgrades');
     assert.equal(await notice.count(), 0);
-    await quality.click();
+
+    // Command palette still allows explicit full/light quality toggle without cluttering top-right chrome
+    await page.keyboard.press('Control+k');
+    await page.locator('.modal--command input').fill('quality');
+    await page.locator('.modal--command .command-item').first().click();
     await page.waitForSelector('canvas[data-quality=light]', { state: 'attached' });
-    assert.deepEqual(await pressed(), ['true', 'false', 'true', 'false']);
-    await quality.click();
+    await page.keyboard.press('Control+k');
+    await page.locator('.modal--command input').fill('quality');
+    await page.locator('.modal--command .command-item').first().click();
     await page.waitForSelector('canvas[data-quality=full]', { state: 'attached' });
-    assert.deepEqual(await pressed(), ['true', 'true', 'true', 'false']);
+
     await spin.click();
     assert.equal(await spin.getAttribute('aria-pressed'), 'true');
     await page.keyboard.press('j');
@@ -358,29 +330,12 @@ async function verifyRenderBudget(browser, targetUrl, errors, blockedRequests) {
       await page.keyboard.press('Escape');
       await page.locator('.lang-hub-popover').waitFor({ state: 'detached' });
 
-      const holdPoint = await findCanvasPoint(page, Math.round(viewport.width * 0.46), Math.round(viewport.height * 0.42));
+      const holdPoint = await findCanvasPoint(page, Math.round(viewport.width * 0.36), Math.round(viewport.height * 0.44));
       await page.mouse.move(holdPoint.x, holdPoint.y);
       await page.mouse.down();
       await page.waitForTimeout(350);
       assert.equal(await canvas.getAttribute('data-rendering'), 'true', 'Holding pointer still on globe must not stop render loop');
       await page.mouse.up();
-
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
-      const pulseWhileSpinning = await page.locator('.scene-pulse-ring').evaluate(el => {
-        const s = getComputedStyle(el, '::before');
-        return { name: s.animationName, state: s.animationPlayState };
-      });
-      assert.equal(pulseWhileSpinning.name, 'scene-pulse-flow');
-      assert.equal(pulseWhileSpinning.state, 'running');
-      await page.locator('.sources-trigger').click();
-      await page.locator('.modal--sources').waitFor({ state: 'visible' });
-      await waitUntilIdle();
-      const pulseWhenPaused = await page.locator('.scene-pulse-ring').evaluate(
-        el => getComputedStyle(el, '::before').animationPlayState,
-      );
-      assert.equal(pulseWhenPaused, 'paused', 'Pulse ring CSS animation must pause when rendering stops');
-      await page.keyboard.press('Escape');
-      await page.locator('.modal--sources').waitFor({ state: 'detached' });
     } else {
       await page.locator('.rail-toggle').click();
       await page.locator('.dispatch-rail.is-open').waitFor({ state: 'visible' });
@@ -437,63 +392,42 @@ async function verifySourceAnchor(trigger, dropdown) {
   const triggerBox = await trigger.boundingBox();
   const dropdownBox = await dropdown.boundingBox();
   assert.ok(triggerBox && dropdownBox, 'Source trigger and dropdown should both be visible');
-  assert.equal(dropdownBox.x, triggerBox.x, 'Source dropdown should align with its trigger');
-  assert.ok(Math.abs(dropdownBox.y - (triggerBox.y + triggerBox.height + 6)) < 1, 'Source dropdown should open directly below its trigger');
+  assert.ok(dropdownBox.x >= 0 && dropdownBox.x + dropdownBox.width <= 1440, 'Source dropdown must stay within viewport horizontally');
+  assert.ok(Math.abs(dropdownBox.y - (triggerBox.y + triggerBox.height + 6)) < 1.5, 'Source dropdown should open directly below its trigger');
   return dropdownBox;
 }
 
 async function verifyDesktopSourceFilter(page) {
-  const scope = page.locator('.source-scope--desktop');
-  const quick = scope.locator('.source-scope-quick');
-  const quickPills = quick.locator('button[data-quick-source]');
-  const quickCount = await quickPills.count();
-  assert.ok(quickCount >= 5 && quickCount <= 10, `Expected 5–10 quick source pills, got ${quickCount}`);
-  const quickBox = await quick.boundingBox();
-  const heroBox = await page.locator('.hero-copy').boundingBox();
-  assert.ok(quickBox && heroBox && quickBox.y + quickBox.height <= heroBox.y, 'Quick source pills should fit above the desktop hero');
-  assert.equal(await quick.evaluate(group => group.scrollHeight <= group.clientHeight), true, 'Desktop quick pills should fit without clipping at 1440×900');
+  assert.equal(await page.locator('.hero-copy').count(), 0, 'Desktop marketing poster .hero-copy must be removed from workspace');
+  assert.equal(await page.locator('.source-scope--desktop').count(), 0, 'Left-canvas source capsule wall must be removed');
+  assert.equal(await page.locator('canvas[data-ready="true"]').getAttribute('data-quality'), 'full', 'Desktop globe must render in full quality');
 
-  const moreBtn = quick.locator('button[data-source-more="true"]');
-  if (await moreBtn.count()) {
-    for (let step = 0; step < 6; step++) {
-      if (await page.locator('.modal--roche-limit').count()) break;
-      await moreBtn.click();
-      const box = await quick.boundingBox();
-      const hBox = await page.locator('.hero-copy').boundingBox();
-      assert.ok(box && hBox && box.y + box.height <= hBox.y - 10, 'Expanded quick pills must never collide with hero-copy');
-    }
-    const rocheModal = page.locator('.modal--roche-limit');
-    await rocheModal.waitFor();
-    assert.match(await rocheModal.locator('.roche-limit-callout').textContent(), /洛希注意力极限|Roche Attention Limit/);
-    await rocheModal.locator('.primary-button').click();
-    assert.equal(await rocheModal.count(), 0, 'Confirming search action should close the Roche Limit modal');
-    assert.equal(await scope.locator('.source-scope-body').getAttribute('data-open'), 'true', 'Roche Limit action should open the searchable dropdown');
-    await page.keyboard.press('Escape');
-    assert.equal(await scope.locator('.source-scope-body').getAttribute('data-open'), 'false');
-    // Collapse back to initial Top 10 via second Load More click or reset check if expanded > 10.
-    const currentQuick = await quickPills.count();
-    assert.ok(currentQuick >= 10 && currentQuick <= 30, `Quick pills must respect <=30 cap, got ${currentQuick}`);
-    await page.locator('.board-nav button').nth(1).click();
-    await page.locator('.board-nav button').first().click();
-  }
+  // Stationary unified right dock check: .dispatch-rail and .reader must share identical frame bounds (<= 1px delta)
+  const railBox = await page.locator('.dispatch-rail.is-open').boundingBox();
+  await page.locator('.event-row').first().click();
+  await page.waitForSelector('.reader');
+  const readerBox = await page.locator('.reader').boundingBox();
+  assert.ok(railBox && readerBox, 'Both .dispatch-rail and .reader must be measurable');
+  assert.ok(
+    Math.abs(railBox.x - readerBox.x) <= 1
+    && Math.abs(railBox.y - readerBox.y) <= 1
+    && Math.abs(railBox.width - readerBox.width) <= 1
+    && Math.abs(railBox.height - readerBox.height) <= 1,
+    `Unified dock geometry must not jump between list (${JSON.stringify(railBox)}) and reader (${JSON.stringify(readerBox)})`,
+  );
+  await page.keyboard.press('Escape');
+  await page.locator('.reader').waitFor({ state: 'detached' });
 
+  const scope = page.locator('.dispatch-rail .source-scope--rail');
   const trigger = scope.locator('.source-scope-trigger');
   const allLabel = await trigger.textContent();
-  const firstPill = quickPills.first();
-  await firstPill.click();
-  assert.equal(await firstPill.getAttribute('aria-pressed'), 'true');
-  assert.match(await trigger.textContent(), /1/, 'The trigger should show one selected source');
-  await firstPill.click();
-  assert.equal(await firstPill.getAttribute('aria-pressed'), 'false');
-  assert.equal(await trigger.textContent(), allLabel);
-
   const dropdown = scope.locator('.source-scope-body');
   const search = dropdown.locator('input[type="search"]');
   const options = dropdown.locator('.source-scope-options button');
   const all = dropdown.locator('.source-scope-all');
   await trigger.click();
   await verifySourceAnchor(trigger, dropdown);
-  await page.waitForFunction(() => document.activeElement?.matches('.source-scope--desktop input[type="search"]'));
+  await page.waitForFunction(() => document.activeElement?.matches('.source-scope--rail input[type="search"]'));
   assert.equal(await search.evaluate(el => getComputedStyle(el).outlineStyle), 'none', 'Search input must not draw an inner rectangular outline when focused');
   const fullCount = await options.count();
   await page.keyboard.type('USGS');
@@ -507,6 +441,9 @@ async function verifyDesktopSourceFilter(page) {
   await options.first().click();
   const selectedId = await options.first().getAttribute('data-source-id');
   assert.equal(await options.first().getAttribute('aria-pressed'), 'true');
+  assert.match(await trigger.textContent(), /1/, 'The trigger should show one selected source');
+  for (const key of ['/', 'j', 'k', 's']) await page.keyboard.press(key);
+  assert.equal(await page.locator('.search-panel').count(), 0, 'Source options should suppress the global search shortcut');
   await page.keyboard.press('Escape');
   assert.equal(await search.inputValue(), '');
   assert.equal(await dropdown.getAttribute('data-open'), 'true');
@@ -515,24 +452,17 @@ async function verifyDesktopSourceFilter(page) {
   await page.keyboard.press('Escape');
   assert.equal(await dropdown.getAttribute('data-open'), 'false');
   assert.equal(await trigger.evaluate(button => button === document.activeElement), true);
-  const selectedPill = quick.locator(`[data-quick-source="${selectedId}"]`);
-  assert.equal(await selectedPill.getAttribute('aria-pressed'), 'true');
 
   await trigger.click();
-  const quickIds = await quickPills.evaluateAll(buttons => buttons.map(button => button.dataset.quickSource));
   const optionIds = await options.evaluateAll(buttons => buttons.map(button => button.dataset.sourceId));
-  const otherId = optionIds.find(id => !quickIds.includes(id)) ?? optionIds.find(id => id !== selectedId);
+  const otherId = optionIds.find(id => id !== selectedId);
   assert.ok(otherId, 'Expected a second source to select');
   await search.fill(otherId);
   await dropdown.locator(`[data-source-id="${otherId}"]`).click();
-  const outside = await findCanvasPoint(page, 720, 320);
+  const outside = await findCanvasPoint(page, 520, 320);
   await page.mouse.click(outside.x, outside.y);
   assert.equal(await dropdown.getAttribute('data-open'), 'false', 'A canvas click should dismiss the dropdown');
-  const promoted = quick.locator(`[data-quick-source="${otherId}"]`);
-  assert.equal(await promoted.getAttribute('aria-pressed'), 'true', 'A selected source outside the initial top ten should get a quick pill');
-  assert.equal(await quick.locator('button[aria-pressed="true"]').count(), 2, 'Searching for another source should keep the earlier selection');
-  await promoted.click();
-  assert.equal(await selectedPill.getAttribute('aria-pressed'), 'true', 'A quick pill should deselect only its own source');
+  assert.match(await trigger.textContent(), /2/, 'Selecting a second source should keep the earlier selection');
 
   await trigger.click();
   await search.fill('no-matching-source-000');
@@ -546,20 +476,11 @@ async function verifyDesktopSourceFilter(page) {
   await page.locator('.board-nav button').nth(1).click();
   await trigger.click();
   assert.equal(await search.inputValue(), '', 'Changing boards should clear source search');
+  await page.keyboard.press('Escape');
   await page.locator('.board-nav button').first().click();
 
   await page.setViewportSize({ width: 1440, height: 760 });
   await verifySceneControlsLayout(page);
-  const compactBox = await quick.boundingBox();
-  const compactHeroBox = await page.locator('.hero-copy').boundingBox();
-  assert.ok(compactBox && compactHeroBox && compactBox.height <= 74 && compactBox.y + compactBox.height <= compactHeroBox.y, 'Compact desktop pills should fit above the hero');
-  assert.equal(await quick.evaluate(group => {
-    const bottom = group.getBoundingClientRect().bottom;
-    return [...group.children].every(pill => {
-      const rect = pill.getBoundingClientRect();
-      return rect.bottom <= bottom || rect.top >= bottom;
-    });
-  }), true, 'Compact desktop should show complete rows of pills');
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
@@ -570,7 +491,7 @@ async function verifyTopbarNoOverlap(page, label) {
       '.brand',
       '.region-anchor-trigger',
       '.board-nav button',
-      '.topbar-tools > *',
+      '.topbar-tools > :not(.region-anchor)',
     ];
     const rects = [];
     for (const selector of selectors) {
@@ -617,9 +538,10 @@ async function verifyTopbarNoOverlap(page, label) {
 }
 
 async function openStudio(page) {
-  await page.locator('.observe-trigger').click();
-  assert.equal(await page.locator('.observatory nav button').count(), 4);
-  await page.locator('[data-tab=manage]').click();
+  await page.locator('.sources-trigger').click();
+  await page.waitForSelector('.modal--sources');
+  assert.equal(await page.locator('.sources-modal-tabs button').count(), 2);
+  await page.locator('[data-sources-tab=manage]').click();
   await page.waitForSelector('.studio-shell');
   assert.equal(await page.locator('dialog[open]').count(), 1);
 }
@@ -685,6 +607,7 @@ async function verifyFeedChecks(browser, targetUrl, errors, blockedRequests) {
   });
   await page.goto(targetUrl, { waitUntil: 'domcontentloaded' });
   await page.locator('.observe-trigger').tap();
+  await page.locator('[data-tab=find]').tap();
   const input = page.locator('.observe-input input');
   const find = page.locator('.observe-input button');
   await input.fill('not a URL');
@@ -694,12 +617,17 @@ async function verifyFeedChecks(browser, targetUrl, errors, blockedRequests) {
   await find.tap();
   await page.getByText(/No supported feed/).waitFor();
   await page.locator('.observe-manual').tap();
+  await page.waitForSelector('.modal--sources .studio-shell');
   const feed = (title, day) => '<rss version="2.0"><channel><title>Orbit</title><item><title>' + title + '</title><link>https://example.org/' + day + '</link><pubDate>2026-01-0' + day + 'T03:20:00Z</pubDate></item></channel></rss>';
   body = feed('Orbit first', 1);
   await page.locator('.studio-form input[type=url]').fill(url);
   await page.locator('.studio-form button[type=submit]').tap();
   await page.locator('.studio-custom-list li').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.modal--sources').waitFor({ state: 'detached' });
+  await page.locator('.observe-trigger').tap();
   await page.locator('[data-tab=find]').tap();
+  await input.fill(url);
   await find.tap();
   await page.locator('.observe-settings .observe-check input').last().check();
   await page.locator('.observe-query').fill('Orbit');
@@ -890,36 +818,27 @@ async function run() {
     await verifyTopbarNoOverlap(page, 'desktop-zh-CN');
     assert.equal(await page.locator('.waitlist-link').count(), 0, 'Old topbar .waitlist-link should be replaced by WaitlistSatellite');
 
-    // Desktop centered RegionAnchor orb ("锚定国家") straddling topbar divider while clear below board-nav
-    const orbTrigger = page.locator('.region-anchor--divider .region-anchor-trigger');
-    const orbBox = await orbTrigger.boundingBox();
-    const topbarBox = await page.locator('.topbar').boundingBox();
-    const boardNavBox = await page.locator('.board-nav').boundingBox();
-    const anchorOnboardingBox = await page.locator('.onboarding-pill').boundingBox();
-    assert.ok(orbBox && topbarBox && boardNavBox, 'Desktop divider anchor orb, topbar, and board-nav must be measurable');
-    assert.ok(Math.abs((orbBox.x + orbBox.width / 2) - 720) < 40, 'Desktop country anchor orb should be horizontally centered');
-    assert.ok(Math.abs((orbBox.y + orbBox.height / 2) - (topbarBox.y + topbarBox.height)) <= 4, 'Desktop country anchor orb should straddle topbar bottom divider');
-    assert.ok(orbBox.y >= boardNavBox.y + boardNavBox.height + 8, `Desktop country anchor orb must stay clear below board-nav (orb.y=${orbBox.y}, nav.bottom=${boardNavBox.y + boardNavBox.height})`);
-    assert.ok(Math.abs(orbBox.width - orbBox.height) <= 2, 'Desktop country anchor orb should be compact circular at rest');
-    if (anchorOnboardingBox) {
-      const noOnboardingOverlap = orbBox.x + orbBox.width <= anchorOnboardingBox.x || anchorOnboardingBox.x + anchorOnboardingBox.width <= orbBox.x
-        || orbBox.y + orbBox.height <= anchorOnboardingBox.y || anchorOnboardingBox.y + anchorOnboardingBox.height <= orbBox.y;
-      assert.ok(noOnboardingOverlap, 'Desktop anchor orb must not overlap onboarding pill');
-    }
-    assert.equal((await orbTrigger.locator('.region-anchor-label').textContent())?.trim(), '锚定国家');
-    await orbTrigger.hover();
-    const expandedBox = await orbTrigger.boundingBox();
-    assert.ok(expandedBox && expandedBox.width > orbBox.width + 20, 'Hovering anchor orb should expand to show label');
-    assert.ok(expandedBox.y >= boardNavBox.y + boardNavBox.height + 6, 'Expanded anchor orb must remain clear below board-nav');
-    await verifyTopbarNoOverlap(page, 'desktop-anchor-expanded');
-    await orbTrigger.click();
-    await page.waitForSelector('.region-anchor--divider .region-anchor-panel');
+    // Single-track 5-channel topbar + clean inline RegionAnchor (no divider-straddling orb, no competing bottom theme-legend)
+    assert.equal(await page.locator('.region-anchor--divider').count(), 0, 'Divider-straddling country orb must be removed');
+    assert.equal(await page.locator('.theme-legend').count(), 0, 'Competing bottom .theme-legend filter wall must be removed');
+    assert.equal(await page.locator('.board-nav button').count(), 5, 'Single-track topbar should expose 5 channels (all/finance/tech/security/earth)');
+    const anchorTrigger = page.locator('.topbar-tools .region-anchor--topbar .region-anchor-trigger');
+    const anchorBox = await anchorTrigger.boundingBox();
+    assert.ok(anchorBox && anchorBox.width >= 36 && anchorBox.height >= 36, 'Desktop inline topbar RegionAnchor must be >= 36x36');
+    await anchorTrigger.click();
+    await page.waitForSelector('.region-anchor--topbar .region-anchor-panel');
+    await page.locator('.region-anchor-panel input').fill('Japan');
+    await page.locator('.region-anchor-list button').first().click();
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.region-anchor--divider .region-anchor-panel').count(), 0, 'Escape should close desktop region anchor panel');
+    assert.equal(await page.locator('.region-anchor--topbar .region-anchor-panel').count(), 0, 'Escape should close desktop region anchor panel');
+    await page.locator('.active-filters-bar .filter-pill--anchor .filter-pill-action').waitFor();
+    await page.locator('.active-filters-bar .filter-pill--anchor .filter-pill-dismiss').click();
+    assert.equal(await page.locator('.active-filters-bar .filter-pill--anchor').count(), 0, 'Dismissing anchor chip in active-filters-bar should clear region anchor');
+    await page.locator('.scene-reset').click();
     assert.equal(await page.locator('.topbar-tools .waitlist-satellite-trigger').count(), 0, 'Desktop waitlist satellite should be outside .topbar-tools');
-    assert.equal(await page.locator('.scene-controls .waitlist-satellite--scene .waitlist-satellite-trigger .atlas-icon--satellite').count(), Number(officialDemo), 'Only the official demo shows a desktop satellite beside .scene-effects');
+    assert.equal(await page.locator('.scene-tools .waitlist-satellite--scene .waitlist-satellite-trigger .atlas-icon--satellite').count(), Number(officialDemo), 'Only the official demo shows a desktop satellite in .scene-tools');
     assert.equal(await page.locator('.lang-hub-trigger .atlas-icon--translateZh').count(), 1, 'LanguageHub trigger should render animated Chinese translate SVG');
-    assert.equal(await orbTrigger.locator('.atlas-icon--pin').count(), 1, 'RegionAnchor trigger should render animated pin SVG');
+    assert.equal(await anchorTrigger.locator('.atlas-icon--pin').count(), 1, 'RegionAnchor trigger should render animated pin SVG');
 
     const langHubTrigger = page.locator('.lang-hub-trigger');
     await langHubTrigger.waitFor();
@@ -952,6 +871,9 @@ async function run() {
       assert.equal(await page.locator('.modal--observe').count(), 0, 'Observatory waitlist button should close Observatory and open waitlist');
       await page.keyboard.press('Escape');
     } else {
+      assert.equal(await page.locator('.observatory nav button').first().getAttribute('data-tab'), 'inbox', 'Topbar Letters entry should open directly onto Letters inbox tab');
+      assert.equal(await page.locator('.observatory nav button[data-tab=inbox]').getAttribute('aria-pressed'), 'true');
+      await page.locator('[data-tab=find]').click();
       await page.locator('.observe-input input').fill('https://localhost/private');
       await page.locator('.observe-input button').click();
       await page.locator('.observatory [role=alert]').waitFor();
@@ -980,41 +902,41 @@ async function run() {
       assert.ok(globalSpread.diamonds >= 1 && globalSpread.aimed === globalSpread.diamonds, 'Visible global orbital nodes should render aimed SVG diamonds');
     }
 
-    const satelliteTrigger = page.locator('.scene-controls .waitlist-satellite--scene .waitlist-satellite-trigger');
+    const satelliteTrigger = page.locator('.scene-tools .waitlist-satellite--scene .waitlist-satellite-trigger');
     assert.equal(await page.locator('.waitlist-satellite-trigger').count(), Number(officialDemo));
     if (officialDemo) {
       const satMetrics = await satelliteTrigger.evaluate(el => {
         const rect = el.getBoundingClientRect();
-        const effects = document.querySelector('.scene-effects')?.getBoundingClientRect();
+        const spinEl = document.querySelector('.scene-tools .scene-spin')?.getBoundingClientRect();
         return {
           width: rect.width,
           height: rect.height,
           x: rect.x,
           y: rect.y,
           borderRadius: getComputedStyle(el).borderRadius,
-          gap: effects ? effects.x - (rect.x + rect.width) : null,
-          yCenterDelta: effects ? Math.abs((rect.y + rect.height / 2) - (effects.y + effects.height / 2)) : null,
+          gap: spinEl ? spinEl.x - (rect.x + rect.width) : null,
+          yCenterDelta: spinEl ? Math.abs((rect.y + rect.height / 2) - (spinEl.y + spinEl.height / 2)) : null,
         };
       });
       assert.ok(satMetrics.width >= 44 && satMetrics.height >= 44 && Math.abs(satMetrics.width - satMetrics.height) <= 1, `Desktop Waitlist satellite trigger must be >= 44px square circle: ${JSON.stringify(satMetrics)}`);
       assert.equal(satMetrics.borderRadius, '50%', 'Desktop Waitlist satellite trigger must be circular');
-      assert.ok(satMetrics.gap !== null && satMetrics.gap >= 8 && satMetrics.gap <= 20, `Desktop Waitlist satellite should sit cleanly left of .scene-effects: ${JSON.stringify(satMetrics)}`);
-      assert.ok(satMetrics.yCenterDelta !== null && satMetrics.yCenterDelta <= 2, `Desktop Waitlist satellite should vertically align with .scene-effects: ${JSON.stringify(satMetrics)}`);
+      assert.ok(satMetrics.gap !== null && satMetrics.gap >= 4 && satMetrics.gap <= 16, `Desktop Waitlist satellite should sit cleanly left of .scene-spin: ${JSON.stringify(satMetrics)}`);
+      assert.ok(satMetrics.yCenterDelta !== null && satMetrics.yCenterDelta <= 2, `Desktop Waitlist satellite should vertically align with .scene-spin: ${JSON.stringify(satMetrics)}`);
     }
 
-    // Non-blocking onboarding micro-pill renders and dismisses cleanly.
+    // Non-blocking onboarding micro-pill renders cleanly below topbar without overlapping topbar or dock.
     const onboarding = page.locator('.onboarding-pill');
     await onboarding.waitFor();
     const onboardingBox = await onboarding.boundingBox();
-    const anchorOrbBox = await orbTrigger.boundingBox();
-    assert.ok(onboardingBox && anchorOrbBox, 'Desktop onboarding pill and anchor orb should have bounding boxes');
+    const topbarRect = await page.locator('.topbar').boundingBox();
+    assert.ok(onboardingBox && topbarRect, 'Desktop onboarding pill and topbar should have bounding boxes');
     assert.ok(
-      Math.abs((onboardingBox.x + onboardingBox.width / 2) - (anchorOrbBox.x + anchorOrbBox.width / 2)) <= 6,
-      'Desktop onboarding pill should be horizontally centered under the anchor orb',
+      Math.abs((onboardingBox.x + onboardingBox.width / 2) - 720) <= 6,
+      'Desktop onboarding pill should be horizontally centered',
     );
     assert.ok(
-      onboardingBox.y >= anchorOrbBox.y + anchorOrbBox.height + 6,
-      'Desktop onboarding pill should sit clear below the anchor orb without overlapping it',
+      onboardingBox.y >= topbarRect.y + topbarRect.height + 6,
+      'Desktop onboarding pill should sit clear below topbar without overlapping it',
     );
     const guideBookmark = page.locator('.chrome-bookmark');
     await guideBookmark.click();
@@ -1116,19 +1038,15 @@ async function run() {
       await page.waitForFunction(() => !document.querySelector('.orbital-preview'), { timeout: 2500 });
     }
 
-    // Interactive bottom theme legend + clear-all-filters chip
-    const themeBtns = page.locator('.theme-legend button');
-    assert.equal(await themeBtns.count(), 5, 'Expected 5 theme legend buttons');
-    await themeBtns.first().click();
-    assert.equal(await themeBtns.first().getAttribute('aria-pressed'), 'true');
-    assert.match(await page.evaluate(() => location.hash), /theme=/);
+    // Single-track Earth channel + unified active-filters-bar clear-all check
+    await page.locator('.board-nav button').nth(4).click();
+    assert.equal(await page.locator('.app').getAttribute('data-board'), 'earth', '5th topbar channel should activate Earth board');
+    assert.match(await page.evaluate(() => location.hash), /board=earth/);
+    await page.locator('.board-nav button').first().click();
+    await page.locator('.reading-filter-bar > div button').nth(1).click();
     await page.locator('.clear-filters-chip').waitFor();
     await page.locator('.clear-filters-chip').click();
-    assert.equal(await themeBtns.first().getAttribute('aria-pressed'), 'false', 'Clear-all-filters chip should reset active theme filter');
-    await themeBtns.first().click();
-    assert.equal(await themeBtns.first().getAttribute('aria-pressed'), 'true');
-    await themeBtns.first().click();
-    assert.equal(await themeBtns.first().getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('.reading-filter-bar > div button').first().getAttribute('aria-pressed'), 'true', 'Clear-all-filters chip should reset active reading filter');
 
     // Open first article -> Reader opens, marked read, press 's' -> star toggles
     await page.locator('.event-row').first().click();
@@ -1194,30 +1112,7 @@ async function run() {
     const starred = page.locator('.reader-toolbar button[aria-pressed="true"]');
     await starred.first().waitFor();
 
-    const sourceScope = page.locator('.source-scope--desktop');
-    const sourceTrigger = sourceScope.locator('.source-scope-trigger');
-    const sourceDropdown = sourceScope.locator('.source-scope-body');
-    await sourceTrigger.click();
-    await sourceDropdown.locator('.source-scope-options button').first().click();
-    for (const key of ['/', 'j', 'k', 's']) await page.keyboard.press(key);
-    assert.equal(await page.locator('.search-panel').count(), 0, 'Source options should suppress the global search shortcut');
-    assert.equal(await starred.count(), 1, 'Source options should suppress the global star shortcut');
-    assert.equal((await page.locator('#reader-title').textContent())?.trim(), firstTitle, 'Filtering sources and typing shortcuts in the dropdown must preserve the open article');
-    await page.keyboard.press('Escape');
-    assert.equal(await sourceDropdown.getAttribute('data-open'), 'false');
-    assert.equal(await page.locator('.reader').count(), 1, 'Escape inside the source dropdown must leave Reader open');
-    await sourceScope.locator('.source-scope-reset').click();
-    await sourceTrigger.click();
-    await page.waitForFunction(() => document.activeElement?.matches('.source-scope--desktop input[type="search"]'));
-    await page.locator('.brand').focus();
-    await page.keyboard.press('Escape');
-    assert.equal(await sourceDropdown.getAttribute('data-open'), 'false', 'Escape should dismiss the dropdown after focus moves away');
-    assert.equal(await page.locator('.reader').count(), 1, 'Moving focus out of the dropdown should not let Escape dismiss Reader');
-
-    // Locked reading: theme filter, layout switch & board switch keep Reader open
-    await themeBtns.nth(2).click();
-    assert.equal(await page.locator('.reader').count(), 1, 'Reader must stay open when toggling theme filter');
-    await themeBtns.nth(2).click();
+    // Locked reading: layout switch & board switch keep Reader open
     await page.locator('.layout-toggle button').nth(1).click();
     assert.equal(await page.locator('.reader').count(), 1, 'Reader must stay open when switching layout');
     await page.locator('.layout-toggle button').nth(0).click();
@@ -1242,12 +1137,31 @@ async function run() {
     assert.ok((await page.locator('.event-row.is-read').count()) >= 2, 'Read rows should carry .is-read');
     assert.equal(await page.locator('.event-row .event-star').count(), 1, 'Starred row should render star indicator');
 
-    const readingPills = page.locator('.reading-filter-bar > div button');
-    assert.equal(await readingPills.count(), 4, 'Expected All / Unread / Read / Starred pills');
-    await readingPills.nth(2).click();
+    const readingPills = page.locator('.reading-filter-bar > div:first-child button');
+    assert.equal(await readingPills.count(), 5, 'Expected All / New / Unread / Read / Starred pills');
+
+    // FOMO daily loop: New arrivals filter + globe/list markers + Mark batch seen (Shift+A / button) + persistence
+    assert.ok((await page.locator('.atlas-marker[data-arrival="new"]').count()) >= 1, 'Globe should highlight newly arrived dispatches before batch triage');
+    const newPill = page.locator('.reading-filter-bar button[data-reading-filter="new"]');
+    const beforeNewCount = Number(await newPill.locator('b').textContent());
+    assert.ok(beforeNewCount > 0, `Expected initial new arrival count > 0, got ${beforeNewCount}`);
+    await newPill.click();
+    assert.match(await page.evaluate(() => location.hash), /view=new/);
+    assert.ok((await page.locator('.event-row[data-arrival="new"]').count()) >= 1, 'New filter should list newly arrived dispatches');
+    const batchSeenBtn = page.locator('.batch-seen-btn');
+    assert.equal(await batchSeenBtn.isDisabled(), false, 'Mark batch seen button should be active while new arrivals exist');
+    await batchSeenBtn.click();
+    assert.equal(Number(await newPill.locator('b').textContent()), 0, 'Marking batch seen should zero out new arrivals count');
+    assert.equal(await batchSeenBtn.isDisabled(), true, 'Mark batch seen button should disable once caught up');
+    assert.equal(await page.locator('.atlas-marker[data-arrival="new"]').count(), 0, 'Marking batch seen should clear globe new-arrival highlights');
+    const savedArrivals = await page.evaluate(() => JSON.parse(localStorage.getItem('roche-arrivals-v1') || '{}'));
+    assert.ok(Array.isArray(savedArrivals.seenIds) && savedArrivals.seenIds.length >= beforeNewCount, 'Batch seen IDs should persist in roche-arrivals-v1');
+    await readingPills.first().click();
+
+    await page.locator('.reading-filter-bar button[data-reading-filter="read"]').click();
     assert.match(await page.evaluate(() => location.hash), /view=read/);
     assert.ok((await page.locator('.event-row').count()) >= 1, 'Read filter should show read dispatches');
-    await readingPills.nth(3).click();
+    await page.locator('.reading-filter-bar button[data-reading-filter="starred"]').click();
     assert.equal(await page.locator('.event-row').count(), 1, 'Starred filter should show 1 starred dispatch');
     assert.match(await page.evaluate(() => location.hash), /view=starred/);
 
@@ -1308,14 +1222,14 @@ async function run() {
       await page.waitForSelector('.waitlist-popover');
       const popMetrics = await page.locator('.waitlist-popover').evaluate(el => {
         const pop = el.getBoundingClientRect();
-        const effects = document.querySelector('.scene-effects')?.getBoundingClientRect();
-        const overlapsEffects = effects ? !(pop.right <= effects.left + 0.5 || pop.left >= effects.right - 0.5 || pop.bottom <= effects.top + 0.5 || pop.top >= effects.bottom - 0.5) : false;
+        const spinEl = document.querySelector('.scene-tools .scene-spin')?.getBoundingClientRect();
+        const overlapsSpin = spinEl ? !(pop.right <= spinEl.left + 0.5 || pop.left >= spinEl.right - 0.5 || pop.bottom <= spinEl.top + 0.5 || pop.top >= spinEl.bottom - 0.5) : false;
         return {
           inBounds: pop.left >= 0 && pop.right <= innerWidth && pop.top >= 0 && pop.bottom <= innerHeight,
-          overlapsEffects,
+          overlapsSpin,
         };
       });
-      assert.ok(popMetrics.inBounds && !popMetrics.overlapsEffects, `Desktop waitlist popover must fit viewport and not overlap .scene-effects: ${JSON.stringify(popMetrics)}`);
+      assert.ok(popMetrics.inBounds && !popMetrics.overlapsSpin, `Desktop waitlist popover must fit viewport and not overlap .scene-spin: ${JSON.stringify(popMetrics)}`);
       const waitlistForm = page.locator('.waitlist-form');
       assert.equal(await page.locator('.waitlist-popover a').count(), 0, 'Waitlist must not send users to an external form');
       const field = await waitlistForm.locator('input[type=email]').boundingBox();
@@ -1607,7 +1521,7 @@ async function run() {
     assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'visible');
     await bookmark.click();
     assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'hidden', 'Clicking bookmark should hide mobile chrome');
-    assert.equal(await mobilePage.locator('.scene-effects').evaluate(group => group.inert), true);
+    assert.equal(await mobilePage.locator('.bottom-interface').evaluate(group => group.inert), true);
     await bookmark.click();
     assert.equal(await mobilePage.locator('.app').getAttribute('data-chrome'), 'visible', 'Clicking bookmark again should restore mobile chrome');
 
@@ -1687,7 +1601,7 @@ async function run() {
       assert.equal(await mobileStudioPage.locator('.modal--observe').count(), 0, 'Escape should close mobile demo Observatory');
     } else {
       await openStudio(mobileStudioPage);
-      const mobileHeadingFont = await mobileStudioPage.locator('.modal--observe .modal-heading h2').evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
+      const mobileHeadingFont = await mobileStudioPage.locator('.modal--sources .modal-heading h2').evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
       assert.ok(mobileHeadingFont <= 18, `Mobile modal heading should stay compact <= 18px, got ${mobileHeadingFont}`);
       assert.equal((await mobileStudioPage.locator('.studio-error-badge').first().textContent())?.trim(), '!', 'Failed custom source should render red ! badge');
       await mobileStudioPage.locator('.studio-form input[type="url"]').fill('https://feeds.example.org/another/extremely/long/feed/endpoint/with/query?token=abcdef1234567890');
@@ -1699,7 +1613,7 @@ async function run() {
       assert.equal(await mobileStudioPage.locator('.studio-cloud-card button').count(), 0, 'Standard build must not show the mobile Source Studio waitlist');
       assert.equal(await mobileStudioPage.locator('.studio-dev-details').getAttribute('open'), null, 'Developer self-host details should start collapsed');
       await mobileStudioPage.keyboard.press('Escape');
-      assert.equal(await mobileStudioPage.locator('.modal--observe').count(), 0, 'Escape should close mobile Source Studio');
+      assert.equal(await mobileStudioPage.locator('.modal--sources').count(), 0, 'Escape should close mobile Source Studio');
     }
     await mobile.context.close();
 
@@ -1716,8 +1630,8 @@ async function run() {
     await smallPage.waitForSelector('canvas[data-ready="true"]');
     assert.equal(await smallPage.locator('.gpu-notice').count(), 0, 'Small iPhone WebGL2 scene should initialize cleanly');
     assert.equal(await smallPage.locator('.rail-dock').getAttribute('data-open'), 'false', 'Small iPhone drawer should start collapsed');
-    assert.equal(await smallPage.locator('.edition').isVisible(), false, 'Small iPhone should hide redundant .edition overlay');
-    assert.equal(await smallPage.locator('.hero-copy h1').isVisible(), false, 'Small iPhone should hide large .hero-copy headline');
+    assert.equal(await smallPage.locator('.edition-masthead').isVisible(), false, 'Small iPhone should hide desktop .edition-masthead');
+    assert.equal(await smallPage.locator('.hero-copy').count(), 0, 'Marketing .hero-copy should be removed');
     assert.equal(await smallPage.locator('.scope-stats').isVisible(), true, 'Small iPhone should keep compact .scope-stats visible');
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Small iPhone 375x667 horizontal overflow');
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), false, 'Small iPhone 375x667 vertical overflow');
@@ -1864,6 +1778,8 @@ async function run() {
           const box = await sky.locator('.observe-trigger').boundingBox();
           assert.ok(box && box.width >= 36 && box.height >= 36 && box.y >= 0 && box.x + box.width <= width);
           await sky.locator('.observe-trigger').tap();
+          assert.equal(await sky.locator('.observatory nav button[data-tab=inbox]').getAttribute('aria-pressed'), 'true');
+          await sky.locator('[data-tab=find]').tap();
           assert.equal(await sky.locator('.observe-example').count(), 2);
           await sky.locator('.observe-example').nth(locale === 'ja' ? 1 : 0).tap();
           await sky.locator('.observe-input button').tap();
@@ -1871,8 +1787,11 @@ async function run() {
           await verifyModalNoOverflow(sky, `observatory-${width}-${locale}`);
           assert.equal(await sky.locator('.modal--observe').evaluate(el => getComputedStyle(el).touchAction), 'pan-y');
           await sky.locator('.observe-manual').tap();
-          await sky.waitForSelector('.studio-form');
+          await sky.waitForSelector('.modal--sources .studio-form');
           await verifyModalNoOverflow(sky, 'manage-' + width + '-' + locale);
+          await sky.keyboard.press('Escape');
+          await sky.locator('.observe-trigger').tap();
+          assert.equal(await sky.locator('.observatory nav button').count(), 3, 'Observatory should have 3 clean tabs (inbox/follow/find)');
           await sky.locator('[data-tab=follow]').tap();
           await sky.locator('.observatory .observe-primary').tap();
           await sky.locator('.observe-input').waitFor();
@@ -1880,6 +1799,7 @@ async function run() {
         }
       }
       await sky.locator('.observe-trigger').tap();
+      await sky.locator('[data-tab=find]').tap();
       await sky.locator('.observe-example').first().tap();
       await sky.locator('.observe-input button').tap();
       await sky.locator('.observe-tags input').fill('field, oceans');

@@ -4,7 +4,7 @@ import type { Locale } from './i18n.ts';
 import { loadVersioned, saveVersioned } from './storage/storage.ts';
 import type { StorageLike, StorageSchema } from './storage/storage.ts';
 
-export type ReadingFilter = 'all' | 'unread' | 'read' | 'starred';
+export type ReadingFilter = 'all' | 'new' | 'unread' | 'read' | 'starred';
 
 export interface ReadingState {
   readIds: string[];

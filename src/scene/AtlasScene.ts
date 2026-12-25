@@ -115,8 +115,8 @@ const AXIAL_TILT_Z = -0.32;
 const Z_AXIS = new Vector3(0, 0, 1);
 const MOBILE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.44, focusX: 0.5, focusY: 0.44 };
 const LANDSCAPE_COMPOSITION: CameraComposition = { cx: 0.5, cy: 0.49, focusX: 0.46, focusY: 0.49 };
-const NARROW_COMPOSITION: CameraComposition = { cx: 0.605, cy: 0.5, focusX: 0.59, focusY: 0.47 };
-const DESKTOP_COMPOSITION: CameraComposition = { cx: 0.575, cy: 0.5, focusX: 0.555, focusY: 0.47 };
+const NARROW_COMPOSITION: CameraComposition = { cx: 0.365, cy: 0.5, focusX: 0.365, focusY: 0.48 };
+const DESKTOP_COMPOSITION: CameraComposition = { cx: 0.395, cy: 0.5, focusX: 0.395, focusY: 0.48 };
 
 interface MarkerRecord {
   key: string;
@@ -292,6 +292,7 @@ export class AtlasScene {
   private layoutTarget: Layout = 'globe';
   private lastEventsRef: readonly NewsEvent[] | null = null;
   private unread: SceneState['unread'] = new Map();
+  private newIds: ReadonlySet<string> = new Set();
   private lastFrame = 0;
   private lastDrawAt = 0;
   private introActiveMs = 0;
@@ -943,8 +944,11 @@ export class AtlasScene {
     this.selectedId = state.selectedId;
     const eventsChanged = state.events !== this.lastEventsRef;
     const mailChanged = this.unread !== state.unread;
+    const nextNewIds = state.newIds ?? new Set<string>();
+    const arrivalsChanged = this.newIds !== nextNewIds;
     this.unread = state.unread;
-    if (mailChanged && !eventsChanged) for (const marker of this.markers) this.updateMarkerText(marker);
+    this.newIds = nextNewIds;
+    if ((mailChanged || arrivalsChanged) && !eventsChanged) for (const marker of this.markers) this.updateMarkerText(marker);
     if (eventsChanged) {
       this.lastEventsRef = state.events;
       this.rebuildMarkers(state.events);
@@ -1397,6 +1401,7 @@ export class AtlasScene {
         eventIds: record.eventIds.slice(),
         x: record.screenX,
         y: record.screenY,
+        rightClearance: record.lastFlipped ? 14 : Math.max(18, Math.round(button.offsetWidth - 10)),
         isUnlocated: record.isGlobal,
       });
     });
@@ -1451,6 +1456,15 @@ export class AtlasScene {
     }
     if (kind) record.button.dataset.letter = kind;
     else delete record.button.dataset.letter;
+    let hasNew = false;
+    for (const id of record.eventIds) {
+      if (this.newIds.has(id)) {
+        hasNew = true;
+        break;
+      }
+    }
+    if (hasNew) record.button.dataset.arrival = 'new';
+    else delete record.button.dataset.arrival;
     const suffix = kind ? ` · ${kind === 'update' ? t.tagFilter.update : t.tagFilter.mail}` : '';
     record.button.setAttribute('aria-label', `${detail}${t.marker.openHint(group)}${suffix}`);
     record.button.dataset.tooltip = `${t.marker.tooltip(name, group)}${group ? ` · ${count}` : ''}${suffix}`;
@@ -1728,7 +1742,7 @@ export class AtlasScene {
 
     const comp = this.composition();
     const layoutEase = smoothstep(0, 1, this.progress);
-    const baseCx = this.mix(comp.cx, this.mobile ? 0.5 : 0.51, layoutEase);
+    const baseCx = this.mix(comp.cx, this.mobile ? 0.5 : 0.385, layoutEase);
     const baseCy = this.mix(comp.cy, this.mobile && !this.shortLandscape ? 0.34 : 0.5, layoutEase);
     const aspect = this.width / this.height;
     const halfHeight = desiredDistance * TAN_HALF;
@@ -1835,18 +1849,18 @@ export class AtlasScene {
       const inBounds = tmpVector.z > -1 && tmpVector.z < 1 && x > 6 && x < w - 6
         && y > (this.shortLandscape ? 64 : this.mobile ? 108 : 115)
         && y < h - (this.shortLandscape ? 56 : this.mobile ? 124 : 135);
-      const rightObscured = this.selectedId !== null
-        ? x > w - 460 && y > 110
-        : this.railOpen
-          ? x > w - 365 && y > 150
-          : x > w - 115 && y > 165 && y < 245;
-      const leftObscured = x < 350 && y > 400 && y < h - 160;
-      const obscured = !this.mobile && (rightObscured || leftObscured);
+      const rightObscured = (this.selectedId !== null || this.railOpen)
+        ? x > w - 448 && y > 86 && y < h - 82
+        : x > w - 104 && y > 86 && y < 152;
+      const obscured = !this.mobile && rightObscured;
       const displayVisible = inBounds && !obscured && presence > 0.02;
       record.visible = displayVisible && presence > 0.22;
       const focusable = displayVisible && presence > 0.6;
       const tabIndex = focusable ? 0 : -1;
-      if (record.button.tabIndex !== tabIndex) record.button.tabIndex = tabIndex;
+      if (record.button.tabIndex !== tabIndex) {
+        record.button.tabIndex = tabIndex;
+        record.button.style.pointerEvents = focusable ? '' : 'none';
+      }
       if (record.displayed !== displayVisible) {
         record.button.style.display = displayVisible ? '' : 'none';
         record.displayed = displayVisible;

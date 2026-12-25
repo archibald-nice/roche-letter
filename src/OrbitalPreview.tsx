@@ -89,8 +89,11 @@ export function OrbitalPreview({
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
-  const rightExclude = readerOpen ? 468 : railOpen ? 372 : 24;
-  const flipX = payload.x + 310 > vw - rightExclude && payload.x - 280 > 24;
+  const rightExclude = readerOpen || railOpen ? 448 : 24;
+  const rightClear = payload.rightClearance ?? 22;
+  const canFlipLeft = payload.x - 280 > 24;
+  const flipX = canFlipLeft && (payload.x > 320 || payload.x + rightClear + 270 > vw - rightExclude);
+  const rightShift = flipX ? 0 : Math.max(0, rightClear - 14);
   const overflowCount = Math.max(0, payload.eventIds.length - items.length);
   const isSingle = items.length === 1 && overflowCount === 0;
   const fanTop = isSingle ? -32 : -66;
@@ -122,11 +125,15 @@ export function OrbitalPreview({
       <div
         className="orbital-bridge"
         aria-hidden="true"
-        style={{ top: `${bridgeTop.toFixed(0)}px`, height: `${bridgeHeight}px` }}
+        style={{
+          top: `${bridgeTop.toFixed(0)}px`,
+          height: `${bridgeHeight}px`,
+          ...(flipX ? {} : { left: `${(rightClear - 2).toFixed(0)}px`, width: `${(52 + rightShift - rightClear + 6).toFixed(0)}px` }),
+        }}
       />
       {items.map((event, index) => {
         const slot = isSingle ? SINGLE_SLOT : ARC_SLOTS[index];
-        const x = flipX ? -(slot.offsetX + slot.width * slot.scale) : slot.offsetX;
+        const x = flipX ? -(slot.offsetX + slot.width * slot.scale) : slot.offsetX + rightShift;
         const y = slot.offsetY + verticalShift;
         const isRead = readIds?.has(event.id) ?? false;
         const isStarred = starredIds?.has(event.id) ?? false;
@@ -168,7 +175,7 @@ export function OrbitalPreview({
           type="button"
           className="orbital-overflow"
           style={{
-            '--card-x': `${(flipX ? -132 : 44).toFixed(1)}px`,
+            '--card-x': `${(flipX ? -132 : 44 + rightShift).toFixed(1)}px`,
             '--card-y': `${(114 + verticalShift).toFixed(1)}px`,
             '--card-delay': reducedMotion ? '0ms' : '120ms',
           } as CSSProperties}

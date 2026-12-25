@@ -1,4 +1,4 @@
-export type Board = 'all' | 'finance' | 'tech' | 'security';
+export type Board = 'all' | 'finance' | 'tech' | 'security' | 'earth';
 export type Layout = 'globe' | 'themes';
 export type ThemeId = 'earth' | 'economy' | 'ai' | 'space' | 'security';
 export type SecurityEventType = 'vulnerability' | 'incident' | 'supply-chain' | 'cloud-iam' | 'advisory' | 'research';
@@ -102,6 +102,7 @@ export interface Snapshot {
 export interface SceneState {
   events: readonly NewsEvent[];
   unread: ReadonlyMap<string, { kind: 'discovery' | 'update' }>;
+  newIds?: ReadonlySet<string>;
   layout: Layout;
   selectedId: string | null;
   reducedMotion: boolean;
@@ -117,6 +118,7 @@ export interface HoveredMarkerPayload {
   eventIds: string[];
   x: number;
   y: number;
+  rightClearance?: number;
   isUnlocated?: boolean;
 }
 
@@ -145,6 +147,7 @@ export function matchesBoard(event: Pick<NewsEvent, 'theme' | 'tags'>, board: Bo
   if (board === 'all') return true;
   if (board === 'finance') return event.theme === 'economy';
   if (board === 'tech') return event.theme === 'ai' || event.theme === 'space';
+  if (board === 'earth') return event.theme === 'earth';
   return event.theme === 'security' || (event.tags?.some(tag => tag.toLowerCase() === 'security') ?? false);
 }
 

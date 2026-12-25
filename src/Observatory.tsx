@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { AtlasSelect } from './AtlasSelect';
 import { catalog, catalogResult, fetchCatalogFeed } from './catalog';
 import { EventDates, EventSummary, localizeIsoDates } from './EventEvidence';
@@ -30,24 +30,24 @@ interface Props {
   modelFailed: boolean;
   mail: LetterState;
   setMail: Dispatch<SetStateAction<LetterState>>;
-  initial: 'find' | 'manage' | 'follow' | Letter;
+  initial: 'inbox' | 'follow' | 'find' | Letter;
   stars: ReadonlySet<string>;
   onStar: (id: string) => void;
   onSave: (config: CustomSourceConfig, source: SourceStatus, events: NewsEvent[]) => void;
   onEdit: (config: CustomSourceConfig) => void;
   onRemove: (id: string) => void;
   onOpenEvent: (event: NewsEvent) => void;
+  onOpenManageSources: () => void;
   onOpenWaitlist?: () => void;
   demoPreview?: boolean;
-  children: ReactNode;
 }
 
 const OPEN_SOURCE_REPO_URL = 'https://github.com/archibald-nice/roche-letter';
 const topics = Object.keys(themes) as ThemeId[];
 
-type Tab = 'find' | 'inbox' | 'follow' | 'manage';
+type Tab = 'inbox' | 'follow' | 'find';
 
-export function Observatory({ locale, contentLang, snapshot, custom, companion, refresh, delivery, modelAvailable, modelFailed, mail, setMail, initial, stars, onStar, onSave, onEdit, onRemove, onOpenEvent, onOpenWaitlist, demoPreview, children }: Props) {
+export function Observatory({ locale, contentLang, snapshot, custom, companion, refresh, delivery, modelAvailable, modelFailed, mail, setMail, initial, stars, onStar, onSave, onEdit, onRemove, onOpenEvent, onOpenManageSources, onOpenWaitlist, demoPreview }: Props) {
   const t = messages[locale], c = observatoryCopy[locale], r = refreshMessages[locale];
   const [tab, setTab] = useState<Tab>(typeof initial === 'string' ? initial : 'inbox');
   const [letter, setLetter] = useState(typeof initial === 'string' ? undefined : initial);
@@ -187,7 +187,7 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
   if (demoPreview) {
     return <div className="observatory observatory--demo">
       <div className="observatory-demo-tabs" aria-hidden="true">
-        {(['find', 'inbox', 'follow', 'manage'] as const).map(key => <span key={key}>{c.tabs[key]}</span>)}
+        {(['inbox', 'follow', 'find'] as const).map(key => <span key={key}>{c.tabs[key]}</span>)}
       </div>
       <section className="observatory-demo-gate" aria-labelledby="observatory-demo-title">
         <span className="observatory-demo-kicker"><i aria-hidden="true" />ROCHE CLOUD // PREVIEW</span>
@@ -205,8 +205,8 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
     </div>;
   }
 
-  return <><div className="observatory">
-    <nav ref={nav} aria-label={c.title}>{(['find', 'inbox', 'follow', 'manage'] as const).map(key => <button key={key} data-tab={key} disabled={busy} aria-label={c[key]} aria-pressed={tab === key} onClick={() => switchTab(key)}>{c.tabs[key]}{key === 'inbox' && unread > 0 && <sup>{unread}</sup>}</button>)}</nav>
+  return <div className="observatory">
+    <nav ref={nav} aria-label={c.title}>{(['inbox', 'follow', 'find'] as const).map(key => <button key={key} data-tab={key} disabled={busy} aria-label={c[key]} aria-pressed={tab === key} onClick={() => switchTab(key)}>{c.tabs[key]}{key === 'inbox' && unread > 0 && <sup>{unread}</sup>}</button>)}</nav>
     {refresh.syncFailed && <p role="alert">{c.syncError}</p>}
     {tab === 'find' && <>
       <form onSubmit={e => { e.preventDefault(); if (!busy) void search(); }}>
@@ -224,7 +224,7 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
         <div className="observe-actions">
           {savedEvent && openButton(savedEvent)}
           {saved.watchOnly && <button className="observe-ghost" onClick={() => switchTab('follow')}>{c.follow} →</button>}
-          <button className="observe-ghost" onClick={() => switchTab('inbox')}>{c.inbox} →</button><button className="observe-ghost" onClick={() => switchTab('manage')}>{c.manage}</button>
+          <button className="observe-ghost" onClick={() => switchTab('inbox')}>{c.inbox} →</button><button className="observe-ghost" onClick={onOpenManageSources}>{c.manage}</button>
         </div>
       </section> : selected && <>
         <div className="observe-results">{results.map(item => <button disabled={busy} key={item.url} aria-pressed={item === selected} onClick={() => choose(item)}><small>{c[item.reason]}</small><strong>{providerLabel(item.name, locale)}</strong><span>{new URL(item.url).hostname}</span></button>)}</div>
@@ -258,7 +258,7 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
           <button type="submit" className="observe-primary" disabled={busy || (!subscribe && !watch) || (watch && !query.trim())}>{existing ? t.studio.edit : c.save}</button>
         </form>
       </>}
-      {!saved && <button disabled={busy} className="observe-manual" onClick={() => switchTab('manage')}>{c.manual} →</button>}
+      {!saved && <button disabled={busy} className="observe-manual" onClick={onOpenManageSources}>{c.manual} →</button>}
     </>}
     {tab === 'inbox' && (letter ? <article className="open-letter">
       <button className="observe-ghost" disabled={busy} onClick={() => switchTab('inbox')}>← {c.back}</button>
@@ -346,7 +346,7 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
         <p>{c.emptyWatch}</p>
         <div className="observe-actions">
           <button className="observe-primary" onClick={() => switchTab('find')}>{c.find} →</button>
-          <button className="observe-ghost" onClick={() => switchTab('manage')}>{c.manage} →</button>
+          <button className="observe-ghost" onClick={onOpenManageSources}>{c.manage} →</button>
         </div>
       </> : <>
         {mail.watches.map(item => {
@@ -376,8 +376,8 @@ export function Observatory({ locale, contentLang, snapshot, custom, companion, 
             {item.baseline && evidence(item.baseline)}
           </section>;
         })}
-        <div className="observe-footer"><button className="observe-ghost" onClick={() => switchTab('manage')}>{c.manage} →</button></div>
+        <div className="observe-footer"><button className="observe-ghost" onClick={onOpenManageSources}>{c.manage} →</button></div>
       </>}
     </>}
-  </div>{tab === 'manage' && children}</>;
+  </div>;
 }

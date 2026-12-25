@@ -4,7 +4,10 @@ import type { NewsEvent, SourceStatus } from './domain';
 import { containsCjk, formatUtcStamp, messages, providerLabel, sourceRights } from './i18n';
 import type { Locale } from './i18n';
 import { AnimatedIcon } from './AnimatedIcon';
+import { observatoryCopy } from './observatoryCopy';
 import gemmaLicense from '../assets/gemma-docs-license.json';
+
+const OPEN_SOURCE_REPO_URL = 'https://github.com/archibald-nice/roche-letter';
 
 export type SourceErrorCategory = 'cors' | 'http' | 'timeout' | 'parse' | 'size' | 'network' | 'unknown';
 
@@ -48,6 +51,7 @@ export interface SourcesModalProps {
   };
   sourceOk: number;
   initialFilter: 'all' | 'failed';
+  initialTab?: 'catalog' | 'manage';
   customSourceIds: ReadonlySet<string>;
   companionAvailable: boolean;
   retryingIds: ReadonlySet<string>;
@@ -56,10 +60,12 @@ export interface SourcesModalProps {
   fileInput: RefObject<HTMLInputElement | null>;
   backupInput?: RefObject<HTMLInputElement | null>;
   backupFeedback?: { kind: 'ok' | 'err'; text: string } | null;
+  demoPreview?: boolean;
+  managePanel?: ReactNode;
   onExportBackup?: () => void;
   onImportBackup?: (event: ChangeEvent<HTMLInputElement>) => void;
   onRetrySource: (source: SourceStatus) => void;
-  onAddSource: () => void;
+  onOpenWaitlist?: () => void;
   onImportSnapshot?: (event: ChangeEvent<HTMLInputElement>) => void;
   onClose: () => void;
   renderModal: (props: { title: string; className: string; onClose: () => void; children: ReactNode }) => ReactNode;
@@ -70,6 +76,7 @@ export function SourcesModal({
   activeSnapshot,
   sourceOk,
   initialFilter,
+  initialTab = 'catalog',
   customSourceIds,
   companionAvailable,
   retryingIds,
@@ -78,15 +85,19 @@ export function SourcesModal({
   fileInput,
   backupInput,
   backupFeedback,
+  demoPreview,
+  managePanel,
   onExportBackup,
   onImportBackup,
   onRetrySource,
-  onAddSource,
+  onOpenWaitlist,
   onImportSnapshot,
   onClose,
   renderModal,
 }: SourcesModalProps) {
   const t = messages[locale];
+  const c = observatoryCopy[locale];
+  const [tab, setTab] = useState<'catalog' | 'manage'>(initialTab);
   const [filter, setFilter] = useState<'all' | 'failed'>(initialFilter);
 
   const failedCount = useMemo(
@@ -110,6 +121,34 @@ export function SourcesModal({
     onClose,
     children: (
       <>
+        <nav className="sources-modal-tabs" aria-label={t.chrome.sources}>
+          <button type="button" data-sources-tab="catalog" aria-pressed={tab === 'catalog'} onClick={() => setTab('catalog')}>
+            {t.sources.tabCatalog} <b>{activeSnapshot.sources.length}</b>
+          </button>
+          <button type="button" data-sources-tab="manage" aria-pressed={tab === 'manage'} onClick={() => setTab('manage')}>
+            {t.sources.tabManage}
+          </button>
+        </nav>
+        {tab === 'manage' ? (
+          demoPreview ? (
+            <div className="observatory observatory--demo">
+              <section className="observatory-demo-gate" aria-labelledby="sources-demo-title">
+                <span className="observatory-demo-kicker"><i aria-hidden="true" />ROCHE CLOUD // PREVIEW</span>
+                <h3 id="sources-demo-title">{c.demoTitle}</h3>
+                <p>{c.demoBody}</p>
+                <div className="observatory-demo-repo">
+                  <span>{c.demoRepoLabel}</span>
+                  <a href={OPEN_SOURCE_REPO_URL} target="_blank" rel="noopener noreferrer">{OPEN_SOURCE_REPO_URL}</a>
+                </div>
+                <div className="observe-actions">
+                  {onOpenWaitlist && <button type="button" className="observe-primary" onClick={onOpenWaitlist}>{c.demoWaitlistAction}</button>}
+                  <a className="observe-secondary" href={OPEN_SOURCE_REPO_URL} target="_blank" rel="noopener noreferrer">{c.demoDeployAction} ↗</a>
+                </div>
+              </section>
+            </div>
+          ) : managePanel
+        ) : (
+        <>
         <p className="modal-lede">{t.sources.lede}</p>
         <dl className="data-edition">
           <div><dt>{t.sources.snapshotUtc}</dt><dd><time dateTime={activeSnapshot.generatedAt}>{formatUtcStamp(activeSnapshot.generatedAt, locale, true)}</time></dd></div>
@@ -136,7 +175,7 @@ export function SourcesModal({
             </button>
           </div>
           <div className="studio-actions">
-            <button type="button" className="subtle-button" data-tooltip={t.chrome.addSourceTip} onClick={onAddSource}>
+            <button type="button" className="subtle-button" data-tooltip={t.chrome.addSourceTip} onClick={() => setTab('manage')}>
               {t.chrome.addSource}
             </button>
           </div>
@@ -238,6 +277,8 @@ export function SourcesModal({
           </details>
         )}
         <p className="modal-legal">{t.sources.legal}</p>
+        </>
+        )}
       </>
     ),
   });

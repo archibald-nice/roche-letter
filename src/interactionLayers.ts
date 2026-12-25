@@ -11,7 +11,6 @@ export interface InteractionInputs {
   commandOpen: boolean;
   waitlistOpen: boolean;
   langHubOpen: boolean;
-  rocheAlertOpen: boolean;
 }
 
 export interface InteractionLayers {
@@ -42,7 +41,7 @@ export function deriveInteractionLayers(input: InteractionInputs): InteractionLa
   const hasSideWorkspace = Boolean(input.hasSelectedEvent || input.hasEventGroup || input.searchOpen);
   const canHoverGlobeMarkers = !input.mobileViewport && !hasModalDialog && !hasFloatingPopover;
   const canAutoSubdueChrome = !hasModalDialog && !hasFloatingPopover && !hasSideWorkspace;
-  const scenePaused = Boolean(hasModalDialog || input.rocheAlertOpen);
+  const scenePaused = hasModalDialog;
 
   return {
     hasModalDialog,

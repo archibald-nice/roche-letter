@@ -28,6 +28,8 @@ test('URL state ignores invalid enums, malformed encoding, empty values, and unk
   assert.deepEqual(parseUrlHash('#region=bad/region&event=%C3&tag=AI&view=unread'), { tag: 'AI', view: 'unread' });
   assert.deepEqual(parseUrlHash('#view=read'), { view: 'read' });
   assert.equal(serializeUrlHash({ view: 'read' }), '#view=read');
+  assert.deepEqual(parseUrlHash('#view=new'), { view: 'new' });
+  assert.equal(serializeUrlHash({ view: 'new' }), '#view=new');
 });
 
 test('security board and theme round-trip in the share URL', () => {

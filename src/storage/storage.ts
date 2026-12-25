@@ -132,6 +132,7 @@ export interface PersonalBackupPayload {
   reading: {
     readIds: string[];
     starredIds: string[];
+    seenIds?: string[];
   };
   custom: {
     configs: unknown[];
@@ -146,7 +147,7 @@ export interface PersonalBackupPayload {
 }
 
 export function createPersonalBackup(input: {
-  reading: { readIds: readonly string[]; starredIds: readonly string[] };
+  reading: { readIds: readonly string[]; starredIds: readonly string[]; seenIds?: readonly string[] };
   customConfigs: readonly unknown[];
   letters: {
     enabled: boolean;
@@ -157,12 +158,14 @@ export function createPersonalBackup(input: {
   };
   exportedAt?: string;
 }): PersonalBackupPayload {
+  const seenIds = input.reading.seenIds ? [...new Set(input.reading.seenIds)].slice(0, 3000) : undefined;
   return {
     schemaVersion: 1,
     exportedAt: input.exportedAt ?? new Date().toISOString(),
     reading: {
       readIds: [...new Set(input.reading.readIds)].slice(0, 2000),
       starredIds: [...new Set(input.reading.starredIds)].slice(0, 1000),
+      ...(seenIds && seenIds.length ? { seenIds } : {}),
     },
     custom: {
       configs: [...input.customConfigs].slice(0, 50),
@@ -200,6 +203,9 @@ export function parsePersonalBackup(raw: string): PersonalBackupPayload {
   const starredIds = Array.isArray(obj.reading?.starredIds)
     ? obj.reading.starredIds.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 256)
     : [];
+  const seenIds = Array.isArray(obj.reading?.seenIds)
+    ? obj.reading.seenIds.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 256)
+    : undefined;
   const configs = Array.isArray(obj.custom?.configs) ? obj.custom.configs.slice(0, 50) : [];
   const interests = Array.isArray(obj.letters?.interests)
     ? obj.letters.interests.filter((s): s is string => typeof s === 'string' && s.trim().length > 0 && s.length <= 256)
@@ -218,6 +224,7 @@ export function parsePersonalBackup(raw: string): PersonalBackupPayload {
     reading: {
       readIds: [...new Set(readIds)].slice(0, 2000),
       starredIds: [...new Set(starredIds)].slice(0, 1000),
+      ...(seenIds && seenIds.length ? { seenIds: [...new Set(seenIds)].slice(0, 3000) } : {}),
     },
     custom: { configs },
     letters: {

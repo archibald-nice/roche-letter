@@ -15,7 +15,6 @@ const base = {
   commandOpen: false,
   waitlistOpen: false,
   langHubOpen: false,
-  rocheAlertOpen: false,
 };
 
 test('side workspaces (Reader, eventGroup, search) never block globe hover previews or pause the scene', () => {
@@ -60,10 +59,4 @@ test('floating popovers temporarily suppress globe hover without pausing the sce
     assert.equal(layers.scenePaused, false);
     assert.equal(layers.canAutoSubdueChrome, false);
   }
-});
-
-test('rocheAlertOpen pauses rendering without blocking globe layer flags unnecessarily', () => {
-  const layers = deriveInteractionLayers({ ...base, rocheAlertOpen: true });
-  assert.equal(layers.scenePaused, true);
-  assert.equal(layers.hasModalDialog, false);
 });
