@@ -21,6 +21,27 @@ import { useLetterDelivery } from './useLetterDelivery';
 import type { Letter } from './letters';
 import { createPersonalBackup, parsePersonalBackup } from './storage/storage';
 import { useFeedRefresh } from './useFeedRefresh';
+import {
+  AuthRequiredError,
+  createEmptySnapshot,
+  deleteSelfhostSource,
+  fetchSelfhostHealth,
+  fetchSelfhostSnapshot,
+  fetchSelfhostSources,
+  fetchSelfhostState,
+  isSelfhostDocument,
+  loginSelfhost,
+  logoutSelfhost,
+  mergeArrivalState,
+  mergeLetterState,
+  mergeReadingState,
+  patchSelfhostSource,
+  putSelfhostState,
+  serverRowsToCustomConfigs,
+  triggerSelfhostRefresh,
+  upsertSelfhostSource,
+} from './selfhostClient';
+import type { ServerSourceRow } from './selfhostClient';
 import { LanguageHub } from './LanguageHub';
 import { OnboardingGuide } from './OnboardingGuide';
 import {
@@ -126,6 +147,86 @@ function Modal({ title, locale, className, onClose, children }: { title: string;
   >
     <div className="modal-inner"><header className="modal-heading"><div><span className="eyebrow">{t.modal.eyebrow}</span><h2>{title}</h2></div><button type="button" className="icon-button" aria-label={t.modal.close} data-tooltip={t.modal.close} onClick={onClose}><AnimatedIcon name="close" /></button></header>{children}</div>
   </dialog>;
+}
+
+function AuthUnlockModal({
+  locale,
+  onUnlocked,
+}: {
+  locale: Locale;
+  onUnlocked: () => void;
+}) {
+  const t = messages[locale].selfhost;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const node = dialog.current;
+    node?.showModal();
+    requestAnimationFrame(() => inputRef.current?.focus());
+    return () => { if (node?.open) node.close(); };
+  }, []);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!password || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await loginSelfhost(password);
+      setPassword('');
+      onUnlocked();
+    } catch (err) {
+      const code = (err as { code?: string; status?: number })?.code;
+      const status = (err as { status?: number })?.status;
+      if (code === 'rate-limited' || status === 429) setError(t.rateLimited);
+      else setError(t.invalidPassword);
+      inputRef.current?.focus();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      {...({ closedby: 'none' } as Record<string, string>)}
+      className="modal modal--auth"
+      aria-label={t.authTitle}
+      onCancel={e => e.preventDefault()}
+    >
+      <div className="modal-inner">
+        <header className="modal-heading">
+          <div>
+            <span className="eyebrow">{messages[locale].modal.eyebrow}</span>
+            <h2>{t.authTitle}</h2>
+          </div>
+        </header>
+        <form className="auth-form" onSubmit={event => { void submit(event); }}>
+          <p className="auth-subtitle">{t.authSubtitle}</p>
+          <label className="auth-field">
+            <span>{t.passwordLabel}</span>
+            <input
+              ref={inputRef}
+              type="password"
+              autoComplete="current-password"
+              placeholder={t.passwordPlaceholder}
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              disabled={submitting}
+            />
+          </label>
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          <button type="submit" className="primary-button auth-submit" disabled={submitting || !password}>
+            {submitting ? t.unlocking : t.unlock}
+          </button>
+        </form>
+      </div>
+    </dialog>
+  );
 }
 
 function EventRow({ event, active, retained, isRead, isNew, isStarred, locale, contentLang, places, onClick }: {
@@ -272,12 +373,13 @@ function railDefaultOpen() {
 }
 
 export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
+  const selfhostMode = useMemo(() => isSelfhostDocument(), []);
   const [locale, setLocale] = useState<Locale>(getStoredLocale);
   const [contentLang, setContentLang] = useState<ContentLanguageMode>(getStoredContentLang);
-  const [snapshot, setSnapshot] = useState(initialSnapshot);
+  const [snapshot, setSnapshot] = useState<Snapshot>(() => selfhostMode ? createEmptySnapshot() : initialSnapshot);
   const [initialView] = useState(() => parseUrlHash(readLocationHash()));
   const [initialRegion] = useState(() => findAnchorRegion(initialView.region));
-  const [customState, setCustomState] = useState<CustomFeedState>(loadCustomState);
+  const [customState, setCustomState] = useState<CustomFeedState>(() => selfhostMode ? { configs: [], sources: [], events: [] } : loadCustomState());
   const [board, setBoard] = useState<Board>(initialView.board ?? 'all');
   const [techTrack, setTechTrack] = useState<TechTrack>(initialView.track ?? 'releases');
   const [layout, setLayout] = useState<Layout>(initialView.layout ?? 'globe');
@@ -292,7 +394,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [sourceFilter, setSourceFilter] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [selectedId, setSelectedId] = useState<string | null>(() => {
     const id = initialView.event;
-    return id && (initialSnapshot.events.some(event => event.id === id) || customState.events.some(event => event.id === id)) ? id : null;
+    if (!id || selfhostMode) return null;
+    return initialSnapshot.events.some(event => event.id === id) || customState.events.some(event => event.id === id) ? id : null;
   });
   const [pinnedEvent, setPinnedEvent] = useState<NewsEvent | null>(null);
   const [eventGroup, setEventGroup] = useState<EventGroup | null>(null);
@@ -306,9 +409,22 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [langHubOpen, setLangHubOpen] = useState(false);
-  const [companion, setCompanion] = useState<boolean | null>(() => location.hostname === '127.0.0.1' ? null : false);
+  const [companion, setCompanion] = useState<boolean | null>(() => (selfhostMode || location.hostname === '127.0.0.1') ? null : false);
   const companionAvailable = companion === true;
+  const [selfhostAuthRequired, setSelfhostAuthRequired] = useState(false);
+  const [authLocked, setAuthLocked] = useState(false);
+  const [selfhostHydrated, setSelfhostHydrated] = useState(false);
+  const [selfhostSyncWarning, setSelfhostSyncWarning] = useState(false);
+  const stateVersionsRef = useRef<{ reading?: number; arrivals?: number; letters?: number }>({});
+  const lastSyncedJsonRef = useRef<{ reading?: string; arrivals?: string; letters?: string }>({});
+  const lastServerRefreshRef = useRef<string | null>(null);
+  const readingStateRef = useRef(readingState);
+  readingStateRef.current = readingState;
+  const arrivalStateRef = useRef(arrivalState);
+  arrivalStateRef.current = arrivalState;
   const [mail, setMail] = useState(loadLetters);
+  const mailRef = useRef(mail);
+  mailRef.current = mail;
   const [modelAvailable, setModelAvailable] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
   const [observing, setObserving] = useState<'inbox' | 'follow' | 'find' | Letter | null>(null);
@@ -475,7 +591,84 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   const selectedSource = selectedEvent ? sourceMap.get(selectedEvent.sourceId) : undefined;
   const selectedRef = useRef(selectedEvent);
   selectedRef.current = selectedEvent;
-  const feedRefresh = useFeedRefresh(customState, setCustomState, companion, () => setPinnedEvent(current => current ?? selectedRef.current));
+  const applySelfhostData = useCallback((srvSources: readonly ServerSourceRow[], srvSnapshot: Snapshot) => {
+    setSnapshot(current => ({
+      ...current,
+      schemaVersion: 1,
+      generatedAt: srvSnapshot.generatedAt,
+      sources: [],
+      events: [],
+    }));
+    setCustomState({
+      configs: serverRowsToCustomConfigs(srvSources),
+      sources: srvSnapshot.sources,
+      events: srvSnapshot.events,
+    });
+  }, []);
+
+  const hydrateFromSelfhost = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const [srvSnap, srvSources, srvState] = await Promise.all([
+        fetchSelfhostSnapshot(signal),
+        fetchSelfhostSources(signal),
+        fetchSelfhostState(signal),
+      ]);
+      if (signal?.aborted) return;
+      applySelfhostData(srvSources, srvSnap);
+      if (srvState.reading) {
+        stateVersionsRef.current.reading = srvState.reading.version;
+        const merged = mergeReadingState(readingStateRef.current, srvState.reading.data);
+        lastSyncedJsonRef.current.reading = JSON.stringify(srvState.reading.data);
+        setReadingState(merged);
+        saveReadingState(merged);
+      } else {
+        lastSyncedJsonRef.current.reading = undefined;
+      }
+      if (srvState.arrivals) {
+        stateVersionsRef.current.arrivals = srvState.arrivals.version;
+        const merged = mergeArrivalState(arrivalStateRef.current, srvState.arrivals.data);
+        lastSyncedJsonRef.current.arrivals = JSON.stringify(srvState.arrivals.data);
+        setArrivalState(merged);
+        saveArrivalState(merged);
+      } else {
+        lastSyncedJsonRef.current.arrivals = undefined;
+      }
+      if (srvState.letters) {
+        stateVersionsRef.current.letters = srvState.letters.version;
+        const merged = mergeLetterState(mailRef.current, srvState.letters.data);
+        lastSyncedJsonRef.current.letters = JSON.stringify(srvState.letters.data);
+        setMail(merged);
+      } else {
+        lastSyncedJsonRef.current.letters = undefined;
+      }
+      setSelfhostSyncWarning(false);
+      setSelfhostHydrated(true);
+    } catch (err) {
+      if (signal?.aborted) return;
+      if (err instanceof AuthRequiredError) {
+        setAuthLocked(true);
+      } else {
+        setSelfhostSyncWarning(true);
+      }
+    }
+  }, [applySelfhostData]);
+
+  const selfhostRefreshConfig = useMemo(() => (selfhostMode ? {
+    enabled: true,
+    refreshSource: async (id: string): Promise<boolean> => {
+      try {
+        const res = await triggerSelfhostRefresh(id);
+        applySelfhostData(res.sources, res.snapshot);
+        setSelfhostSyncWarning(false);
+        return res.run.failCount === 0;
+      } catch (err) {
+        if (err instanceof AuthRequiredError) setAuthLocked(true);
+        return false;
+      }
+    },
+  } : undefined), [selfhostMode, applySelfhostData]);
+
+  const feedRefresh = useFeedRefresh(customState, setCustomState, companion, () => setPinnedEvent(current => current ?? selectedRef.current), selfhostRefreshConfig);
   const scopeEvents = useMemo(() => activeSnapshot.events.filter(event => matchesScope(event, board, techTrack)), [activeSnapshot.events, board, techTrack]);
   const areaPlaces = useMemo(() => areaScope ? indexRegionLocations(activeSnapshot.events, areaScope) : null, [areaScope, activeSnapshot.events]);
   const editionEnd = Date.parse(snapshot.generatedAt);
@@ -721,6 +914,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
     commandOpen,
     waitlistOpen,
     langHubOpen,
+    authLocked: selfhostMode && authLocked,
   });
   const canHoverGlobeMarkersRef = useRef(canHoverGlobeMarkers);
   canHoverGlobeMarkersRef.current = canHoverGlobeMarkers;
@@ -822,18 +1016,120 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
   }, [locale, contentLang]);
 
   useEffect(() => {
-    if (location.hostname !== '127.0.0.1') return;
+    if (!selfhostMode && location.hostname !== '127.0.0.1') return;
     const controller = new AbortController();
-    fetch('/api/atlas-companion/health', { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]) })
-      .then(response => (response.ok ? response.json() : null))
+    fetchSelfhostHealth(AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]))
       .then(data => {
-        const available = data?.ok === true && data.mode === 'companion' && data.version >= 2;
+        if (controller.signal.aborted) return;
+        const isSelfhost = data?.ok === true && data.mode === 'selfhost';
+        const available = isSelfhost || (data?.ok === true && data.mode === 'companion' && data.version >= 2);
         setCompanion(available);
         setModelAvailable(available && data.interests === true);
+        if (isSelfhost) {
+          lastServerRefreshRef.current = data.lastRefreshedAt ?? null;
+          setSelfhostAuthRequired(Boolean(data.authRequired));
+          if (data.authRequired && !data.authenticated) {
+            setAuthLocked(true);
+          } else {
+            setAuthLocked(false);
+            void hydrateFromSelfhost(controller.signal);
+          }
+        }
       })
       .catch(() => { if (!controller.signal.aborted) setCompanion(false); });
     return () => controller.abort();
-  }, []);
+  }, [selfhostMode, hydrateFromSelfhost]);
+
+  useEffect(() => {
+    if (!selfhostMode || !selfhostHydrated || authLocked) return;
+    const payload = readingState;
+    const json = JSON.stringify(payload);
+    if (lastSyncedJsonRef.current.reading === json) return;
+    const timer = window.setTimeout(() => {
+      void putSelfhostState('reading', stateVersionsRef.current.reading, payload)
+        .then(res => {
+          stateVersionsRef.current.reading = res.version;
+          lastSyncedJsonRef.current.reading = JSON.stringify(res.data);
+          setSelfhostSyncWarning(false);
+          if (res.merged) {
+            setReadingState(res.data);
+            saveReadingState(res.data);
+          }
+        })
+        .catch(err => {
+          if (err instanceof AuthRequiredError) setAuthLocked(true);
+          else setSelfhostSyncWarning(true);
+        });
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [selfhostMode, selfhostHydrated, authLocked, readingState]);
+
+  useEffect(() => {
+    if (!selfhostMode || !selfhostHydrated || authLocked) return;
+    const payload = arrivalState;
+    const json = JSON.stringify(payload);
+    if (lastSyncedJsonRef.current.arrivals === json) return;
+    const timer = window.setTimeout(() => {
+      void putSelfhostState('arrivals', stateVersionsRef.current.arrivals, payload)
+        .then(res => {
+          stateVersionsRef.current.arrivals = res.version;
+          lastSyncedJsonRef.current.arrivals = JSON.stringify(res.data);
+          setSelfhostSyncWarning(false);
+          if (res.merged) {
+            setArrivalState(res.data);
+            saveArrivalState(res.data);
+          }
+        })
+        .catch(err => {
+          if (err instanceof AuthRequiredError) setAuthLocked(true);
+          else setSelfhostSyncWarning(true);
+        });
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [selfhostMode, selfhostHydrated, authLocked, arrivalState]);
+
+  useEffect(() => {
+    if (!selfhostMode || !selfhostHydrated || authLocked) return;
+    const payload = mail;
+    const json = JSON.stringify(payload);
+    if (lastSyncedJsonRef.current.letters === json) return;
+    const timer = window.setTimeout(() => {
+      void putSelfhostState('letters', stateVersionsRef.current.letters, payload)
+        .then(res => {
+          stateVersionsRef.current.letters = res.version;
+          lastSyncedJsonRef.current.letters = JSON.stringify(res.data);
+          setSelfhostSyncWarning(false);
+          if (res.merged) setMail(res.data);
+        })
+        .catch(err => {
+          if (err instanceof AuthRequiredError) setAuthLocked(true);
+          else setSelfhostSyncWarning(true);
+        });
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [selfhostMode, selfhostHydrated, authLocked, mail]);
+
+  useEffect(() => {
+    if (!selfhostMode || !selfhostHydrated || authLocked) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      void fetchSelfhostHealth()
+        .then(health => {
+          if (health.authRequired && !health.authenticated) {
+            setAuthLocked(true);
+            return;
+          }
+          if (health.lastRefreshedAt && health.lastRefreshedAt !== lastServerRefreshRef.current) {
+            lastServerRefreshRef.current = health.lastRefreshedAt;
+            void Promise.all([fetchSelfhostSnapshot(), fetchSelfhostSources()])
+              .then(([srvSnap, srvSources]) => applySelfhostData(srvSources, srvSnap))
+              .catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }, 60_000);
+    return () => window.clearInterval(interval);
+  }, [selfhostMode, selfhostHydrated, authLocked, applySelfhostData]);
 
   const visibleNewIds = useMemo(
     () => railEvents.filter(event => newIds.has(event.id)).map(event => event.id),
@@ -1055,9 +1351,17 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           : [...current.sources, source],
         events: [...current.events.filter(event => event.sourceId !== cleaned.id), ...events],
       };
-      saveCustomState(next);
+      if (!selfhostMode) saveCustomState(next);
       return next;
     });
+    if (selfhostMode) {
+      void upsertSelfhostSource({ config: cleaned, source, events })
+        .then(res => applySelfhostData(res.sources, res.snapshot))
+        .catch(err => {
+          if (err instanceof AuthRequiredError) setAuthLocked(true);
+          else setSelfhostSyncWarning(true);
+        });
+    }
   };
   const saveCustomConfigOnly = (config: CustomSourceConfig) => {
     setCustomState(current => {
@@ -1068,25 +1372,49 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           ? current.configs.map(item => item.id === config.id ? config : item)
           : [...current.configs, config],
       };
-      saveCustomState(next);
+      if (!selfhostMode) saveCustomState(next);
       return next;
     });
+    if (selfhostMode) {
+      void upsertSelfhostSource({ config })
+        .then(res => applySelfhostData(res.sources, res.snapshot))
+        .catch(err => {
+          if (err instanceof AuthRequiredError) setAuthLocked(true);
+          else setSelfhostSyncWarning(true);
+        });
+    }
   };
   const saveCustomMetadata = (config: CustomSourceConfig) => {
     setCustomState(current => {
       const next = updateCustomSourceMetadata(current, config);
-      saveCustomState(next);
+      if (!selfhostMode) saveCustomState(next);
       return next;
     });
+    if (selfhostMode) {
+      void patchSelfhostSource(config.id, { config })
+        .then(res => applySelfhostData(res.sources, res.snapshot))
+        .catch(err => {
+          if (err instanceof AuthRequiredError) setAuthLocked(true);
+          else setSelfhostSyncWarning(true);
+        });
+    }
   };
   const removeCustomFeed = (id: string) => {
     setMail(current => ({ ...current, watches: current.watches.filter(item => item.sourceId !== id) }));
     setPinnedEvent(current => current ?? selectedRef.current);
     setCustomState(current => {
       const next = clearCustomSource(current, id);
-      saveCustomState(next);
+      if (!selfhostMode) saveCustomState(next);
       return next;
     });
+    if (selfhostMode) {
+      void deleteSelfhostSource(id)
+        .then(res => applySelfhostData(res.sources, res.snapshot))
+        .catch(err => {
+          if (err instanceof AuthRequiredError) setAuthLocked(true);
+          else setSelfhostSyncWarning(true);
+        });
+    }
   };
   const changePeriod = (next: Period) => {
     if (isReleaseTrack) setReleasePeriod(next);
@@ -1452,7 +1780,21 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
               )}
             </div>
           )}
+          {selfhostMode && selfhostSyncWarning && (
+            <div className="selfhost-sync-warn" role="status">{t.selfhost.syncWarning}</div>
+          )}
           <div className="dispatch-list" key={`${board === 'tech' ? techTrack : 'general'}:${areaScope?.id ?? ''}`}>
+            {selfhostMode && activeSnapshot.sources.length === 0 ? (
+              <div className="empty-state selfhost-empty">
+                <AnimatedIcon name="layers" size={26} />
+                <h3>{t.selfhost.emptyTitle}</h3>
+                <p>{t.selfhost.emptyBody}</p>
+                <button type="button" className="primary-button" onClick={() => openSourcesModal('all', 'manage')}>
+                  {t.selfhost.emptyAction}
+                </button>
+              </div>
+            ) : (
+            <>
             {areaGroups ? <>
               {areaGroups.local.length > 0 && <section className="region-result-group"><h3>{t.regionBrowse.events}</h3>{areaGroups.local.map(renderRow)}</section>}
               {areaGroups.associated.length > 0 && <section className="region-result-group"><h3>{t.regionBrowse.associations}</h3>{areaGroups.associated.map(renderRow)}</section>}
@@ -1467,6 +1809,8 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
               <p>{t.rail.releaseEmptyHint}</p>
               {hasReleaseHistory && activePeriod !== 'all' && <button type="button" onClick={() => { changePeriod('all'); rangeSelect.current?.focus({ preventScroll: true }); }}>{t.rail.releaseHistoryAction}<AnimatedIcon name="arrow" size={14} /></button>}
             </div> : railEvents.length === 0 && <div className="empty-state"><AnimatedIcon name="search" size={26} /><h3>{t.rail.emptyTitle}</h3><p>{t.rail.emptyBody[0]}<br />{t.rail.emptyBody[1]}</p><button type="button" data-tooltip={t.rail.emptyTip} onClick={() => { setQuery(''); setSourceFilter(new Set<string>()); setThemeFilter(null); setReadingFilter('all'); changePeriod('all'); }}>{board === 'tech' ? t.rail.emptyTrackAction : t.rail.emptyAction}</button></div>}
+            </>
+            )}
           </div>
           <button type="button" className="rail-foot" data-has-errors={failedSourceCount > 0 ? 'true' : undefined} data-tooltip={t.rail.footTip} onClick={() => openSourcesModal(failedSourceCount > 0 ? 'failed' : 'all')}><span>{t.rail.foot(sourceOk, activeSnapshot.sources.length)}{failedSourceCount > 0 && <em className="rail-foot-error">{t.sources.failedBadge(failedSourceCount)}</em>}</span><AnimatedIcon name="arrow" size={15} /></button>
         </div>
@@ -1572,7 +1916,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       </button>
     )}
     <div className="gesture-hint" data-edge-chrome="bottom" inert={chromeHidden}><span>{t.gesture.drag}</span><i />{t.gesture.zoom}<i />{t.gesture.click}</div>
-    {!onboardingDismissed && !sceneError && sceneReady && layout === 'globe' && canAutoSubdueChrome && qualityNotice === 'hidden' && !(placeCount === 0 && filtered.length > 0) && (
+    {!onboardingDismissed && !sceneError && sceneReady && layout === 'globe' && canAutoSubdueChrome && qualityNotice === 'hidden' && !(placeCount === 0 && filtered.length > 0) && !(selfhostMode && activeSnapshot.sources.length === 0) && (
       <div className="onboarding-pill" data-edge-chrome={mobileViewport ? 'left' : 'top'} inert={chromeHidden} role="region" aria-label={t.onboarding.text}>
         <span className="onboarding-dot" aria-hidden="true" />
         <span className="onboarding-text">{t.onboarding.text}</span>
@@ -1624,6 +1968,13 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       onImportBackup={waitlistTarget ? undefined : importPersonalBackup}
       onRetrySource={source => { void retrySource(source); }}
       onOpenWaitlist={openWaitlist}
+      onLockSession={selfhostMode && selfhostAuthRequired ? () => {
+        void logoutSelfhost().finally(() => {
+          setSourcesOpen(false);
+          setSelfhostHydrated(false);
+          setAuthLocked(true);
+        });
+      } : undefined}
       onImportSnapshot={process.env.NODE_ENV === 'development' ? importSnapshot : undefined}
       onClose={() => setSourcesOpen(false)}
       renderModal={({ title, className, onClose, children }) => <Modal title={title} locale={locale} className={className} onClose={onClose}>{children}</Modal>}
@@ -1716,6 +2067,15 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
           </button>
         </div>
       </div>
+    )}
+    {selfhostMode && authLocked && (
+      <AuthUnlockModal
+        locale={locale}
+        onUnlocked={() => {
+          setAuthLocked(false);
+          void hydrateFromSelfhost();
+        }}
+      />
     )}
     {process.env.NODE_ENV === 'development' && notice && <div className="toast" role="status"><span>{notice}</span><button type="button" className="icon-button" aria-label={t.notice.close} data-tooltip={t.notice.close} onClick={() => setNotice('')}><AnimatedIcon name="close" size={15} /></button></div>}
     <TooltipLayer />

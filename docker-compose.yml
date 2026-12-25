@@ -1,0 +1,29 @@
+services:
+  roche-letter:
+    build: .
+    image: roche-letter:selfhost
+    container_name: roche-letter
+    restart: unless-stopped
+    ports:
+      - "5174:5174"
+    volumes:
+      - ./data:/data
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "5174"
+      ROCHE_DATA_DIR: "/data"
+      # 可选：设置单人访问密码（内网/Tailscale 自用可留空；暴露公网强烈建议设置）
+      # ROCHE_PASSWORD: "change-me"
+      # 可选：经反向代理域名访问时允许的 Origin（逗号分隔）
+      # ROCHE_ALLOWED_ORIGINS: "https://roche.example.com"
+      # 可选：首次空库启动时自动导入的信源清单路径（默认留空，空库启动）
+      # ROCHE_BOOTSTRAP_CATALOG: "/app/presets/public-demo.sources.json"
+      # 可选：后台调度检查间隔（秒）
+      ROCHE_REFRESH_TICK_SEC: "30"
+      # 可选：LLM 增量翻译/摘要（变量与 scripts/enrich-llm.mjs 保持一致）
+      # LLM_ENABLED: "true"
+      # LLM_MODE: "backfill"
+      # LLM_API_KEY: ""
+      # LLM_BASE_URL: "https://api.deepseek.com/v1"
+      # LLM_MODEL: "deepseek-flash"
+      # LLM_LOCALES: "zh-CN"

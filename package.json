@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "start": "node scripts/server/index.mjs",
     "companion": "node scripts/companion.mjs",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",

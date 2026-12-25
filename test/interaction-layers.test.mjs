@@ -40,6 +40,7 @@ test('modal dialogs and mobile full-sheet rail block globe hover and pause rende
     { helpOpen: true },
     { onboardingOpen: true },
     { commandOpen: true },
+    { authLocked: true },
     { mobileViewport: true, railOpen: true },
   ]) {
     const layers = deriveInteractionLayers({ ...base, ...patch });

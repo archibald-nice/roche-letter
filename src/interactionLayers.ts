@@ -11,6 +11,7 @@ export interface InteractionInputs {
   commandOpen: boolean;
   waitlistOpen: boolean;
   langHubOpen: boolean;
+  authLocked?: boolean;
 }
 
 export interface InteractionLayers {
@@ -35,6 +36,7 @@ export function deriveInteractionLayers(input: InteractionInputs): InteractionLa
     || input.helpOpen
     || input.onboardingOpen
     || input.commandOpen
+    || input.authLocked
     || (input.mobileViewport && input.railOpen),
   );
   const hasFloatingPopover = Boolean(input.waitlistOpen || input.langHubOpen);

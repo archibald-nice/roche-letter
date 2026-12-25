@@ -1,0 +1,347 @@
+import http from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  CompanionError,
+  discoverPublicText,
+  resolveAndParseFeed,
+  validateCompanionPayload,
+} from '../companion.mjs';
+import { inferInterests } from '../local-interests.mjs';
+import {
+  buildClearSessionCookie,
+  buildSessionCookie,
+  COOKIE_NAME,
+  createLoginRateLimiter,
+  createSessionToken,
+  getClientIp,
+  isAllowedOrigin,
+  isSecureRequest,
+  parseAllowedOrigins,
+  parseCookies,
+  verifyPassword,
+  verifySessionToken,
+} from './auth.mjs';
+import { openRocheDb } from './db.mjs';
+import { createSelfhostScheduler } from './scheduler.mjs';
+
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const MAX_JSON_BODY = 2 * 1024 * 1024;
+const SELFHOST_META_TAG = '<meta name="roche-mode" content="selfhost">';
+
+function sendJson(res, status, data, extraHeaders = {}) {
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    ...extraHeaders,
+  });
+  res.end(JSON.stringify(data));
+}
+
+async function readJsonBody(req, maxBytes = MAX_JSON_BODY) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > maxBytes) {
+      throw new CompanionError('too-large', '请求体过大。', 413);
+    }
+    chunks.push(chunk);
+  }
+  if (!chunks.length) return {};
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+export function injectSelfhostMeta(html) {
+  const idx = html.search(/<\/head>/i);
+  if (idx === -1) {
+    return /<meta\s+name=["']roche-mode["']/i.test(html) ? html : `${SELFHOST_META_TAG}${html}`;
+  }
+  const head = html.slice(0, idx);
+  if (/<meta\s+name=["']roche-mode["']/i.test(head)) return html;
+  return `${head}${SELFHOST_META_TAG}${html.slice(idx)}`;
+}
+
+function isLoopbackHost(host) {
+  return ['127.0.0.1', '::1', 'localhost'].includes(String(host || '').toLowerCase());
+}
+
+export function createSelfhostServer(options = {}) {
+  const host = options.host ?? process.env.HOST ?? '0.0.0.0';
+  const port = options.port ?? Number(process.env.PORT || 5174);
+  const env = options.env ?? process.env;
+  const logger = options.logger ?? console;
+  const dataDir = options.dataDir ?? env.ROCHE_DATA_DIR ?? '/data';
+  const dbPath = options.dbPath ?? (dataDir === ':memory:' ? ':memory:' : path.join(dataDir, 'roche.db'));
+  const distHtmlPath = options.distHtmlPath ?? path.join(root, 'dist/index.html');
+  const password = options.password !== undefined ? String(options.password || '') : String(env.ROCHE_PASSWORD || '');
+  const allowedOrigins = options.allowedOrigins instanceof Set
+    ? options.allowedOrigins
+    : parseAllowedOrigins(options.allowedOrigins ?? env.ROCHE_ALLOWED_ORIGINS ?? '');
+  const bootstrapCatalog = options.bootstrapCatalog ?? env.ROCHE_BOOTSTRAP_CATALOG ?? '';
+  const refreshTickSec = options.refreshTickSec ?? Number(env.ROCHE_REFRESH_TICK_SEC || 30);
+
+  const db = openRocheDb(dbPath);
+  const authSecret = password ? db.ensureInternalSecret('_auth_secret') : '';
+  const authRequired = Boolean(password);
+  const rateLimiter = createLoginRateLimiter();
+
+  if (bootstrapCatalog) {
+    try {
+      const imported = db.bootstrapCatalogIfEmpty(bootstrapCatalog);
+      if (imported > 0) {
+        logger.log?.(`[selfhost] 已从 ${bootstrapCatalog} 初始化导入 ${imported} 个信源。`);
+      }
+    } catch (error) {
+      logger.warn?.(`[selfhost] 无法读取初始化信源目录 ${bootstrapCatalog}：${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  const resolveFeed = options.resolveFeed ?? resolveAndParseFeed;
+  const scheduler = createSelfhostScheduler({
+    db,
+    resolveFeed,
+    enrichSnapshotFn: options.enrichSnapshotFn,
+    env,
+    logger,
+  });
+
+  let cachedHtml = null;
+  let cachedMtimeMs = -1;
+
+  async function loadHtml() {
+    const info = await stat(distHtmlPath);
+    if (!cachedHtml || info.mtimeMs !== cachedMtimeMs) {
+      const raw = await readFile(distHtmlPath, 'utf8');
+      cachedHtml = injectSelfhostMeta(raw);
+      cachedMtimeMs = info.mtimeMs;
+    }
+    return cachedHtml;
+  }
+
+  function isAuthenticated(req) {
+    if (!authRequired) return true;
+    const cookies = parseCookies(req.headers.cookie);
+    return verifySessionToken(cookies[COOKIE_NAME], authSecret);
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+      const pathname = url.pathname;
+      const method = (req.method || 'GET').toUpperCase();
+
+      if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+        const html = await loadHtml();
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-cache',
+        });
+        return res.end(html);
+      }
+
+      if (method === 'GET' && (pathname === '/api/health' || pathname === '/api/atlas-companion/health')) {
+        const latestRun = db.getLatestRefreshRun();
+        const sources = db.listSources();
+        return sendJson(res, 200, {
+          ok: true,
+          mode: 'selfhost',
+          version: 3,
+          interests: Boolean(env.ROCHE_INTEREST_MODEL),
+          authRequired,
+          authenticated: isAuthenticated(req),
+          sourceCount: sources.length,
+          lastRefreshedAt: latestRun?.finishedAt ?? null,
+        });
+      }
+
+      if (!isAllowedOrigin(req, allowedOrigins)) {
+        return sendJson(res, 403, { ok: false, code: 'forbidden-origin', error: '不允许的请求来源。' });
+      }
+
+      if (method === 'POST' && pathname === '/api/auth/login') {
+        if (!authRequired) return sendJson(res, 200, { ok: true, authRequired: false });
+        const ip = getClientIp(req);
+        const gate = rateLimiter.check(ip);
+        if (!gate.allowed) {
+          return sendJson(res, 429, {
+            ok: false,
+            code: 'rate-limited',
+            error: `尝试次数过多，请在 ${gate.retryAfterSec} 秒后重试。`,
+            retryAfterSec: gate.retryAfterSec,
+          }, { 'retry-after': String(gate.retryAfterSec) });
+        }
+        const body = await readJsonBody(req, 16 * 1024);
+        if (!verifyPassword(body?.password, password)) {
+          rateLimiter.recordFailure(ip);
+          return sendJson(res, 401, { ok: false, code: 'invalid-password', error: '密码不正确。' });
+        }
+        rateLimiter.reset(ip);
+        const token = createSessionToken(authSecret);
+        return sendJson(res, 200, { ok: true, authenticated: true }, {
+          'set-cookie': buildSessionCookie(token, { secure: isSecureRequest(req) }),
+        });
+      }
+
+      if (method === 'POST' && pathname === '/api/auth/logout') {
+        return sendJson(res, 200, { ok: true, authenticated: false }, {
+          'set-cookie': buildClearSessionCookie({ secure: isSecureRequest(req) }),
+        });
+      }
+
+      if (pathname.startsWith('/api/')) {
+        if (!isAuthenticated(req)) {
+          return sendJson(res, 401, { ok: false, code: 'auth-required', error: '需要登录后访问。' });
+        }
+
+        if (method === 'GET' && pathname === '/api/snapshot') {
+          return sendJson(res, 200, db.getSnapshot());
+        }
+
+        if (method === 'GET' && pathname === '/api/sources') {
+          return sendJson(res, 200, { ok: true, sources: db.listSources() });
+        }
+
+        if (method === 'POST' && pathname === '/api/sources') {
+          const body = await readJsonBody(req);
+          if (Array.isArray(body?.items)) {
+            const saved = [];
+            for (const item of body.items) {
+              const cfg = item?.config ?? item;
+              const initial = Array.isArray(item?.events) ? { source: item.source, events: item.events } : undefined;
+              saved.push(db.upsertSource(cfg, initial));
+            }
+            return sendJson(res, 200, { ok: true, saved, sources: db.listSources(), snapshot: db.getSnapshot() });
+          }
+          const cfg = body?.config ?? body;
+          const initial = Array.isArray(body?.events) ? { source: body.source, events: body.events } : undefined;
+          const source = db.upsertSource(cfg, initial);
+          return sendJson(res, 200, { ok: true, source, sources: db.listSources(), snapshot: db.getSnapshot() });
+        }
+
+        if (pathname.startsWith('/api/sources/')) {
+          const id = decodeURIComponent(pathname.slice('/api/sources/'.length));
+          if (!id || id.includes('/')) {
+            return sendJson(res, 400, { ok: false, code: 'invalid-request', error: '无效的信源 ID。' });
+          }
+          if (method === 'PATCH') {
+            const body = await readJsonBody(req);
+            const updated = db.patchSource(id, body);
+            if (!updated) return sendJson(res, 404, { ok: false, code: 'not-found', error: '未找到该信源。' });
+            return sendJson(res, 200, { ok: true, source: updated, sources: db.listSources(), snapshot: db.getSnapshot() });
+          }
+          if (method === 'DELETE') {
+            const removed = db.deleteSource(id);
+            if (!removed) return sendJson(res, 404, { ok: false, code: 'not-found', error: '未找到该信源。' });
+            return sendJson(res, 200, { ok: true, sources: db.listSources(), snapshot: db.getSnapshot() });
+          }
+        }
+
+        if (method === 'POST' && pathname === '/api/refresh') {
+          const body = await readJsonBody(req, 16 * 1024);
+          const sourceId = typeof body?.sourceId === 'string' && body.sourceId.trim() ? body.sourceId.trim() : undefined;
+          const run = await scheduler.refreshSources({ sourceId, trigger: 'manual' });
+          return sendJson(res, 200, { ok: true, run, sources: db.listSources(), snapshot: db.getSnapshot() });
+        }
+
+        if (method === 'GET' && pathname === '/api/state') {
+          return sendJson(res, 200, { ok: true, state: db.getPublicUserState() });
+        }
+
+        if (method === 'PUT' && pathname === '/api/state') {
+          const body = await readJsonBody(req);
+          const result = db.putUserState(body?.key, body?.data, body?.baseVersion);
+          return sendJson(res, 200, { ok: true, ...result });
+        }
+
+        if (method === 'POST' && /^\/api\/atlas-companion\/(schedule|discover|fetch|interests)$/.test(pathname)) {
+          const body = await readJsonBody(req, 64 * 1024);
+          const endpoint = pathname.split('/').pop();
+          validateCompanionPayload(endpoint, body);
+          if (endpoint === 'schedule') {
+            return sendJson(res, 200, { ok: true, changes: [] });
+          }
+          if (endpoint === 'interests') {
+            const topics = await inferInterests(body.samples, env.ROCHE_INTEREST_MODEL);
+            return sendJson(res, 200, { ok: true, topics });
+          }
+          if (endpoint === 'discover') {
+            const result = await discoverPublicText(body.url, { includeFinalUrl: true });
+            res.writeHead(200, {
+              'content-type': 'text/plain; charset=utf-8',
+              'cache-control': 'no-store',
+              'x-atlas-final-url': result.url,
+            });
+            return res.end(result.text);
+          }
+          const result = await resolveFeed(body);
+          return sendJson(res, 200, result);
+        }
+      }
+
+      sendJson(res, 404, { ok: false, code: 'not-found', error: 'Not found' });
+    } catch (error) {
+      const code = error instanceof CompanionError
+        ? error.code
+        : error?.name === 'TimeoutError'
+          ? 'timeout'
+          : error instanceof SyntaxError
+            ? 'invalid-request'
+            : 'server-error';
+      const status = error instanceof CompanionError
+        ? error.status
+        : error instanceof SyntaxError
+          ? 400
+          : 400;
+      sendJson(res, status, { ok: false, code, error: error instanceof Error ? error.message : String(error) });
+    }
+  });
+
+  async function start() {
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, host, () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+    if (options.enableScheduler !== false) {
+      scheduler.start(refreshTickSec);
+    }
+    const addr = server.address();
+    return {
+      host: typeof addr === 'object' && addr ? addr.address : host,
+      port: typeof addr === 'object' && addr ? addr.port : port,
+      url: `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${typeof addr === 'object' && addr ? addr.port : port}`,
+    };
+  }
+
+  async function close() {
+    scheduler.stop();
+    await new Promise(resolve => server.close(() => resolve()));
+    db.close();
+  }
+
+  return { server, db, scheduler, start, close, authRequired };
+}
+
+if (import.meta.main) {
+  const host = process.env.HOST ?? '0.0.0.0';
+  const port = Number(process.env.PORT || 5174);
+  const password = process.env.ROCHE_PASSWORD || '';
+  const dataDir = process.env.ROCHE_DATA_DIR || '/data';
+  const app = createSelfhostServer({ host, port, dataDir, password });
+  const info = await app.start();
+  console.log(`Roche Letter selfhost listening at http://${host}:${info.port}/ (db: ${path.join(dataDir, 'roche.db')}, auth: ${app.authRequired ? 'enabled' : 'disabled'})`);
+  if (!app.authRequired && !isLoopbackHost(host)) {
+    console.warn('[security warning] 服务绑定了非环回地址且未设置 ROCHE_PASSWORD。若暴露在局域网/公网之外，请设置 ROCHE_PASSWORD 保护订阅状态与抓取代理接口。');
+  }
+  const shutdown = async signal => {
+    console.log(`[selfhost] 收到 ${signal}，正在安全退出…`);
+    await app.close();
+    process.exit(0);
+  };
+  process.once('SIGINT', () => { void shutdown('SIGINT'); });
+  process.once('SIGTERM', () => { void shutdown('SIGTERM'); });
+}

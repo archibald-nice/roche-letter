@@ -51,3 +51,16 @@ Atlas 是**打包后可直接打开的离线资讯地图**，不是后台服务�
 - [交互流程图](release-workflow.html)：浏览本地准备、核对、启用、不启用和回退路径；可离线打开。[图源](release-workflow.json) 的代码证据固定在实现提交，不依赖远程仓库。
 - 隔离测试实测构建失败不动旧版、伪造采集失败保留当前版、条数骤降须说明、候选过期不启用、文件损坏不回退，以及成功回退到原快照与 HTML。没有把失败样本写进实际版本目录。
 - 验收使用仓库快照生成了首个本地版和免费审阅候选；断网 Chromium 实测两者可开、候选的金融资讯只提供官方链接、未发起外部请求。没有实时采集、外发或价格／订阅验证。
+
+## Docker 自托管部署（单容器 + SQLite）
+
+如需在 NAS / VPS 上长期运行并实现多设备状态同步（已读、收藏、新到基线、关注与自定义信源），可使用仓库根目录的 [`docker-compose.yml`](../docker-compose.yml) 启动单容器自托管版（设计见 [ADR-0001](adr/0001-docker-selfhost-sqlite-architecture.md)）：
+
+```bash
+docker compose up -d --build
+```
+
+- 默认监听 `5174`，全部数据持久化在 `./data/roche.db`（SQLite WAL 模式，备份或迁移只需拷贝该文件）。
+- 首次空库启动不预置公开演示信源，可在界面右上角「信源」中手动添加订阅或导入 OPML；如需自动初始化，可设置环境变量 `ROCHE_BOOTSTRAP_CATALOG`。
+- 内网或 Tailscale 自用可留空 `ROCHE_PASSWORD`；暴露到公网前强烈建议设置 `ROCHE_PASSWORD` 并按需配置 `ROCHE_ALLOWED_ORIGINS`。
+- 离线单文件 `dist/index.html` 与 GitHub Pages 静态构建完全不受影响。

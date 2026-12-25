@@ -40,6 +40,7 @@ export function useFeedRefresh(
   setCustomState: Dispatch<SetStateAction<CustomFeedState>>,
   companionAvailable: boolean | null,
   onBeforeChange: () => void,
+  selfhostRefresh?: { enabled: boolean; refreshSource: (id: string) => Promise<boolean> },
 ): FeedRefresh {
   const [syncFailed, setSyncFailed] = useState(false);
   const [refreshing, setRefreshing] = useState<ReadonlySet<string>>(new Set());
@@ -76,6 +77,10 @@ export function useFeedRefresh(
     setRevision(value => value + 1);
     request.promise = (async () => {
       try {
+        if (selfhostRefresh?.enabled) {
+          beforeChange.current();
+          return await selfhostRefresh.refreshSource(id);
+        }
         const result = await tryFetchCustomFeed(config, !!companionAvailable, controller.signal);
         if (controller.signal.aborted || !mounted.current || latest.current.configs.find(item => item.id === id) !== config) return false;
         if (result.ok) beforeChange.current();
@@ -118,6 +123,7 @@ export function useFeedRefresh(
     for (const [id, request] of active.current) {
       if (customState.configs.find(config => config.id === id) !== request.config) request.controller.abort();
     }
+    if (selfhostRefresh?.enabled) return;
     if (companionAvailable === null) return;
     let timer: number | undefined;
     if (companionAvailable) {
@@ -179,6 +185,6 @@ export function useFeedRefresh(
     }
     if (Number.isFinite(nextDue)) timer = window.setTimeout(() => setRevision(value => value + 1), Math.max(0, nextDue - now));
     return () => { clearTimeout(timer); };
-  }, [customState, revision, setCustomState, companionAvailable]);
+  }, [customState, revision, setCustomState, companionAvailable, selfhostRefresh?.enabled]);
   return { syncFailed, refreshing, refresh, cancel };
 }

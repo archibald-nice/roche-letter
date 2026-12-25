@@ -645,6 +645,21 @@ export const ja: Messages = {
       { title: 'フィードを追加（任意）', body: 'RSS や OPML で信頼するソースを接続し、自分だけの世界観を作りましょう。' },
     ],
   },
+  selfhost: {
+    authTitle: 'パスワードを入力',
+    authSubtitle: 'この Roche Letter インスタンスは保護されています。ROCHE_PASSWORD を入力してください。',
+    passwordLabel: 'パスワード',
+    passwordPlaceholder: 'パスワードを入力…',
+    unlock: 'ロック解除',
+    unlocking: '確認中…',
+    invalidPassword: 'パスワードが正しくありません。',
+    rateLimited: '試行回数が多すぎます。しばらくしてから再試行してください。',
+    lockSession: 'ロックして退出',
+    emptyTitle: 'フィードがまだありません',
+    emptyBody: 'セルフホスト DB は空の状態で始まります。RSS / Atom / JSON Feed の追加または OPML インポートで開始してください。',
+    emptyAction: 'フィード追加 / OPML 取込',
+    syncWarning: 'サーバーに同期できませんでした。次の変更時に再試行します。',
+  },
 };
 
 export const es: Messages = {
@@ -1292,6 +1307,21 @@ export const es: Messages = {
       { title: 'Añade tus fuentes (opcional)', body: 'Conecta fuentes de confianza con RSS u OPML y crea tu propia perspectiva del mundo.' },
     ],
   },
+  selfhost: {
+    authTitle: 'Introduce la contraseña',
+    authSubtitle: 'Esta instancia de Roche Letter está protegida. Introduce ROCHE_PASSWORD para desbloquearla.',
+    passwordLabel: 'Contraseña',
+    passwordPlaceholder: 'Escribe la contraseña…',
+    unlock: 'Desbloquear',
+    unlocking: 'Verificando…',
+    invalidPassword: 'Contraseña incorrecta. Inténtalo de nuevo.',
+    rateLimited: 'Demasiados intentos. Vuelve a intentarlo más tarde.',
+    lockSession: 'Bloquear sesión',
+    emptyTitle: 'Aún no hay fuentes',
+    emptyBody: 'Tu base de datos autoalojada comienza vacía. Añade un feed RSS / Atom / JSON o importa un archivo OPML para empezar.',
+    emptyAction: 'Añadir fuentes o importar OPML',
+    syncWarning: 'No se pudo sincronizar con el servidor; se reintentará en el próximo cambio.',
+  },
 };
 
 export const de: Messages = {
@@ -1938,5 +1968,20 @@ export const de: Messages = {
       { title: 'Board oder Ansicht wechseln', body: 'Filtere nach Board und wechsle zwischen Globus und Leseansicht – ganz in deinem Tempo.' },
       { title: 'Eigene Feeds (optional)', body: 'Verbinde vertrauenswürdige Quellen per RSS oder OPML und gestalte deinen eigenen Weltblick.' },
     ],
+  },
+  selfhost: {
+    authTitle: 'Passwort eingeben',
+    authSubtitle: 'Diese Roche-Letter-Instanz ist geschützt. Bitte gib ROCHE_PASSWORD ein.',
+    passwordLabel: 'Passwort',
+    passwordPlaceholder: 'Passwort eingeben…',
+    unlock: 'Entsperren',
+    unlocking: 'Wird geprüft…',
+    invalidPassword: 'Falsches Passwort. Bitte erneut versuchen.',
+    rateLimited: 'Zu viele Versuche. Bitte später erneut versuchen.',
+    lockSession: 'Sitzung sperren',
+    emptyTitle: 'Noch keine Feeds eingerichtet',
+    emptyBody: 'Deine selbst gehostete Datenbank startet leer. Füge einen RSS-/Atom-/JSON-Feed hinzu oder importiere eine OPML-Datei.',
+    emptyAction: 'Feeds hinzufügen / OPML importieren',
+    syncWarning: 'Synchronisierung fehlgeschlagen; wird bei der nächsten Änderung erneut versucht.',
   },
 };

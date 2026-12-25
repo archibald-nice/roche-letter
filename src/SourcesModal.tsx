@@ -66,6 +66,7 @@ export interface SourcesModalProps {
   onImportBackup?: (event: ChangeEvent<HTMLInputElement>) => void;
   onRetrySource: (source: SourceStatus) => void;
   onOpenWaitlist?: () => void;
+  onLockSession?: () => void;
   onImportSnapshot?: (event: ChangeEvent<HTMLInputElement>) => void;
   onClose: () => void;
   renderModal: (props: { title: string; className: string; onClose: () => void; children: ReactNode }) => ReactNode;
@@ -91,6 +92,7 @@ export function SourcesModal({
   onImportBackup,
   onRetrySource,
   onOpenWaitlist,
+  onLockSession,
   onImportSnapshot,
   onClose,
   renderModal,
@@ -277,6 +279,11 @@ export function SourcesModal({
           </details>
         )}
         <p className="modal-legal">{t.sources.legal}</p>
+        {onLockSession && (
+          <div className="selfhost-session-row">
+            <button type="button" className="subtle-button" onClick={onLockSession}>{t.selfhost.lockSession}</button>
+          </div>
+        )}
         </>
         )}
       </>
