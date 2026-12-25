@@ -63,4 +63,5 @@ docker compose up -d --build
 - 默认监听 `5174`，全部数据持久化在 `./data/roche.db`（SQLite WAL 模式，备份或迁移只需拷贝该文件）。
 - 首次空库启动不预置公开演示信源，可在界面右上角「信源」中手动添加订阅或导入 OPML；如需自动初始化，可设置环境变量 `ROCHE_BOOTSTRAP_CATALOG`。
 - 内网或 Tailscale 自用可留空 `ROCHE_PASSWORD`；暴露到公网前强烈建议设置 `ROCHE_USERNAME`（默认 `admin`）与 `ROCHE_PASSWORD`，并按需配置 `ROCHE_ALLOWED_ORIGINS`。应用内置单层登录支持浏览器记住密码、30 天滑动过期（日常访问每天自动续期）及修改密码后自动注销旧会话，无需在 Caddy / Nginx 层叠加 Basic Auth。
+- 性能优化：`Dockerfile` 使用 `--empty-snapshot` 构建剔除未使用的 Demo 快照；未登录访问 `/` 仅下发 `< 4 KB` 独立登录页（`no-store`）；已登录首页由服务端预压缩（Brotli / Gzip）并输出 `ETag` + `Cache-Control: private, no-cache`（支持 `304` 秒开且发新版自动更新）。**反向代理（Caddy / Cloudflare）请勿强行覆写 `/` 的 `Cache-Control`**。
 - 离线单文件 `dist/index.html` 与 GitHub Pages 静态构建完全不受影响。

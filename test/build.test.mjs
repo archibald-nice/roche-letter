@@ -28,3 +28,20 @@ test('invalid content cannot replace the last usable offline build', async t => 
   assert.match(result.stderr, /HTTPS/);
   assert.equal(await readFile(destination, 'utf8'), validBuild);
 });
+
+test('--empty-snapshot builds a valid self-host bundle without embedded demo snapshot events', async t => {
+  const outDir = await mkdtemp(path.join(tmpdir(), 'atlas-empty-build-'));
+  t.after(() => rm(outDir, { recursive: true, force: true }));
+  const emptyOut = path.join(outDir, 'empty.html');
+  const defaultOut = path.join(outDir, 'full.html');
+  const run = args => new Promise(resolve => {
+    execFile(process.execPath, [path.join(project, 'scripts/build.mjs'), ...args], { cwd: project, timeout: 30_000 }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr }));
+  });
+  const emptyRes = await run(['--empty-snapshot', '--output', emptyOut]);
+  assert.equal(emptyRes.code, 0, emptyRes.stderr);
+  const fullRes = await run(['--output', defaultOut]);
+  assert.equal(fullRes.code, 0, fullRes.stderr);
+  const emptySize = (await readFile(emptyOut)).byteLength;
+  const fullSize = (await readFile(defaultOut)).byteLength;
+  assert.ok(emptySize + 100_000 < fullSize, `Expected empty snapshot build (${emptySize}) to be substantially smaller than full build (${fullSize})`);
+});

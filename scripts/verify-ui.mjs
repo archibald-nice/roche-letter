@@ -537,6 +537,59 @@ async function verifyTopbarNoOverlap(page, label) {
   assert.deepEqual(issues, [], `Topbar layout issues in ${label}: ${issues.join('; ')}`);
 }
 
+async function verifyMobileBottomNoOverlap(page, label) {
+  const issues = await page.evaluate(() => {
+    const problems = [];
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const bottom = document.querySelector('.bottom-interface');
+    const footnote = document.querySelector('.footnote');
+    if (!bottom || !footnote) return ['missing bottom-interface or footnote'];
+    const br = bottom.getBoundingClientRect();
+    const fr = footnote.getBoundingClientRect();
+    if (br.bottom > fr.top - 4) {
+      problems.push(`bottom-interface (${br.bottom.toFixed(1)}) overlaps footnote (${fr.top.toFixed(1)})`);
+    }
+    if (fr.height > 36) {
+      problems.push(`footnote wrapped onto multiple lines (height=${fr.height.toFixed(1)})`);
+    }
+    if (fr.left < -1 || fr.right > vw + 1 || fr.bottom > vh + 1) {
+      problems.push(`footnote out of bounds [${fr.left.toFixed(1)}, ${fr.right.toFixed(1)}, ${fr.bottom.toFixed(1)}]`);
+    }
+    const leftSpan = footnote.querySelector(':scope > span:first-child');
+    const rightMeta = footnote.querySelector('.footnote-meta');
+    if (leftSpan && rightMeta) {
+      const lr = leftSpan.getBoundingClientRect();
+      const rr = rightMeta.getBoundingClientRect();
+      if (lr.width > 0 && rr.width > 0 && lr.right > rr.left + 1) {
+        problems.push(`footnote left (${lr.right.toFixed(1)}) overlaps meta (${rr.left.toFixed(1)})`);
+      }
+    }
+    for (const btn of bottom.querySelectorAll('.layout-toggle button, .scene-tools > .icon-button')) {
+      const r = btn.getBoundingClientRect();
+      if (r.height < 35.5) problems.push(`bottom button tap height too small: ${r.height.toFixed(1)}`);
+      if (r.right > vw + 1 || r.left < -1) problems.push(`bottom button out of bounds: [${r.left.toFixed(1)}, ${r.right.toFixed(1)}]`);
+    }
+    const edition = document.querySelector('.edition');
+    if (edition && getComputedStyle(edition).opacity !== '0') {
+      const er = edition.getBoundingClientRect();
+      if (er.height > 0 && er.bottom > br.top - 4) {
+        problems.push(`edition (${er.bottom.toFixed(1)}) overlaps bottom-interface (${br.top.toFixed(1)})`);
+      }
+    }
+    const railDock = document.querySelector('.rail-dock');
+    const railToggle = document.querySelector('.rail-dock[data-open="false"] .rail-toggle');
+    if (railDock && railToggle) {
+      const tr = railToggle.getBoundingClientRect();
+      if (tr.height > 0 && tr.bottom > br.top - 4) {
+        problems.push(`rail-toggle (${tr.bottom.toFixed(1)}) overlaps bottom-interface (${br.top.toFixed(1)})`);
+      }
+    }
+    return problems;
+  });
+  assert.deepEqual(issues, [], `Mobile bottom layout issues in ${label}: ${issues.join('; ')}`);
+}
+
 async function openStudio(page) {
   await page.locator('.sources-trigger').click();
   await page.waitForSelector('.modal--sources');
@@ -1568,6 +1621,7 @@ async function run() {
       assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, `Mobile 390x844 horizontal overflow in ${loc}`);
       await verifyTopbarNoOverlap(mobilePage, `mobile-${loc}`);
       await verifySceneControlsLayout(mobilePage, 'bottom');
+      await verifyMobileBottomNoOverlap(mobilePage, `mobile-${loc}`);
     }
 
     // Mobile 390x844 Source Studio tabs & long URL wrapping
@@ -1637,6 +1691,7 @@ async function run() {
     assert.equal(await smallPage.evaluate(() => document.documentElement.scrollHeight > window.innerHeight), false, 'Small iPhone 375x667 vertical overflow');
     await verifyTopbarNoOverlap(smallPage, 'small-iphone-zh-CN');
     await verifySceneControlsLayout(smallPage, 'bottom');
+    await verifyMobileBottomNoOverlap(smallPage, 'small-iphone-zh-CN');
     const smallSat = smallPage.locator('.waitlist-satellite-trigger');
     assert.equal(await smallSat.count(), Number(officialDemo), 'Only the official demo shows a small-screen satellite');
     if (officialDemo) {

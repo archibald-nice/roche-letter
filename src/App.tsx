@@ -1993,9 +1993,7 @@ export function App({ initialSnapshot }: { initialSnapshot: Snapshot }) {
       onOpenWaitlist={openWaitlist}
       onLockSession={selfhostMode && selfhostAuthRequired ? () => {
         void logoutSelfhost().finally(() => {
-          setSourcesOpen(false);
-          setSelfhostHydrated(false);
-          setAuthLocked(true);
+          window.location.replace('/');
         });
       } : undefined}
       onImportSnapshot={process.env.NODE_ENV === 'development' ? importSnapshot : undefined}

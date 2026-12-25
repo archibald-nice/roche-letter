@@ -13,7 +13,7 @@ COPY assets ./assets
 COPY presets ./presets
 COPY public ./public
 
-RUN npm run build
+RUN npm run build -- --empty-snapshot
 
 FROM node:22-slim AS runner
 WORKDIR /app

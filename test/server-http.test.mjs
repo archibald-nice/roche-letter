@@ -1,9 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { createSelfhostServer } from '../scripts/server/index.mjs';
+
+function rawGet(baseUrl, pathname, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(pathname, baseUrl);
+    const req = http.request({
+      hostname: target.hostname,
+      port: target.port,
+      path: target.pathname + target.search,
+      method: 'GET',
+      headers,
+    }, res => {
+      const chunks = [];
+      res.on('data', chunk => chunks.push(chunk));
+      res.on('end', () => resolve({
+        status: res.statusCode,
+        headers: res.headers,
+        body: Buffer.concat(chunks),
+      }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
 
 function makeEvent(id, sourceId, publishedAt = '2026-12-25T08:00:00Z') {
   return {
@@ -69,11 +94,16 @@ test('selfhost HTTP server supports auth, empty DB, CRUD, refresh failure retent
   let cookie = '';
 
   try {
-    // HTML injection does not mutate file on disk.
-    const htmlRes = await fetch(`${info.url}/`);
-    assert.equal(htmlRes.status, 200);
-    const htmlBody = await htmlRes.text();
-    assert.match(htmlBody, /<meta name="roche-mode" content="selfhost">/);
+    // Unauthenticated GET / returns the lightweight standalone login page (no app bundle leaked).
+    const loginPageRes = await rawGet(info.url, '/', { 'accept-language': 'zh-CN,zh;q=0.9' });
+    assert.equal(loginPageRes.status, 200);
+    assert.match(String(loginPageRes.headers['cache-control']), /no-store/);
+    assert.equal(loginPageRes.headers['x-frame-options'], 'DENY');
+    assert.ok(loginPageRes.body.byteLength < 6 * 1024, `Expected lightweight login page < 6 KiB, got ${loginPageRes.body.byteLength}`);
+    const loginHtml = loginPageRes.body.toString('utf8');
+    assert.match(loginHtml, /name="username"/);
+    assert.match(loginHtml, /name="password"/);
+    assert.doesNotMatch(loginHtml, /meta\["?name="roche-mode"/);
     assert.equal(readFileSync(htmlPath, 'utf8'), originalHtml);
 
     // Health exposes authRequired=true and authenticated=false.
@@ -118,6 +148,31 @@ test('selfhost HTTP server supports auth, empty DB, CRUD, refresh failure retent
     assert.equal(loginRes.status, 200);
     cookie = loginRes.headers.get('set-cookie').split(';')[0];
     assert.match(cookie, /^roche_session=/);
+
+    // Authenticated GET / serves injected app HTML with ETag + pre-compressed br/gzip + 304 support.
+    const brRes = await rawGet(info.url, '/', { cookie, 'accept-encoding': 'gzip, br' });
+    assert.equal(brRes.status, 200);
+    assert.equal(brRes.headers['content-encoding'], 'br');
+    assert.match(String(brRes.headers['cache-control']), /private,\s*no-cache/);
+    assert.match(String(brRes.headers['vary']), /Accept-Encoding/i);
+    assert.match(String(brRes.headers['vary']), /Cookie/i);
+    const brText = brotliDecompressSync(brRes.body).toString('utf8');
+    assert.match(brText, /<meta name="roche-mode" content="selfhost">/);
+    assert.equal(readFileSync(htmlPath, 'utf8'), originalHtml);
+    assert.ok(brRes.headers.etag);
+
+    const notModified = await rawGet(info.url, '/', {
+      cookie,
+      'accept-encoding': 'gzip, br',
+      'if-none-match': brRes.headers.etag,
+    });
+    assert.equal(notModified.status, 304);
+    assert.equal(notModified.body.byteLength, 0);
+
+    const gzRes = await rawGet(info.url, '/', { cookie, 'accept-encoding': 'gzip' });
+    assert.equal(gzRes.status, 200);
+    assert.equal(gzRes.headers['content-encoding'], 'gzip');
+    assert.equal(gunzipSync(gzRes.body).toString('utf8'), brText);
 
     // Within 24h: valid session does not re-issue cookie.
     nowMs += 12 * 60 * 60 * 1000;
@@ -221,6 +276,9 @@ test('selfhost HTTP server supports auth, empty DB, CRUD, refresh failure retent
     const healthAfterRotate = await (await fetch(`${info.url}/api/health`, { headers: { cookie } })).json();
     assert.equal(healthAfterRotate.authenticated, false);
     assert.equal((await fetch(`${info.url}/api/snapshot`, { headers: { cookie } })).status, 401);
+    const htmlAfterRotate = await rawGet(info.url, '/', { cookie });
+    assert.equal(htmlAfterRotate.status, 200);
+    assert.match(htmlAfterRotate.body.toString('utf8'), /id="login-form"/);
 
     // Logout clears session.
     const logoutRes = await fetch(`${info.url}/api/auth/logout`, { method: 'POST', headers: { cookie } });

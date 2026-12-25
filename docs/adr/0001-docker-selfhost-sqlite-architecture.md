@@ -152,7 +152,8 @@ docker compose up -d
 
 实现阶段将新增以下 3 个文件（不污染现有离线构建产物）：
 
-- `Dockerfile`：多阶段构建（构建阶段 `node:22-slim` 运行 `npm ci --ignore-scripts && npm run build`；运行阶段复制 `dist/`、`scripts/`、必要源码模块与生产依赖，以非 root `node` 用户启动，配置 `/api/health` 的 `HEALTHCHECK`）。
+- `Dockerfile`：多阶段构建（构建阶段 `node:22-slim` 运行 `npm ci --ignore-scripts && npm run build -- --empty-snapshot`，剔除自托管不需要的 Demo 快照；运行阶段复制 `dist/`、`scripts/`、必要源码模块与生产依赖，以非 root `node` 用户启动，配置 `/api/health` 的 `HEALTHCHECK`）。
+- 服务端交付优化：未登录访问 `/` 直接下发 `< 4 KB` 独立登录页（`Cache-Control: no-store, private`）；已登录访问 `/` 使用内存预压缩（Brotli / Gzip）+ `ETag` / `304`（`Cache-Control: private, no-cache`, `Vary: Accept-Encoding, Cookie`）。反向代理不应覆写 `/` 的缓存头。
 - `docker-compose.yml`：开箱即用编排示例，映射 `5174:5174` 并挂载 `./data:/data`。
 - `.dockerignore`：严格排除 `.git/`、`local/`、`docs/private/`、`releases/`、`.cache/`、`verification/`、`*.local.*`、`.env*` 等目录与私密文件。
 

@@ -9,10 +9,26 @@ import { sanitizeWaitlistEndpoint, sanitizeWeb3FormsKey } from '../src/waitlistS
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
-const officialDemo = args[0] === '--official-demo';
-if (officialDemo) args.shift();
-if (args.length && (args.length !== 4 || args[0] !== '--snapshot' || !args[1] || args[2] !== '--output' || !args[3])) {
-  throw new Error('用法：node scripts/build.mjs [--official-demo] [--snapshot <文件> --output <文件>]');
+let officialDemo = false;
+let emptySnapshot = false;
+let snapshotArg = null;
+let outputArg = null;
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i];
+  if (arg === '--official-demo') {
+    officialDemo = true;
+  } else if (arg === '--empty-snapshot') {
+    emptySnapshot = true;
+  } else if (arg === '--snapshot' && args[i + 1]) {
+    snapshotArg = args[++i];
+  } else if (arg === '--output' && args[i + 1]) {
+    outputArg = args[++i];
+  } else {
+    throw new Error('用法：node scripts/build.mjs [--official-demo] [--empty-snapshot] [--snapshot <文件>] [--output <文件>]');
+  }
+}
+if (emptySnapshot && snapshotArg) {
+  throw new Error('--empty-snapshot 不能与 --snapshot 同时使用。');
 }
 const waitlistEndpoint = officialDemo ? sanitizeWaitlistEndpoint(process.env.ATLAS_WAITLIST_ENDPOINT) : '';
 const web3formsKey = officialDemo ? sanitizeWeb3FormsKey(process.env.ATLAS_BUILD_WEB3FORMS_FORM) : '';
@@ -22,9 +38,11 @@ if (officialDemo && !web3formsKey && !waitlistEndpoint) {
 const defaultSnapshot = path.join(root, 'src/data/snapshot.json');
 const boundariesAsset = path.join(root, 'assets/country-boundaries.json');
 const landPointsAsset = path.join(root, 'assets/land-points.json');
-const snapshot = await readFile(args[1] ?? defaultSnapshot, 'utf8');
+const snapshot = emptySnapshot
+  ? JSON.stringify({ schemaVersion: 1, generatedAt: new Date().toISOString(), sources: [], events: [] })
+  : await readFile(snapshotArg ?? defaultSnapshot, 'utf8');
 validateSnapshot(JSON.parse(snapshot));
-const destination = path.resolve(args[3] ?? path.join(root, 'dist/index.html'));
+const destination = path.resolve(outputArg ?? path.join(root, 'dist/index.html'));
 
 function encodeDeltaVarint(ints) {
   const bytes = [];
@@ -145,7 +163,7 @@ try {
   await unlink(temporary).catch(() => {});
   throw error;
 }
-if (args.length === 0) {
+if (!outputArg) {
   const llmsSource = path.join(root, 'llms.txt');
   const hasLlms = await access(llmsSource, constants.F_OK).then(() => true, () => false);
   if (hasLlms) await copyFile(llmsSource, path.join(path.dirname(destination), 'llms.txt'));

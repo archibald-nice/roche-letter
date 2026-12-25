@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
 import {
   CompanionError,
   discoverPublicText,
@@ -26,6 +28,7 @@ import {
   verifyCredentials,
 } from './auth.mjs';
 import { openRocheDb } from './db.mjs';
+import { renderLoginPage } from './loginPage.mjs';
 import { createSelfhostScheduler } from './scheduler.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -53,6 +56,32 @@ async function readJsonBody(req, maxBytes = MAX_JSON_BODY) {
   }
   if (!chunks.length) return {};
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+export function negotiateEncoding(acceptEncoding = '') {
+  const value = String(acceptEncoding || '').toLowerCase();
+  if (/\bbr\b/.test(value)) return 'br';
+  if (/\bgzip\b/.test(value)) return 'gzip';
+  return 'identity';
+}
+
+export function etagMatches(ifNoneMatch, etag) {
+  if (typeof ifNoneMatch !== 'string' || !ifNoneMatch.trim()) return false;
+  const trimmed = ifNoneMatch.trim();
+  if (trimmed === '*') return true;
+  const normalize = token => token.trim().replace(/^W\//i, '');
+  const target = normalize(etag);
+  return trimmed.split(',').some(part => normalize(part) === target);
+}
+
+function compressBuffer(raw, encoding) {
+  if (encoding === 'br') {
+    return brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } });
+  }
+  if (encoding === 'gzip') {
+    return gzipSync(raw, { level: 6 });
+  }
+  return raw;
 }
 
 export function injectSelfhostMeta(html) {
@@ -113,17 +142,24 @@ export function createSelfhostServer(options = {}) {
     logger,
   });
 
-  let cachedHtml = null;
+  let cachedAsset = null;
   let cachedMtimeMs = -1;
 
-  async function loadHtml() {
+  async function loadHtmlAsset() {
     const info = await stat(distHtmlPath);
-    if (!cachedHtml || info.mtimeMs !== cachedMtimeMs) {
-      const raw = await readFile(distHtmlPath, 'utf8');
-      cachedHtml = injectSelfhostMeta(raw);
+    if (!cachedAsset || info.mtimeMs !== cachedMtimeMs) {
+      const injected = injectSelfhostMeta(await readFile(distHtmlPath, 'utf8'));
+      const raw = Buffer.from(injected, 'utf8');
+      const baseHash = createHash('sha256').update(raw).digest('hex').slice(0, 24);
+      cachedAsset = {
+        baseHash,
+        raw,
+        br: brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } }),
+        gzip: gzipSync(raw, { level: 6 }),
+      };
       cachedMtimeMs = info.mtimeMs;
     }
-    return cachedHtml;
+    return cachedAsset;
   }
 
   function evaluateSession(req) {
@@ -145,12 +181,43 @@ export function createSelfhostServer(options = {}) {
       }
 
       if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-        const html = await loadHtml();
-        res.writeHead(200, {
+        const encoding = negotiateEncoding(req.headers['accept-encoding']);
+        if (authRequired && !session.authenticated) {
+          const rawLogin = Buffer.from(renderLoginPage(req.headers['accept-language']), 'utf8');
+          const body = encoding === 'identity' ? rawLogin : compressBuffer(rawLogin, encoding);
+          const headers = {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'no-store, private',
+            vary: 'Accept-Encoding, Accept-Language, Cookie',
+            'x-frame-options': 'DENY',
+            'x-content-type-options': 'nosniff',
+            'content-length': String(body.byteLength),
+          };
+          if (encoding !== 'identity') headers['content-encoding'] = encoding;
+          res.writeHead(200, headers);
+          return res.end(body);
+        }
+        const asset = await loadHtmlAsset();
+        const etag = `"${asset.baseHash}-${encoding}"`;
+        const baseHeaders = {
+          etag,
+          'cache-control': 'private, no-cache',
+          vary: 'Accept-Encoding, Cookie',
+          'x-content-type-options': 'nosniff',
+        };
+        if (etagMatches(req.headers['if-none-match'], etag)) {
+          res.writeHead(304, baseHeaders);
+          return res.end();
+        }
+        const body = encoding === 'br' ? asset.br : encoding === 'gzip' ? asset.gzip : asset.raw;
+        const headers = {
+          ...baseHeaders,
           'content-type': 'text/html; charset=utf-8',
-          'cache-control': 'no-cache',
-        });
-        return res.end(html);
+          'content-length': String(body.byteLength),
+        };
+        if (encoding !== 'identity') headers['content-encoding'] = encoding;
+        res.writeHead(200, headers);
+        return res.end(body);
       }
 
       if (method === 'GET' && (pathname === '/api/health' || pathname === '/api/atlas-companion/health')) {
